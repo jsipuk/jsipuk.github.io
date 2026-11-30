@@ -1,0 +1,49 @@
+name: Reflect checks
+
+# Checks only. Builds Reflect for review; never deploys it.
+on:
+  pull_request:
+    paths:
+      - "reflect-src/**"
+      - ".github/workflows/reflect-ci.yml"
+  push:
+    branches:
+      - "claude/**"
+    paths:
+      - "reflect-src/**"
+      - ".github/workflows/reflect-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reflect-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: reflect-src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: reflect-src/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload static build for review (no deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: reflect-dist
+          path: reflect-src/dist/
+          retention-days: 7
