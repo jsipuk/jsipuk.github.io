@@ -1,0 +1,48 @@
+/* CounterThyme v1.1 — approved design tokens and local OFL fonts */
+@font-face { font-family: "Fraunces"; font-weight: 400; font-style: normal; font-display: swap; src: url("./fonts/fraunces/Fraunces_400Regular.ttf") format("truetype"); }
+@font-face { font-family: "Fraunces"; font-weight: 700; font-style: normal; font-display: swap; src: url("./fonts/fraunces/Fraunces_700Bold.ttf") format("truetype"); }
+@font-face { font-family: "Fraunces"; font-weight: 700; font-style: italic; font-display: swap; src: url("./fonts/fraunces/Fraunces_700Bold_Italic.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("./fonts/inter/Inter_400Regular.ttf") format("truetype"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("./fonts/inter/Inter_700Bold.ttf") format("truetype"); }
+
+:root {
+  color-scheme: light;
+  --canvas: #F7F2E8;
+  --surface: #FFFCF5;
+  --text: #24382F;
+  --text-muted: #53655B;
+  --primary: #284C3E;
+  --on-primary: #FFFCF5;
+  --accent: #B44B2F;
+  --accent-tint: #F3DCC8;
+  --rule: #D9D1C2;
+  --control-border: #838E82;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --touch-target: 44px;
+  --content-max: 1000px;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: #14251E;
+    --surface: #1F352B;
+    --text: #F7F2E8;
+    --text-muted: #B9C8BC;
+    --primary: #D6E5D9;
+    --on-primary: #14251E;
+    --accent: #F5B18F;
+    --accent-tint: #3B2C24;
+    --rule: #40584B;
+    --control-border: #7D9586;
+  }
+}

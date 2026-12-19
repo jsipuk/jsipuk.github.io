@@ -1,41 +1,75 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f9f4e7"><title>Supper Club · Cooking planner</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f9f4e7;color:#253c32;font:16px system-ui,sans-serif}main{max-width:980px;margin:auto;padding:28px clamp(18px,5vw,60px) 60px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid;padding-bottom:14px;font:bold 20px Georgia}header small,label,.eyebrow{font:700 11px system-ui;letter-spacing:.12em;text-transform:uppercase}section.hero{background:#284c3e;color:#fff6df;padding:clamp(24px,5vw,54px);margin:24px 0;position:relative;overflow:hidden;border-radius:5px}.hero:after{content:"";position:absolute;width:210px;height:210px;border-radius:50%;right:-75px;top:-40px;background:repeating-radial-gradient(circle,#edab77 0 2px,transparent 3px 12px);opacity:.5}.hero>*{position:relative;z-index:1}h1,h2,p{margin:0}h1{font:normal clamp(46px,8vw,82px)/1 Georgia;letter-spacing:-.06em;margin:14px 0}h1 i{color:#ffc69b}.hero p{max-width:420px}.grid{display:grid;grid-template-columns:1fr 1.12fr;gap:32px}h2{font:normal 31px Georgia;margin:6px 0 18px}input,button{font:inherit;border:1px solid #989e8c;background:#fffdf5;border-radius:5px;padding:10px;color:inherit;min-width:0}input{width:100%;margin-top:5px}button{cursor:pointer;font-weight:650}button:hover{background:#f5dec4}label{display:block}form{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-top:20px}form button{grid-column:span 2;background:#284c3e;color:white}form button:hover{background:#375d4c}.ticket{background:#fffdf6;border:1px solid #cbc8b6;border-top:6px solid #d25c39;padding:22px;box-shadow:3px 5px 0 #e6dfcd}.row{display:grid;grid-template-columns:65px 1fr auto;align-items:center;gap:8px;padding:13px 0;border-top:1px dashed #b9b8a8}.row strong{overflow-wrap:anywhere}.row small{display:block;color:#566357;font-weight:400}.row time{font:bold 19px Georgia}.row button{padding:4px 9px}.status{color:#914024;margin-top:14px;font-size:14px}@media(max-width:640px){.grid{grid-template-columns:1fr}.hero:after{right:-130px}.ticket{padding:18px}}
-</style><main><header>Supper Club <small>Kitchen companion</small></header><section class="hero"><span class="eyebrow">The dinner planner</span><h1>All set for <i>supper.</i></h1><p>Pick a serving time. Add your dishes. See exactly when each one needs to start.</p></section><div class="grid"><section><h2>Plan the meal</h2><label>Serve at<input id="serve" type="time" required></label><form><label>Dish<input id="dish" required maxlength="80" placeholder="e.g. Roast potatoes"></label><label>Minutes<input id="minutes" type="number" min="1" max="1439" step="1" required placeholder="45"></label><button>Add to cooking order</button></form><p class="status" role="status" id="notice"></p></section><section class="ticket"><span class="eyebrow">Kitchen ticket</span><h2>Cooking order</h2><div id="order"></div></section></div></main>
-<script>
-const byId=id=>document.getElementById(id);
-const serve=byId('serve'), dish=byId('dish'), minutes=byId('minutes'), notice=byId('notice');
-const key='supper-club-plan-v1';
-let plan={serve:'19:00',items:[]};
-try{
- const saved=JSON.parse(localStorage.getItem(key));
- if(saved && /^([01]\d|2[0-3]):[0-5]\d$/.test(saved.serve) && Array.isArray(saved.items)){
- plan={serve:saved.serve,items:saved.items.filter(x=>x && typeof x.name==='string' && x.name.trim() && Number.isInteger(x.duration) && x.duration>0 && x.duration<1440)};
- }
-}catch{}
-serve.value=plan.serve;
-function save(message){
- try{localStorage.setItem(key,JSON.stringify(plan));notice.textContent=message}
- catch{notice.textContent=message+' Browser storage is unavailable. Keep this page open.'}
- render();
-}
-function render(){
- const order=byId('order');order.replaceChildren();
- const [hour,min]=plan.serve.split(':').map(Number);
- if(!plan.items.length){const p=document.createElement('p');p.textContent='Add your first dish to see its start time.';order.append(p)}
- for(const item of [...plan.items].sort((a,b)=>b.duration-a.duration)){
- const start=hour*60+min-item.duration, clock=(start+1440)%1440;
- const row=document.createElement('div');row.className='row';
- const time=document.createElement('time');time.textContent=[Math.floor(clock/60),clock%60].map(n=>String(n).padStart(2,'0')).join(':');
- const title=document.createElement('strong');title.textContent=item.name;
- const detail=document.createElement('small');detail.textContent=item.duration+' min'+(start<0?' · Start previous day':'');title.append(detail);
- const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label','Remove '+item.name);
- remove.onclick=()=>{plan.items=plan.items.filter(x=>x!==item);save(item.name+' removed.');dish.focus()};
- row.append(time,title,remove);order.append(row);
- }
- const end=document.createElement('div');end.className='row';const t=document.createElement('time');t.textContent=plan.serve;end.append(t,'Dinner is served');order.append(end);
-}
-serve.onchange=()=>{if(!serve.value){serve.value=plan.serve;return}plan.serve=serve.value;save('Serving time updated.')};
-document.querySelector('form').onsubmit=e=>{e.preventDefault();if(!dish.value.trim()){dish.focus();return}const name=dish.value.trim();plan.items.push({name,duration:Number(minutes.value)});e.target.reset();save(name+' added.');dish.focus()};
-render();
-</script></html>
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F2E8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14251E">
+  <meta name="description" content="CounterThyme cooking time planner. Choose when to eat. Know when to start.">
+  <meta name="application-name" content="CounterThyme">
+  <title>CounterThyme · Cooking time planner</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/counterthyme-app-icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/counterthyme-tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="brand" role="img" aria-label="CounterThyme">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="assets/counterthyme-mark-reverse.svg">
+          <img src="assets/counterthyme-mark.svg" width="32" height="32" alt="">
+        </picture>
+        <span class="wordmark" aria-hidden="true">counter<i>thyme</i></span>
+      </div>
+      <span class="descriptor">Cooking time planner</span>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Choose when to eat.</h1>
+        <p>Know when to start.</p>
+      </div>
+      <div class="planner">
+        <section aria-labelledby="plan-title">
+          <h2 id="plan-title">Plan your meal</h2>
+          <form class="panel dish-form" id="dish-form" aria-label="Dish planner" novalidate>
+            <div class="field">
+              <label for="serve">Serve at</label>
+              <input id="serve" type="time" required value="19:00" aria-describedby="serve-error">
+              <span id="serve-error" class="field-error" hidden></span>
+            </div>
+            <div class="dish-fields">
+              <div class="field">
+                <label for="dish">Dish</label>
+                <input id="dish" type="text" required maxlength="80" placeholder="e.g. Roast potatoes" aria-describedby="dish-error">
+                <span id="dish-error" class="field-error" hidden></span>
+              </div>
+              <div class="field">
+                <label for="minutes">Minutes</label>
+                <input id="minutes" type="number" required min="1" max="1439" step="1" inputmode="numeric" placeholder="45" aria-describedby="minutes-error">
+                <span id="minutes-error" class="field-error" hidden></span>
+              </div>
+            </div>
+            <button class="add-dish" type="submit">Add dish</button>
+          </form>
+          <p id="notice" role="status" aria-atomic="true"></p>
+        </section>
+        <section class="schedule" aria-labelledby="order-title">
+          <h2 id="order-title">Cooking order</h2>
+          <div class="panel ticket">
+            <p id="empty">Add your first dish to see when it needs to start.</p>
+            <ol id="order" aria-label="Dish start times"></ol>
+            <div class="serving-row"><time id="serve-clock" datetime="19:00">19:00</time><strong>Ready to serve</strong></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
