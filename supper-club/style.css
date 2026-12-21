@@ -161,8 +161,12 @@ input[type="time"], time {
 }
 
 input[type="time"] {
-  max-inline-size: 100%;
+  /* Stretch the outer box so native picker padding fits inside the form. */
+  width: auto;
+  justify-self: stretch;
   min-inline-size: 0;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 input[type="time"]::-webkit-date-and-time-value {
