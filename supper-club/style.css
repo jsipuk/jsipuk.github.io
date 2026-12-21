@@ -57,6 +57,36 @@ h1, h2, p, ol {
   color: var(--text-muted);
 }
 
+.current-clock:not([hidden]) {
+  display: inline-grid;
+  justify-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  padding: 5px var(--space-3) 7px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+#current-time svg {
+  display: block;
+  width: 3.8rem;
+  height: auto;
+  fill: currentColor;
+  color: var(--accent-tint);
+}
+
+@media (prefers-color-scheme: dark) {
+  .current-clock:not([hidden]) {
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+  #current-time svg { color: var(--accent); }
+}
+
 .intro {
   margin: var(--space-4) 0;
 }
@@ -271,6 +301,10 @@ input[aria-invalid="true"] {
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+.cooking-row button {
+  scroll-margin-block: var(--space-1);
 }
 
 .edit, #reset-meal, .dialog-actions button:not(.primary-action) {

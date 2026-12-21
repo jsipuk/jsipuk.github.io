@@ -538,3 +538,44 @@ restorePendingDraft();
 render();
 for (const control of form.elements) control.disabled = false;
 restorePendingEdit();
+
+const currentClock = document.getElementById('current-clock');
+if (currentClock) {
+  const time = currentClock.querySelector('time');
+  const text = time.querySelector('span');
+  const digits = time.querySelectorAll('path');
+  // The seven strokes run clockwise from the top, with the centre stroke last.
+  const strokes = [
+    'M1 1L2 0H8L9 1L8 2H2Z',
+    'M9 1.5L10 2.5V8.5L9 9.5L8 8.5V2.5Z',
+    'M9 10.5L10 11.5V17.5L9 18.5L8 17.5V11.5Z',
+    'M1 19L2 18H8L9 19L8 20H2Z',
+    'M1 10.5L2 11.5V17.5L1 18.5L0 17.5V11.5Z',
+    'M1 1.5L2 2.5V8.5L1 9.5L0 8.5V2.5Z',
+    'M1 10L2 9H8L9 10L8 11H2Z',
+  ];
+  const segments = ['012345', '12', '01643', '01236', '5126', '05623', '054326', '012', '0123456', '012356'];
+  const glyphs = segments.map(indices => Array.from(indices, index => strokes[index]).join(' '));
+  let timer;
+
+  function updateCurrentTime() {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    const now = new Date();
+    const hour = String(now.getHours()).padStart(2, '0');
+    const minute = String(now.getMinutes()).padStart(2, '0');
+    const value = hour + ':' + minute;
+    if (time.dateTime !== value) {
+      time.dateTime = value;
+      text.textContent = value;
+      const characters = hour + minute;
+      digits.forEach((digit, index) => digit.setAttribute('d', glyphs[characters[index]]));
+      currentClock.hidden = false;
+    }
+    timer = setTimeout(updateCurrentTime, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
+  }
+
+  document.addEventListener('visibilitychange', updateCurrentTime);
+  window.addEventListener('pageshow', updateCurrentTime);
+  updateCurrentTime();
+}
