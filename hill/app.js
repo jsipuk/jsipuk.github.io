@@ -33,12 +33,13 @@ const byId = id => planted.find(p => p.id === id) || world.feats[id];
 const VOICES = [{ pitch: 92, tract: .96, rate: .88 }, { pitch: 122, tract: 1.0, rate: .98 }, { pitch: 168, tract: 1.13, rate: 1 }, { pitch: 108, tract: .98, rate: 1.02 }];
 
 /* ---------- voice ----------
-   Speech plays through an ordinary <audio> element, the way a song would. Web Audio is simpler, but
+   Names are read by voices already on the device (see tongues.js), or by the robot (speak.js), which
+   can say every sound and works anywhere. The robot plays through an ordinary <audio> element, the way a song would. Web Audio is simpler, but
    iPhones mute it when the phone is on silent, and leave it stopped after a call or a screen lock. */
 const tape = new Audio(), LEAD = .15, GAP = .22; let tapeURL = '', token = 0; // LEAD: quiet start, so a waking speaker doesn't clip the first sound
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
 function light(el) { document.querySelectorAll('.bed .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
-function hush() { token++; tape.pause(); light(null); const m = $('nosound'); if (m) m.hidden = true; }
+function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); const m = $('nosound'); if (m) m.hidden = true; }
 function wav(takes, rate) { // several takes, one after another, as a 16-bit mono file
   let n = Math.round(LEAD * rate); const starts = takes.map(d => { const at = n; n += d.length + Math.round(GAP * rate); return at; });
   const v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -46,11 +47,28 @@ function wav(takes, rate) { // several takes, one after another, as a 16-bit mon
   takes.forEach((d, k) => { for (let i = 0; i < d.length; i++) v.setInt16(44 + (starts[k] + i) * 2, d[i] * 32767, true); });
   return { blob: new Blob([v.buffer], { type: 'audio/wav' }), starts: starts.map(x => x / rate) };
 }
+const synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? speechSynthesis : null; let robot = store.get('voice') === 'robot', readers = null, readersFor = '', said = [], hum = '', mute = false; // mute: the device's voices were asked and never spoke
+function company() { // which of the device's voices reads for which people
+  if (!synth || !world || mute) return null; const vs = synth.getVoices(), key = world.seed + '/' + vs.length; if (key !== readersFor) { readersFor = key; try { readers = Tongues.cast(vs, world.langs.map(L => L.type)); } catch { readers = null; } } return readers;
+}
+function reader() { const el = $('reader'); if (!el || !sel) return; const c = company(); el.hidden = !c; if (c) el.innerHTML = robot ? 'Read by a robot that can say every sound. <button id="swap">Try a human voice</button>' : `Read by your device’s ${(c[sel.now.lang] || c[0]).land} voice. <button id="swap">Try the robot</button>`; }
+if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', reader);
 function utter(list) { // [{ words, lang, el }]: say each in turn, lighting its row
-  hush(); const my = token, { blob, starts } = wav(list.map(r => Speak.speak(r.words, VOICES[r.lang] || VOICES[0]).data), Speak.SR);
+  const busy = synth && synth.speaking; hush(); const c = !robot && company(); if (!c) return machine(list); const my = token;
+  let heard = false; said = list.map((r, k) => { // kept in a variable: browsers forget to finish speech nobody is holding
+    const who = c[r.lang] || c[0], u = new SpeechSynthesisUtterance(r.words.map(w => Tongues.spell(w, who.code)).join(' ')); u.voice = who.voice; u.lang = who.voice.lang; u.rate = .8; u.pitch = who.pitch;
+    u.onstart = () => { if (my !== token) return; heard = true; glow(r.el, list.length > 1); }; return u;
+  });
+  tape.loop = true; tape.src = hum = hum || URL.createObjectURL(wav([new Float32Array(Speak.SR)], Speak.SR).blob); tape.play().catch(() => { }); // silence, on repeat: it keeps an iPhone in music mode, so the ring switch doesn't mute the voice
+  const go = () => { if (my === token) said.forEach(u => synth.speak(u)); }; if (busy) setTimeout(go, 90); else go(); // some browsers drop speech that follows a cancel too closely
+  const t0 = Date.now(), watch = setInterval(() => { if (my !== token) return clearInterval(watch); if (!heard && Date.now() - t0 > 3000) { clearInterval(watch); synth.cancel(); mute = true; reader(); machine(list); } else if (heard && !synth.speaking && !synth.pending) { clearInterval(watch); tape.pause(); light(null); } }, 150);
+}
+function glow(el, roll) { light(el); if (el && roll) el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }
+function machine(list) { // the robot
+  hush(); tape.loop = false; const my = token, { blob, starts } = wav(list.map(r => Speak.speak(r.words, VOICES[r.lang] || VOICES[0]).data), Speak.SR);
   if (tapeURL) URL.revokeObjectURL(tapeURL); tape.src = tapeURL = URL.createObjectURL(blob);
   tape.play().catch(e => { if (my !== token || e.name === 'AbortError') return; light(null); token++; const m = $('nosound'); if (m) m.hidden = false; });
-  let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) return light(null); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; const el = list[k].el; light(el); if (el && list.length > 1) el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } requestAnimationFrame(follow); }; follow();
+  let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) return light(null); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; glow(list[k].el, list.length > 1); } requestAnimationFrame(follow); }; follow();
 }
 
 /* ---------- map view ---------- */
@@ -145,7 +163,7 @@ function note(st, prev, f, life) {
     case 'coin': { const own = st.parts.filter(p => p.via == null), via = st.parts.find(p => p.via != null); if (via) { const g = world.feats[via.via], gs = stageAt(g, st.year); return own.length ? `The ${P} name it after the ${THING[g.type]} beside it, plus their word for ${own.map(partName).join(' and ')}.` : `The ${P} just call it after the ${THING[g.type]} beside it.`; } return st.parts.length === 1 ? (/^(water|river|stream|hill|mountain|island|bay|head|wood|marsh|lake)$/.test(st.parts[0].concept) ? `The ${P} call it ${q(partName(st.parts[0]))}. That’s all it is to them.` : `The ${P} call it ${q(partName(st.parts[0]))}.`) : `The ${P} call it ${q(meaning(L.headFirst && st.parts.length === 2 ? [st.parts[0], st.parts[1]].reverse().reverse() : st.parts))}.`; }
     case 'rename': { const via = st.parts.find(p => p.via != null); return `The ${P} drop the old name, ${esc(st.was)}, and call it ${q(meaning(st.parts))}${via ? `, after the ${THING[world.feats[via.via].type]} beside it` : ''}.`; }
     case 'translate': return `The ${P} understand the old name, ${esc(st.was)}, and say the same thing in their own words: ${q(meaning(st.parts))}.`;
-    case 'borrow': { const sw = (st.swaps || []).filter(([a, b]) => a !== b).slice(0, 2).map(([a, b]) => b ? `${q(ltr(a))} comes out as ${q(ltr(b))}` : `they leave out the ${q(ltr(a))}`); return `The ${P} arrive, ask what it’s called, and repeat what they hear${st.same ? ' perfectly' : ''}.${sw.length && !st.same ? ` In their mouths ${sw.join(', and ')}.` : ''}`; }
+    case 'borrow': { const sw = (st.swaps || []).filter(([a, b]) => !b || ltr(a) !== ltr(b)).slice(0, 2).map(([a, b]) => b ? `${q(ltr(a))} comes out as ${q(ltr(b))}` : `they leave out the ${q(ltr(a))}`); return `The ${P} arrive, ask what it’s called, and repeat what they hear${st.same ? ' perfectly' : ''}.${sw.length && !st.same ? ` In their mouths ${sw.join(', and ')}.` : ''}`; }
     case 'mishear': return `Somebody hears ${q(partName(st))} in it (their word is <span class="n">${esc(S.plain(S.spell([st.now], L.style))).toLowerCase()}</span>), and the name bends to fit.`;
     case 'tag': return st.dup > 1 ? `Nobody remembers it already means ${st.concept}, so they add their own word for ${st.concept}. That makes ${nw(st.dup)}.` : `They add their word for ${st.concept}, to be clear.`;
     case 'fuse': return st.frozen ? 'People say it as one word now, whatever the map says.' : 'The pieces run together into one word.';
@@ -182,16 +200,19 @@ function core() {
   let idx = 0; core.rows = rows;
   el.innerHTML = `<p class="kind">${cap(THING[f.type])}${f.type === 'mainland' ? '' : `, ${ground(f)}`}</p><p class="big">${nameHTML(n)}</p><ul class="bits">${bits}</ul>
   <div class="said"><button id="sayit" aria-label="Hear it">Hear it</button><p>${esc(n.words.map(w => S.say(w)).join(' '))}<br><span class="n">/${esc(n.words.map(w => S.ipa(w)).join(' '))}/</span></p></div>
+  <p id="reader" hidden></p>
   <p id="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
   <div class="lede">${lede(f)}</div>
   <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button></div>
   <div class="dig">${beds.map((b, bi) => { const top = bi ? beds[bi - 1].rows[beds[bi - 1].rows.length - 1].s.year : TODAY, bot = b.rows[b.rows.length - 1].s.year; return `<section class="bed k${kc(b.lang)}"><h4><span>${esc(who(b.lang))} ground</span><span>${yr(bot)} to ${top === TODAY ? 'today' : yr(top)}</span></h4>${b.rows.map(r => `<button data-row="${idx++}" class="${/coin|rename|tag|mishear|plant|translate/.test(r.s.kind) ? 'key' : ''}"><time>${r.s.year}</time>${r.s.frozen && r.s.kind !== 'survey' && r.s.kind !== 'tag' ? `<span class="voice">said ${esc(r.s.words.map(w => S.say(w)).join(' '))}</span>` : nameHTML(r.s)}<span class="why">${note(r.s, r.prev, f, r.life)}</span></button>`).join('')}</section>`; }).join('')}<p class="under">${f.planted ? 'Below this, bare rock.' : 'Below this, nobody had named it yet.'}${rows.some(r => r.s.star) ? ' A star marks a form nobody wrote down.' : ''}</p></div>`;
+  reader();
 }
 const ground = f => { const L = f.lang; return `on ${L ? L.people : ''} ground`; };
 $('core').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.go) return pick(byId(+b.dataset.go));
-  if (b.id === 'sayit') utter([{ words: sel.now.words, lang: sel.now.lang }]);
+  if (b.id === 'swap') { robot = !robot; store.set('voice', robot ? 'robot' : 'device'); reader(); $('swap').focus(); utter([{ words: sel.now.words, lang: sel.now.lang }]); }
+  else if (b.id === 'sayit') utter([{ words: sel.now.words, lang: sel.now.lang }]);
   else if (b.dataset.row) { const { s } = core.rows[+b.dataset.row]; utter([{ words: s.words, lang: s.lang, el: b }]); }
   else if (b.id === 'wear') wearDown();
 });

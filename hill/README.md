@@ -12,7 +12,8 @@ as it loads, so no name is written down anywhere in the source.
 | `sounds.js` | Sounds, sound-change laws, spelling systems, borrowing |
 | `land.js` | Grows the island: uplift, rivers, a rising sea. Finds what's worth naming |
 | `history.js` | Four languages, who lives where, and the life of every name |
-| `speak.js` | A small formant speech synthesiser |
+| `speak.js` | The robot: a small formant speech synthesiser |
+| `tongues.js` | Borrows voices already on the device, respelling each name for a Czech, Greek or other reader |
 | `map.js` | Draws the map |
 | `app.js` | The page: labels, timeline, panels |
 
@@ -20,6 +21,10 @@ as it loads, so no name is written down anywhere in the source.
 - An island is its number: `/hill/#isle-28` is always the same place, until the
   language or land code changes. The opening one is `FIRST` in `app.js`; if you
   change those files, check it still opens on a good hill.
+- Each people gets the device voice that suits its sounds best. Only voices stored
+  on the device are used, so no words leave it; with none, the robot reads. The
+  scores in `tongues.js` come from `node hill/test/tongues.js --table`, which needs
+  `espeak-ng`.
 - Words people leave are kept in their own browser, under `hill3:` keys.
 - Fonts are unmodified copies from Fontsource. They sit here rather than in
   `/fonts` because that folder is basic Latin only, and these names need more.
