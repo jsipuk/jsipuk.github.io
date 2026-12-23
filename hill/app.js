@@ -39,7 +39,7 @@ const VOICES = [{ pitch: 92, tract: .96, rate: .88 }, { pitch: 122, tract: 1.0, 
 const tape = new Audio(), LEAD = .15, GAP = .22; let tapeURL = '', token = 0; // LEAD: quiet start, so a waking speaker doesn't clip the first sound
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
 function light(el) { document.querySelectorAll('.bed .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
-function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); const m = $('nosound'); if (m) m.hidden = true; }
+function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); document.querySelectorAll('.nosound').forEach(m => { m.hidden = true; }); }
 function wav(takes, rate) { // several takes, one after another, as a 16-bit mono file
   let n = Math.round(LEAD * rate); const starts = takes.map(d => { const at = n; n += d.length + Math.round(GAP * rate); return at; });
   const v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -53,10 +53,10 @@ function company() { // which of the device's voices reads for which people
 }
 function reader() { const el = $('reader'); if (!el || !sel) return; const c = company(); el.hidden = !c; if (c) el.innerHTML = robot ? 'Read by a robot that can say every sound. <button id="swap">Try a human voice</button>' : `Read by your device’s ${(c[sel.now.lang] || c[0]).land} voice. <button id="swap">Try the robot</button>`; }
 if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', reader);
-function utter(list) { // [{ words, lang, el }]: say each in turn, lighting its row
+function utter(list) { // [{ words, lang, el }]: say each in turn, lighting its row. Real names also bring codes and text
   const busy = synth && synth.speaking; hush(); const c = !robot && company(); if (!c) return machine(list); const my = token;
   let heard = false; said = list.map((r, k) => { // kept in a variable: browsers forget to finish speech nobody is holding
-    const who = c[r.lang] || c[0], u = new SpeechSynthesisUtterance(r.words.map(w => Tongues.spell(w, who.code)).join(' ')); u.voice = who.voice; u.lang = who.voice.lang; u.rate = .8; u.pitch = who.pitch;
+    const who = r.codes && Tongues.guest(synth.getVoices(), r) || c[r.lang] || c[0], u = new SpeechSynthesisUtterance(who.text || r.words.map(w => Tongues.spell(w, who.code)).join(' ')); u.voice = who.voice; u.lang = who.voice.lang; u.rate = .8; u.pitch = who.pitch;
     u.onstart = () => { if (my !== token) return; heard = true; glow(r.el, list.length > 1); }; return u;
   });
   tape.loop = true; tape.src = hum = hum || URL.createObjectURL(wav([new Float32Array(Speak.SR)], Speak.SR).blob); tape.play().catch(() => { }); // silence, on repeat: it keeps an iPhone in music mode, so the ring switch doesn't mute the voice
@@ -67,7 +67,7 @@ function glow(el, roll) { light(el); if (el && roll) el.scrollIntoView({ block: 
 function machine(list) { // the robot
   hush(); tape.loop = false; const my = token, { blob, starts } = wav(list.map(r => Speak.speak(r.words, VOICES[r.lang] || VOICES[0]).data), Speak.SR);
   if (tapeURL) URL.revokeObjectURL(tapeURL); tape.src = tapeURL = URL.createObjectURL(blob);
-  tape.play().catch(e => { if (my !== token || e.name === 'AbortError') return; light(null); token++; const m = $('nosound'); if (m) m.hidden = false; });
+  tape.play().catch(e => { if (my !== token || e.name === 'AbortError') return; light(null); token++; document.querySelectorAll('.nosound').forEach(m => { m.hidden = false; }); });
   let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) return light(null); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; glow(list[k].el, list.length > 1); } requestAnimationFrame(follow); }; follow();
 }
 
@@ -159,7 +159,7 @@ const meaning = parts => parts.map(partName).join(' ');
 function note(st, prev, f, life) {
   const L = world.langs[st.lang], P = many(st.lang);
   switch (st.kind) {
-    case 'plant': return `You leave ${esc(q(st.text))} here. This is how the ${P} say it.`;
+    case 'plant': return `${f.gift ? 'Somebody leaves' : 'You leave'} ${esc(q(st.text))} here. This is how the ${P} say it.`;
     case 'coin': { const own = st.parts.filter(p => p.via == null), via = st.parts.find(p => p.via != null); if (via) { const g = world.feats[via.via], gs = stageAt(g, st.year); return own.length ? `The ${P} name it after the ${THING[g.type]} beside it, plus their word for ${own.map(partName).join(' and ')}.` : `The ${P} just call it after the ${THING[g.type]} beside it.`; } return st.parts.length === 1 ? (/^(water|river|stream|hill|mountain|island|bay|head|wood|marsh|lake)$/.test(st.parts[0].concept) ? `The ${P} call it ${q(partName(st.parts[0]))}. That’s all it is to them.` : `The ${P} call it ${q(partName(st.parts[0]))}.`) : `The ${P} call it ${q(meaning(L.headFirst && st.parts.length === 2 ? [st.parts[0], st.parts[1]].reverse().reverse() : st.parts))}.`; }
     case 'rename': { const via = st.parts.find(p => p.via != null); return `The ${P} drop the old name, ${esc(st.was)}, and call it ${q(meaning(st.parts))}${via ? `, after the ${THING[world.feats[via.via].type]} beside it` : ''}.`; }
     case 'translate': return `The ${P} understand the old name, ${esc(st.was)}, and say the same thing in their own words: ${q(meaning(st.parts))}.`;
@@ -177,7 +177,7 @@ const ltr = p => ({ 'ʃ': 'sh', 'ʒ': 'zh', 'tʃ': 'ch', 'dʒ': 'j', 'θ': 'th',
 
 function lede(f) {
   const out = [], live = f.live, n = f.now, first = live.stages[0]; const L0 = who(live.lang === first.lang ? first.lang : first.lang);
-  if (f.planted) { const a = f.text.replace(/[^\p{L}]/gu, '').length; out.push(`You left ${esc(q(f.text))} here in ${yr(live.born)}. By ${yr(TODAY)} they say ${nameHTML(n)}.`); }
+  if (f.planted) { const a = f.text.replace(/[^\p{L}]/gu, '').length; out.push(`${f.gift ? 'Somebody' : 'You'} left ${esc(q(f.text))} here in ${yr(live.born)}. By ${yr(TODAY)} they say ${nameHTML(n)}.`); }
   if (f.says >= 2) { const same = new Set(live.parts.map(p => p.concept).filter(c => H2.SAMEISH[c] === H2.SAMEISH[H2.CLASS[f.type]])); out.push(`It says ${q(same.size === 1 ? [...same][0] : H2.SAMEISH[H2.CLASS[f.type]])} ${f.says === 2 ? 'twice' : nw(f.says) + ' times'}, in ${f.saysLangs === 1 ? 'one language' : nw(f.saysLangs) + ' languages'}.`); }
   if (!f.planted && f.peak - f.sounds >= 4) { const pk = live.stages.reduce((a, b) => H2.segCount(b.words) > H2.segCount(a.words) ? b : a); out.push(`It once had ${nw(f.peak)} sounds, as ${nameHTML(pk)}. Now it has ${nw(f.sounds)}.`); }
   const heard = live.stages.filter(s => s.kind === 'mishear').pop(); if (heard && out.length < 3) out.push(`The ${many(heard.lang)} thought it had something to do with ${q(partName(heard))}. It didn’t.`);
@@ -201,9 +201,10 @@ function core() {
   el.innerHTML = `<p class="kind">${cap(THING[f.type])}${f.type === 'mainland' ? '' : `, ${ground(f)}`}</p><p class="big">${nameHTML(n)}</p><ul class="bits">${bits}</ul>
   <div class="said"><button id="sayit" aria-label="Hear it">Hear it</button><p>${esc(n.words.map(w => S.say(w)).join(' '))}<br><span class="n">/${esc(n.words.map(w => S.ipa(w)).join(' '))}/</span></p></div>
   <p id="reader" hidden></p>
-  <p id="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
+  <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
   <div class="lede">${lede(f)}</div>
-  <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button></div>
+  <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button>${framed ? '' : '<button id="send" class="quiet">Send this name</button>'}</div>
+  <p id="sent" role="status" hidden></p>
   <div class="dig">${beds.map((b, bi) => { const top = bi ? beds[bi - 1].rows[beds[bi - 1].rows.length - 1].s.year : TODAY, bot = b.rows[b.rows.length - 1].s.year; return `<section class="bed k${kc(b.lang)}"><h4><span>${esc(who(b.lang))} ground</span><span>${yr(bot)} to ${top === TODAY ? 'today' : yr(top)}</span></h4>${b.rows.map(r => `<button data-row="${idx++}" class="${/coin|rename|tag|mishear|plant|translate/.test(r.s.kind) ? 'key' : ''}"><time>${r.s.year}</time>${r.s.frozen && r.s.kind !== 'survey' && r.s.kind !== 'tag' ? `<span class="voice">said ${esc(r.s.words.map(w => S.say(w)).join(' '))}</span>` : nameHTML(r.s)}<span class="why">${note(r.s, r.prev, f, r.life)}</span></button>`).join('')}</section>`; }).join('')}<p class="under">${f.planted ? 'Below this, bare rock.' : 'Below this, nobody had named it yet.'}${rows.some(r => r.s.star) ? ' A star marks a form nobody wrote down.' : ''}</p></div>`;
   reader();
 }
@@ -215,13 +216,60 @@ $('core').addEventListener('click', e => {
   else if (b.id === 'sayit') utter([{ words: sel.now.words, lang: sel.now.lang }]);
   else if (b.dataset.row) { const { s } = core.rows[+b.dataset.row]; utter([{ words: s.words, lang: s.lang, el: b }]); }
   else if (b.id === 'wear') wearDown();
+  else if (b.id === 'send') send();
 });
 function wearDown() { // speak every different form, oldest first
   const seq = []; let prev = ''; core.rows.map((r, i) => ({ ...r, i })).reverse().forEach(r => { const k = r.s.words.map(w => S.ipa(w)).join(' '); if (k !== prev) seq.push(r); prev = k; });
   utter(seq.map(r => ({ words: r.s.words, lang: r.s.lang, el: document.querySelector(`[data-row="${r.i}"]`) })));
 }
 
+/* ---------- sending a name ----------
+   The link holds everything: the island's number, then the place's, or a left word with its spot and year.
+   It all sits after the #, so the server never sees it. */
+const framed = window.self !== window.top;
+const HASH = /^#isle-([a-z0-9]{1,7})(?:\/(?:(\d{1,4})|word\/(\d{1,6})\/(\d{1,4})\/([^/]{1,220})))?$/;
+const linkTo = f => `#isle-${seed}/` + (f.planted ? `word/${f.at}/${f.asked}/${encodeURIComponent(f.text)}` : f.id);
+function route() { const m = HASH.exec(location.hash); if (!m) return null; let text = ''; try { text = decodeURIComponent(m[5] || '').slice(0, 24).trim(); } catch { } return { seed: m[1], id: m[2] == null ? null : +m[2], gift: text ? { text, cell: +m[3], year: Math.min(2300, +m[4]) } : null }; }
+function arrive(r) { // the place a link points at, planting the word if it brings one
+  if (!r) return null; if (r.id != null) { const f = world.feats[r.id]; return f && f.live && f.name ? f : null; }
+  const g = r.gift; if (!g || g.cell >= Land.W * Land.H || world.land.sea[g.cell]) return null;
+  const mine = planted.find(p => p.text === g.text && p.at === g.cell && p.asked === g.year); if (mine) return mine;
+  const f = leave(g.text, g.cell, g.year); if (f) { f.gift = true; dropped(); } return f;
+}
+async function send() {
+  const f = sel, name = S.plain(f.now.sp), url = location.origin + location.pathname + linkTo(f), sent = $('sent');
+  const text = f.planted ? `Somebody left “${f.text}” on an island in the year ${f.live.born}. This is what’s left of it: ${name}.` : `${name}. It means “${meaning(f.live.parts)}”.`;
+  if (navigator.share) { try { return await navigator.share({ title: name, text, url }); } catch (e) { if (e.name === 'AbortError') return; } }
+  let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { } if (f !== sel || !sent.isConnected) return;
+  sent.innerHTML = ok ? 'Link copied. Paste it to anyone.' : `<label for="link">Copy this link</label><input id="link" readonly value="${esc(url)}">`; sent.hidden = false; if (!ok) $('link').select();
+}
+
 /* ---------- other panels ---------- */
+const LIKE = { // the same thing, happening on this island
+  hills: () => { const f = world.best.tauto[0]; return f && [f, `says ${q(esc(meaning(f.live.parts)))}`]; },
+  rivers: () => { const f = world.best.tauto.find(f => THING[f.type] === 'river') || world.best.tauto[1]; return f && [f, `says ${q(esc(meaning(f.live.parts)))}`]; },
+  heard: () => { const f = world.best.heard[0], s = f && f.live.stages.filter(s => s.kind === 'mishear').pop(); return f && [f, `has ${q(esc(partName(s)))} in it by mistake`]; },
+  worn: () => { const f = world.best.worn[0]; return f && [f, `had ${nw(f.peak)} sounds once, and has ${nw(f.sounds)} now`]; },
+  renamed: () => { const f = world.F.find(f => f.live.stages[0].kind === 'rename' && f.type !== 'mainland'); return f && [f, `was ${esc(f.live.stages[0].was)}, till the ${esc(many(f.live.stages[0].lang))} turned up`]; },
+};
+const saying = r => ({ words: r.ipa.split(' ').map(t => S.stress(S.parse(t), r.pen ? 'pen' : 'init')), lang: +r.k || 0, codes: r.codes, text: r.text });
+function real() { // see real.js
+  const open = [...$('real').querySelectorAll('details')].map(d => d.open);
+  $('real').innerHTML = `<h2>Real ones</h2><p>The island’s made up. These places are real (bar one), and the same things happened to them.</p>` + Real.map((p, i) => {
+    const like = p.like && LIKE[p.like](), beds = []; p.rows.forEach((r, j) => { const b = beds[beds.length - 1]; if (b && b.who === r.who) b.rows.push([r, j]); else beds.push({ who: r.who, k: r.k, rows: [[r, j]] }); });
+    return `<details class="place"${open[i] ? ' open' : ''}><summary><span class="n">${esc(p.n)}</span><small>${esc(p.at)}. ${esc(p.gist)}</small></summary>
+    ${p.bits ? `<ul class="bits">${p.bits.map(([t, m, k]) => `<li class="k${k}">${esc(t)}<small>${esc(m)}</small></li>`).join('')}</ul>` : ''}<p class="lede">${esc(p.lede)}</p>
+    ${p.rows[0].ipa ? `<div class="row2"><button data-wear="${i}">Hear it wear down</button></div><p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>` : ''}
+    <div class="dig">${beds.map(b => `<section class="bed k${b.k}"><h4><span>${esc(b.who)}</span>${b.rows[1] ? '' : `<span>${esc(b.rows[0][0].when)}</span>`}</h4>${b.rows.map(([r, j]) => r.ipa ? `<button data-say="${i}/${j}">${b.rows[1] ? `<time>${esc(r.when)}</time>` : ''}<span class="n">${r.star ? '<span title="Nobody wrote it down; scholars worked it out">*</span>' : ''}${esc(r.n)}</span><span class="why">${esc(r.why)}</span></button>` : `<div><span class="why">${esc(r.why)}</span></div>`).join('')}</section>`).join('')}${p.rows.some(r => r.star) ? '<p class="under">A star marks a form nobody wrote down.</p>' : ''}</div>
+    ${p.end ? `<p>${esc(p.end)}</p>` : ''}${like ? `<p>On ${isle() ? esc(isle().name) : 'the island'}, <button class="link n" data-go="${like[0].id}">${esc(like[0].name)}</button> ${like[1]}.</p>` : ''}
+    <p class="from">Read more: ${p.from.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`).join(', ')}</p></details>`;
+  }).join('');
+}
+$('real').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; if (b.dataset.go) return pick(byId(+b.dataset.go));
+  if (b.dataset.say) { const [i, j] = b.dataset.say.split('/'); utter([{ ...saying(Real[i].rows[j]), el: b }]); }
+  else if (b.dataset.wear) utter(Real[b.dataset.wear].rows.map((r, j) => ({ ...saying(r), el: document.querySelector(`[data-say="${b.dataset.wear}/${j}"]`) })).reverse());
+});
 function finds() {
   const B = world.best, row = (f, s) => `<button data-go="${f.id}">${nameHTML(f.now)}<small>${s}</small></button>`; const sec = (t, a) => a.length ? `<h3>${t}</h3><div class="find">${a.join('')}</div>` : '';
   const big = f => f.live.stages.reduce((a, b) => H2.segCount(b.words) > H2.segCount(a.words) ? b : a);
@@ -245,14 +293,14 @@ function where() { const y = +$('dropyear').value; $('dropshow').textContent = y
 function dropped() { $('dropped').innerHTML = planted.map(p => `<button data-go="${p.id}"><span class="n">${esc(p.text)} → ${nameHTML(p.now)}</span><small>left in ${yr(p.live.born)}; said ${esc(p.now.words.map(w => S.say(w)).join(' '))}</small></button>`).reverse().join(''); }
 $('dropyear').addEventListener('input', where);
 $('drop').addEventListener('submit', e => { e.preventDefault(); const t = $('word').value.trim(); if (!t || spot == null) return; const f = leave(t, spot, +$('dropyear').value); if (!f) { $('where').textContent = 'That needs at least one letter from A to Z.'; return; } remember(); dropped(); setYear(TODAY); pick(f); });
-let pid = 5000; function leave(t, cell, y) { const f = H2.plant(world, t, cell, y); if (!f) return null; f.id = pid++; f.type = 'village'; planted.push(f); return f; }
-const remember = () => store.set('left:' + seed, planted.map(p => [p.text, p.at, p.live.born]).slice(-12));
+let pid = 5000; function leave(t, cell, y) { const f = H2.plant(world, t, cell, y); if (!f) return null; f.id = pid++; f.type = 'village'; f.asked = y; planted.push(f); return f; }
+const remember = () => store.set('left:' + seed, planted.filter(p => !p.gift).map(p => [p.text, p.at, p.asked]).slice(-12));
 
 /* ---------- tabs ---------- */
-const TABS = ['core', 'finds', 'folk', 'leave'];
+const TABS = ['core', 'finds', 'real', 'folk', 'leave'];
 function go(t, focus) { tab = t; TABS.forEach(k => { const b = $('t-' + k); b.setAttribute('aria-selected', k === t); b.tabIndex = k === t ? 0 : -1; $(k).hidden = k !== t; }); if (focus) $('t-' + t).focus(); if (t !== 'core') hush(); if (t === 'leave') where(); $('side').scrollTop = 0; if (world) later(); }
-TABS.forEach((k, i) => { $('t-' + k).onclick = () => go(k); $('t-' + k).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(TABS[(i + d + 4) % 4], true); }; });
-function pick(f, quiet) { if (!f || !f.live) return; sel = f; go('core'); core(); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
+TABS.forEach((k, i) => { $('t-' + k).onclick = () => go(k); $('t-' + k).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(TABS[(i + d + TABS.length) % TABS.length], true); }; });
+function pick(f, quiet) { if (!f || !f.live) return; sel = f; go('core'); core(); if (!quiet) setHash(linkTo(f)); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
 
 /* ---------- time ---------- */
 let events = [];
@@ -264,7 +312,7 @@ $('play').onclick = () => { if (ticking) return stop(); if (year >= TODAY) setYe
 
 /* ---------- make an island ---------- */
 const breathe = () => new Promise(r => setTimeout(r, 0)); let making = 0;
-async function make(s, keep) {
+async function make(s, keep, to) {
   const my = ++making; stop(); hush(); seed = String(s); world = null; C = null; sel = null; planted = []; last.clear(); svg.innerHTML = ''; $('wait').hidden = false; $('key').innerHTML = ''; $('seed').value = seed; size();
   const x = cv.getContext('2d'), small = document.createElement('canvas'); small.width = Land.W; small.height = Land.H; const sx = small.getContext('2d'), img = sx.createImageData(Land.W, Land.H);
   const say = t => $('waitmsg').textContent = t; let r, g = Land.growing(seed); say('Raising the land');
@@ -278,15 +326,15 @@ async function make(s, keep) {
   $('key').innerHTML = [0, 1, 2, 3].map(k => `<li><button class="k${k}">${esc(who(k))} <span>${k ? 'from ' + yr(W.arrive[k]) : 'first here'}</span></button></li>`).join('');
   size(); fit(); bake(); $('wait').hidden = true;
   const left = store.get('left:' + seed) || []; left.forEach(([t, c, yy]) => { try { leave(t, c, yy); } catch { } }); dropped();
-  const vil = W.F.filter(f => f.type === 'village'); spot = keep && keep.spot != null ? keep.spot : (vil[3] || W.F[1]).at; finds(); folk(); setYear(keep && keep.year != null ? keep.year : TODAY); pick((keep && keep.sel != null && byId(keep.sel)) || W.best.tauto[0] || W.F[1], true); if (keep && keep.tab) go(keep.tab);
+  const vil = W.F.filter(f => f.type === 'village'); spot = keep && keep.spot != null ? keep.spot : (vil[3] || W.F[1]).at; finds(); real(); folk(); const came = arrive(to); setYear(keep && keep.year != null ? keep.year : TODAY); pick(came || (keep && keep.sel != null && byId(keep.sel)) || W.best.tauto[0] || W.F[1], true); if (keep && keep.tab) go(keep.tab);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { widths.clear(); later(); });
 }
 $('key').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { go('folk'); const k = +b.className[1], el = $('folk').querySelectorAll('.tribe')[k]; el.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); } });
 const cleanSeed = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 7);
-const setHash = s => { try { history.replaceState(null, '', '#isle-' + s); } catch { } };
-$('next').onclick = () => { const s = String(1 + Math.floor(Math.random() * 99999)); setHash(s); make(s); };
-$('isle').addEventListener('submit', e => { e.preventDefault(); const s = cleanSeed($('seed').value); if (s) { setHash(s); make(s); } });
-addEventListener('hashchange', () => { const m = /^#isle-([a-z0-9]{1,7})$/.exec(location.hash); if (m && m[1] !== seed) make(m[1]); });
+const setHash = h => { try { history.replaceState(null, '', h); } catch { } };
+$('next').onclick = () => { const s = String(1 + Math.floor(Math.random() * 99999)); setHash('#isle-' + s); make(s); };
+$('isle').addEventListener('submit', e => { e.preventDefault(); const s = cleanSeed($('seed').value); if (s) { setHash('#isle-' + s); make(s); } });
+addEventListener('hashchange', () => { const r = route(); if (!r) return; if (r.seed !== seed || !world) make(r.seed, null, r); else pick(arrive(r), true); });
 
 const ro = new ResizeObserver(() => { if (!world || (box.clientWidth === vw && box.clientHeight === vh)) return; const wasFit = Math.abs(view.k - view.fit) < .01; const cx = (vw / 2 - view.x) / view.k, cy = (vh / 2 - view.y) / view.k, k = view.k; size(); fit(); if (!wasFit) { view.k = k; view.x = vw / 2 - cx * k; view.y = vh / 2 - cy * k; } bake(); later(); }); ro.observe(box);
 const retheme = () => { const p = dark() ? NIGHT : DAY; if (p !== pal) { pal = p; if (world) { bake(); later(); } } };
@@ -294,6 +342,6 @@ const themeWatch = new MutationObserver(retheme); themeWatch.observe(document.do
 
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ seed, year, tab, spot, sel: sel && !sel.planted ? sel.id : null, word: $('word').value, drop: $('dropyear').value }));
-const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const m = /^#isle-([a-z0-9]{1,7})$/.exec(location.hash); go('core'); make((m && m[1]) || d.seed || FIRST, d.seed ? d : null); };
+const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const r = route(); go('core'); make((r && r.seed) || d.seed || FIRST, d.seed ? d : null, r); };
 if (hot && hot.ready) hot.ready(begin); else begin(hot && hot.data);
 }

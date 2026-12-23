@@ -87,9 +87,10 @@ h2{font:700 24px/1.15 var(--name)}h3{font:600 17px/1.3 var(--ui);margin:26px 0 8
 .said{display:flex;gap:12px;align-items:center;margin-bottom:14px}.said p{line-height:1.3}
 .said .n{font-size:18px;color:var(--soft)}
 #reader{margin:-10px 0 8px;color:var(--soft);font-size:15px}#reader button{padding:0 4px;margin-left:2px;background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-#nosound{margin:-4px 0 14px;font-weight:600}
+.nosound{margin:-4px 0 14px;font-weight:600}
 .lede{font-size:17px;margin-bottom:16px}.lede p+p{margin-top:6px}
 .link{display:inline;min-height:0;padding:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;border-radius:2px}
+#sent{margin:-8px 0 16px;font-weight:600}#link{display:block;width:100%;height:44px;padding:0 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
 .row2{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
 .quiet{background:var(--well);color:var(--ink)}
 
@@ -110,6 +111,13 @@ h2{font:700 24px/1.15 var(--name)}h3{font:600 17px/1.3 var(--ui);margin:26px 0 8
 .find button{display:grid;width:100%;text-align:left;background:var(--well);color:var(--ink);padding:9px 14px 10px;font-weight:400;line-height:1.3}
 .find .n{font-size:24px;line-height:1.25}.find small{font-size:15px;color:var(--soft)}.find small .n{font-size:18px}
 #finds h3:first-of-type{margin-top:16px}
+
+.place{border-top:1px solid var(--line)}.place:last-child{border-bottom:1px solid var(--line)}#real h2+p{margin:6px 0 16px}
+.place summary{position:relative;display:grid;padding:11px 34px 12px 0;cursor:pointer;list-style:none}.place summary::-webkit-details-marker{display:none}
+.place summary .n{font-size:26px;line-height:1.2}.place summary small{font-size:15px;color:var(--soft)}
+.place summary::after{content:"";position:absolute;right:8px;top:50%;width:9px;height:9px;margin-top:-8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}.place[open] summary::after{margin-top:-3px;transform:rotate(-135deg)}
+.place>p{margin:12px 0}.place .bed button,.place .bed div{grid-template-columns:minmax(0,1fr)}.place .bed div{display:grid;padding:4px 0 8px}.place .bed time{padding:0}.place .bed span.why{grid-column:1}.place .dig+p{margin-top:14px}
+.place .from{font-size:15px;color:var(--soft);margin-bottom:20px}.from a{color:inherit;text-underline-offset:3px}
 
 .tribe{background:var(--g);border-radius:8px;padding:14px 16px;margin-top:12px}
 .tribe h3{margin:0;font:700 24px/1.15 var(--name);color:var(--c)}
@@ -142,6 +150,6 @@ footer{border-top:1px solid var(--line);padding:16px 24px 20px}
   #sheet{height:clamp(430px,125vw,72svh)}
   #sheet header p{max-width:70vw}
   #key button{display:block;padding:5px 4px 6px 10px;font-size:15px}#key span{display:block;font-size:13px}
-  nav button{padding:0 8px}
+  nav button{padding:0 6px}
   #clock{gap:0 12px}#play{min-width:70px;padding:0 10px}#when{min-width:76px;font-size:22px}
 }

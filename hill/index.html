@@ -10,6 +10,13 @@
 <meta property="og:url" content="https://jsip.uk/hill/">
 <meta property="og:title" content="Hill Hill Hill">
 <meta property="og:description" content="An island whose place names wear down over 2,400 years. Tap one to dig through its history and hear it spoken, or leave a word of your own.">
+<meta property="og:image" content="https://jsip.uk/hill/icons/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A hand-drawn map of an invented island, crowded with place names in four colours">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d4754'/%3E%3Cpath d='M3 24 10 14l4 5z' fill='%23f8cbc1'/%3E%3Cpath d='M9 24 17 9l7 15z' fill='%23f9e59b'/%3E%3Cpath d='M17 24l6-9 6 9z' fill='%23cbdef6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -37,12 +44,14 @@
   <section id="side" aria-label="Details">
     <nav role="tablist">
       <button role="tab" id="t-core" aria-controls="core">This name</button>
-      <button role="tab" id="t-finds" aria-controls="finds">Best finds</button>
+      <button role="tab" id="t-finds" aria-controls="finds">Finds</button>
+      <button role="tab" id="t-real" aria-controls="real">Real ones</button>
       <button role="tab" id="t-folk" aria-controls="folk">Peoples</button>
       <button role="tab" id="t-leave" aria-controls="leave">Leave a word</button>
     </nav>
     <div id="core" role="tabpanel" aria-labelledby="t-core"></div>
     <div id="finds" role="tabpanel" aria-labelledby="t-finds" hidden></div>
+    <div id="real" role="tabpanel" aria-labelledby="t-real" hidden></div>
     <div id="folk" role="tabpanel" aria-labelledby="t-folk" hidden></div>
     <div id="leave" role="tabpanel" aria-labelledby="t-leave" hidden>
       <h2>Leave a word</h2>
@@ -59,7 +68,7 @@
     </div>
     <footer>
       <form id="isle"><button type="button" id="next">Another island</button><label for="seed">or number</label><input id="seed" inputmode="numeric" maxlength="7" autocomplete="off"><button>Go</button></form>
-      <p id="about">Every sound change here is a simplified copy of one that happened to a real language. The words, peoples and places are made up, by the page, as it loads.</p>
+      <p id="about">Every sound change here is a simplified copy of one that happened to a real language. The island’s words, peoples and places are made up, by the page, as it loads.</p>
     </footer>
   </section>
 </main>
@@ -68,7 +77,9 @@
 <script src="history.js"></script>
 <script src="speak.js"></script>
 <script src="tongues.js"></script>
+<script src="real.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
+<script src="offline.js"></script>
 </body>
 </html>

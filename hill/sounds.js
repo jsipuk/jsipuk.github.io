@@ -317,12 +317,14 @@ const ORTH = {
       if (magic && s.s === 1) return { a: 'a', e: 'ea', i: 'ee', o: 'o', u: 'oo', 'ɛ': 'ea', 'ɔ': 'oa', 'æ': 'a', y: 'u', 'ø': 'eu' }[s.p];
       return { a: 'a', e: end ? 'ay' : 'ai', i: end ? 'ey' : 'ee', o: end ? 'ow' : 'o', u: 'oo', 'ɛ': 'ea', 'ɔ': end ? 'aw' : 'au', 'æ': 'a', y: 'ew', 'ø': 'eu' }[s.p];
     }
+    // the vowel of "night": igh at the end or before t, i with a silent e (wine), otherwise y (Rydal)
+    const eye = v => !V(v) || v.l || !'aæ'.includes(v.p) ? '' : !nx(v, 2) || nx(v, 2).p === 't' ? 'igh' : !nx(v, 3) && 'bdfgklmnprsvz'.includes(nx(v, 2).p) ? 'i-e' : 'y', nx = (v, k) => w[w.indexOf(v) + k];
     if (V(s)) {
-      if (n && n.p === 'j' && !V(nn)) return { a: 'i', 'æ': 'i', e: 'e', 'ɛ': 'e', o: 'o', 'ɔ': 'o', u: 'u', 'ə': 'e' }[s.p] || s.p;
+      if (n && n.p === 'j' && !V(nn)) return { a: eye(s) === 'y' && p ? 'y' : 'i', 'æ': eye(s) === 'y' && p ? 'y' : 'i', e: 'e', 'ɛ': 'e', o: 'o', 'ɔ': 'o', u: 'u', 'ə': 'e' }[s.p] || s.p;
       if (s.p === 'ə') return end ? 'er' : (n && n.p === 'l' && !nn) ? (p && !'mnvwr'.includes(p.p) ? 'L' : 'e') : (n && n.p === 'n' && !nn) ? 'o' : 'e';
       return { a: 'a', e: 'e', 'ɛ': 'e', i: end ? 'y' : 'i', o: 'o', 'ɔ': 'o', u: 'u', 'æ': 'a', y: 'u', 'ø': 'e' }[s.p];
     }
-    if (s.p === 'j') return V(p) && !V(n) ? (p.p === 'a' || p.p === 'æ' ? (n ? 'gh' : 'gh') : 'y') : 'y';
+    if (s.p === 'j') return V(p) && !V(n) ? (p.p === 'a' || p.p === 'æ' ? (eye(p) === 'igh' ? 'gh' : '') : 'y') : 'y';
     if (s.p === 'k') { if (n && n.p === 'w') return 'q'; if (V(p) && !p.l && (!n)) return 'ck'; if (V(p) && !p.l && V(n)) return 'ck'; return n && (V(n) ? !isFront(n) && n.p !== 'ə' : n.p === 'r' || n.p === 'l') ? 'c' : 'k'; }
     if (s.p === 'w' && p && p.p === 'k') return 'u';
     if (s.p === 'x') return V(p) ? 'gh' : 'ch';
@@ -331,6 +333,7 @@ const ORTH = {
     const m = { f: end && V(p) && !p.l ? 'ff' : dbl ? 'ff' : 'f', v: end ? 've' : 'v', 'θ': 'th', 'ð': end ? 'the' : 'th', 'ʃ': 'sh', 'ʒ': 'sh', 'tʃ': V(p) && !p.l ? 'tch' : 'ch', 'dʒ': V(p) && !p.l ? (end ? 'dge' : 'dg') : (end ? 'ge' : n && isFront(n) ? 'g' : 'j'), ts: 'ts', 'ɣ': 'gh', 'kʷ': 'qu', 'gʷ': 'gu', 'ɬ': 'l', 'ɲ': 'n', s: end && V(p) && !p.l ? 'ss' : (end && V(p) ? 'se' : dbl ? 'ss' : 's'), z: end ? 'se' : dbl ? 'zz' : 'z', l: end && V(p) && !p.l && p.p !== 'ə' ? 'll' : dbl ? 'll' : 'l' };
     let c = m[s.p] || (dbl && 'ptbdgmnr'.includes(s.p) ? s.p + s.p : s.p);
     if (end && p && V(p) && p.l && p.s === 1 && !/e$/.test(c) && ['a', 'o', 'æ', 'y'].includes(p.p)) c += 'e';
+    if (end && p && p.p === 'j' && w[i - 2] && eye(w[i - 2]) === 'i-e' && !/e$/.test(c)) c += 'e';
     return c;
   },
   south(s, i, w) {

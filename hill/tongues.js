@@ -61,13 +61,20 @@ const LAND = { cs: 'Czech', sk: 'Slovak', hr: 'Croatian', pl: 'Polish', hu: 'Hun
 const DUD = /eloquence|espeak|^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Kathy|Organ|Pipe Organ|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
 const rank = v => { const t = v.voiceURI + ' ' + v.name; return (/premium/i.test(t) ? 3 : /enhanced|siri|natural/i.test(t) ? 2 : /super-compact/i.test(t) ? 0 : 1) + (/en.GB/.test(v.lang) ? .5 : 0); };
 
-function cast(voices, types) { // one voice for each people: the best set of four, all different if it can be
+function local(voices) { // the usable voices, by language, best first
   const by = {}; voices.forEach(v => { if (v.localService !== true || DUD.test(v.name) || DUD.test(v.voiceURI) || /eloquence/i.test(v.voiceURI)) return; const c = v.lang.slice(0, 2).toLowerCase(); if (T[c]) (by[c] = by[c] || []).push(v); });
+  for (const c in by) by[c].sort((a, b) => rank(b) - rank(a)); return by;
+}
+function cast(voices, types) { // one voice for each people: the best set of four, all different if it can be
+  const by = local(voices);
   if (by.cs) delete by.sk; // too alike to tell apart
-  const codes = Object.keys(by); if (!codes.length) return null; codes.forEach(c => by[c].sort((a, b) => rank(b) - rank(a)));
+  const codes = Object.keys(by); if (!codes.length) return null;
   const fit = (t, c) => FIT[t][c === 'sk' ? 'cs' : c]; let best = -1e9, pick = null;
   const go = (k, got, sum) => { if (k === types.length) { if (sum > best) { best = sum; pick = got; } return; } for (const c of codes) go(k + 1, [...got, c], sum + fit(types[k], c) - got.filter(x => x === c).length * 9); }; go(0, [], 0);
   const used = {}; return pick.map(c => { const n = used[c] = (used[c] || 0) + 1; return { code: c, land: LAND[c], voice: by[c][(n - 1) % by[c].length], pitch: [1, .85, 1.12, .75][n - 1] }; });
 }
-G.Tongues = { T, spell, cast, CODES: Object.keys(T) };
+function guest(voices, r) { // a real name from real.js: read by the first of its languages this device has
+  const by = local(voices), c = r.codes.find(c => by[c]); return c ? { voice: by[c][0], pitch: 1, text: r.text && c === r.codes[0] ? r.text : r.words.map(w => spell(w, c)).join(' ') } : null;
+}
+G.Tongues = { T, spell, cast, guest, CODES: Object.keys(T) };
 })(typeof window !== 'undefined' ? window : globalThis);

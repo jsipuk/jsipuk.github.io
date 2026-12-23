@@ -14,13 +14,22 @@ as it loads, so no name is written down anywhere in the source.
 | `history.js` | Four languages, who lives where, and the life of every name |
 | `speak.js` | The robot: a small formant speech synthesiser |
 | `tongues.js` | Borrows voices already on the device, respelling each name for a Czech, Greek or other reader |
+| `real.js` | Six real places the same things happened to, with where the facts came from |
 | `map.js` | Draws the map |
-| `app.js` | The page: labels, timeline, panels |
+| `app.js` | The page: labels, timeline, panels, links |
+| `sw.js`, `offline.js` | Keep a copy on the device, so it opens with no signal |
 
 - No build step and no requests to anyone else.
 - An island is its number: `/hill/#isle-28` is always the same place, until the
   language or land code changes. The opening one is `FIRST` in `app.js`; if you
   change those files, check it still opens on a good hill.
+- Links can point at one place (`#isle-92/30`) or carry a word somebody left, with
+  its spot and year (`#isle-92/word/54553/0/Merry%20Christmas`). It all sits after
+  the `#`, so the server never sees it.
+- After changing any file here, run `node hill/test/offline.js --write`. Without
+  it, returning visitors keep the old version. Run it bare to check.
+- `icons/card.jpg` is the picture shown when a link is shared. It's a shot of the
+  opening island, so retake it if that changes.
 - Each people gets the device voice that suits its sounds best. Only voices stored
   on the device are used, so no words leave it; with none, the robot reads. The
   scores in `tongues.js` come from `node hill/test/tongues.js --table`, which needs
