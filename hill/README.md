@@ -15,6 +15,7 @@ as it loads, so no name is written down anywhere in the source.
 | `speak.js` | The robot: a small formant speech synthesiser |
 | `tongues.js` | Borrows voices already on the device, respelling each name for a Czech, Greek or other reader |
 | `real.js` | Six real places the same things happened to, with where the facts came from |
+| `digs.js` | A year of daily puzzles, made by `test/digs.js` |
 | `map.js` | Draws the map |
 | `app.js` | The page: labels, timeline, panels, links |
 | `sw.js`, `offline.js` | Keep a copy on the device, so it opens with no signal |
@@ -30,6 +31,14 @@ as it loads, so no name is written down anywhere in the source.
   does most with it (`bestSpot` in `app.js`). What they type stays in their browser
   and out of its history unless they press send. Keep it that way, and don't ask
   for *their* name.
+- The daily dig gives everyone the same village each day: its name today, and six
+  words it might once have been. Dig 1 was 23 December 2026, and after 365 they
+  start again. `#dig` opens today's and `#dig-12` a past one. It changes at midnight
+  wherever the player is, and scores stay in their browser. The puzzles come from
+  the opening island, so after changing the language or land code run
+  `node hill/test/digs.js`; it says if any no longer match. `--write` makes a new
+  year, which changes every past dig too. `--show 9` prints the first nine, answers
+  and all.
 - After changing any file here, run `node hill/test/offline.js --write`. Without
   it, returning visitors keep the old version. Run it bare to check.
 - `icons/card.jpg` is the picture shown when a link is shared. It's a shot of the

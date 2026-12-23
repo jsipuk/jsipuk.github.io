@@ -38,7 +38,7 @@ const VOICES = [{ pitch: 92, tract: .96, rate: .88 }, { pitch: 122, tract: 1.0, 
    iPhones mute it when the phone is on silent, and leave it stopped after a call or a screen lock. */
 const tape = new Audio(), LEAD = .15, GAP = .22; let tapeURL = '', token = 0; // LEAD: quiet start, so a waking speaker doesn't clip the first sound
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
-function light(el) { document.querySelectorAll('.bed .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
+function light(el) { document.querySelectorAll('.bed .on,#beds .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
 function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); rest(); document.querySelectorAll('.nosound').forEach(m => { m.hidden = true; }); }
 function wav(takes, rate) { // several takes, one after another, as a 16-bit mono file
   let n = Math.round(LEAD * rate); const starts = takes.map(d => { const at = n; n += d.length + Math.round(GAP * rate); return at; });
@@ -110,15 +110,15 @@ const ORDER = { town: 0, river: 1, mountain: 2, island: 2.4, hill: 3, village: 3
 const isWet = (x, y) => { const { W, H } = Land, X = Math.round(x), Y = Math.round(y); return X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1 || world.land.h[Y * W + X] <= 0; };
 function labels() {
   if (!world) return; const grown = Math.pow(view.k / view.fit, .22) * (vw < 560 ? .94 : 1), boxes = [], out = [], defs = [], night = pal === NIGHT;
-  const hd = document.querySelector('#sheet header').getBoundingClientRect(), o = box.getBoundingClientRect(); boxes.push([hd.left - o.left, hd.top - o.top, hd.right - o.left, hd.bottom - o.top], [vw - 64, 0, vw, 160]); [card, $('again')].forEach(e => { if (!e.hidden) boxes.push([e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); });
+  const hd = document.querySelector('#sheet header').getBoundingClientRect(), o = box.getBoundingClientRect(); boxes.push([hd.left - o.left, hd.top - o.top, hd.right - o.left, hd.bottom - o.top], [vw - 64, 0, vw, 160]); [card, $('doors')].forEach(e => { if (!e.hidden) boxes.push([e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); });
   const hits = b => { for (const q of boxes) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) return true; return false; };
-  const list = world.F.filter(f => f.type !== 'mainland').concat(planted).map(f => [f, stageAt(f, year), f === sel ? -9 : f.planted ? -5 : ORDER[f.type] + f.rank * .7]).filter(q => q[1]).sort((a, b) => a[2] - b[2]);
+  const star = pit || sel, list = world.F.filter(f => f.type !== 'mainland').concat(planted, pit || []).map(f => [f, stageAt(f, year), f === star ? -9 : f.planted ? -5 : ORDER[f.type] + f.rank * .7]).filter(q => q[1]).sort((a, b) => a[2] - b[2]);
   const limit = view.k / view.fit < 1.25 ? (vw < 560 ? 4.4 : vw < 800 ? 5.6 : 6.6) : 99;
   for (const [f, st, pr] of list) {
     const [ax, ay] = Land.xy(f.at), px = ax * view.k + view.x, py = ay * view.k + view.y; const near = px > -60 && py > -30 && px < vw + 60 && py < vh + 30;
     const isTown = !!f.near, place = isTown || f.planted; const r = f.type === 'town' ? 4.6 : f.type === 'village' ? 3.4 : 2.5;
-    if (pr > limit && f !== sel) { if (near && place) out.push([`<circle class="dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(r * .8).toFixed(1)}"/>`, f, '', 0]); continue; } if (!near) continue;
-    const [fs0, wt, it] = TYPE[f.type], fs = fs0 * grown * (f === sel ? 1.18 : 1), text = st.sp.map(w => w.map(t => t.t).join('')).join(' '); const font = `${it ? 'italic ' : ''}${wt} ${fs.toFixed(1)}px "Gentium Book Plus"`; const w = wide(text, font);
+    if (pr > limit && f !== star) { if (near && place) out.push([`<circle class="dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(r * .8).toFixed(1)}"/>`, f, '', 0]); continue; } if (!near) continue;
+    const [fs0, wt, it] = TYPE[f.type], fs = fs0 * grown * (f === star ? 1.18 : 1), text = st.sp.map(w => w.map(t => t.t).join('')).join(' '); const font = `${it ? 'italic ' : ''}${wt} ${fs.toFixed(1)}px "Gentium Book Plus"`; const w = wide(text, font);
     const spans = st.sp.map((wd, i) => { let s = i ? ' ' : '', cur = null, buf = ''; const fl = () => { if (buf) s += `<tspan class="m${kc(cur)}">${esc(buf)}</tspan>`; buf = ''; }; wd.forEach(t => { const l = st.parts[t.m] ? st.parts[t.m].lang : 0; if (l !== cur) { fl(); cur = l; } buf += t.t; }); fl(); return s; }).join('');
     const attr = `font-size="${fs.toFixed(1)}" font-weight="${wt}"${it ? ' font-style="italic"' : ''}`;
     // rivers: lay the name along the water
@@ -129,17 +129,17 @@ function labels() {
           let bend = 0; for (let i = 2; i < seg.length; i++) { const u = Math.atan2(seg[i][1] - seg[i - 1][1], seg[i][0] - seg[i - 1][0]), v = Math.atan2(seg[i - 1][1] - seg[i - 2][1], seg[i - 1][0] - seg[i - 2][0]); bend += Math.abs(Math.atan2(Math.sin(u - v), Math.cos(u - v))); } if (bend > 2.1) continue;
           const bs = []; let bad = false; for (let i = 0; i < seg.length; i += Math.max(1, Math.floor(seg.length / 8))) { const q = [seg[i][0] - 8, seg[i][1] - fs - 1, seg[i][0] + 8, seg[i][1] + 2]; if (hits(q) || q[0] < 0 || q[2] > vw || q[1] < 0 || q[3] > vh) { bad = true; break; } bs.push(q); } if (!bad) { best = { seg, bs }; break; } } }
       if (best) { best.bs.forEach(b => boxes.push(b)); const id = 'r' + f.id; defs.push(`<path id="${id}" d="M${best.seg.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')}"/>`); const m = best.seg[best.seg.length >> 1]; out.push([`<path d="M${best.seg.map(q => q[0].toFixed(0) + ' ' + q[1].toFixed(0)).join('L')}" fill="none" stroke="transparent" stroke-width="26"/><text ${attr} dy="-4"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${spans}</textPath></text>`, f, night ? 'night' : '', 1, text]); continue; }
-      if (f !== sel) continue;
+      if (f !== star) continue;
     }
     const pad = place ? r + 4 : 0, hh = fs * .78; const cands = place ? [['start', pad, hh * .42], ['end', -pad, hh * .42], ['middle', 0, -pad - 3], ['middle', 0, pad + hh], ['start', pad - 1, -5], ['end', -pad + 1, -5], ['start', pad - 1, hh + 3], ['end', -pad + 1, hh + 3]] : f.type === 'head' ? [['start', 8, 4], ['end', -8, 4], ['middle', 0, -9], ['middle', 0, hh + 9]] : [['middle', 0, hh * .4], ['middle', 0, -hh], ['middle', 0, hh * 1.7], ['start', 6, 0], ['end', -6, 0], ['middle', 0, -hh * 2], ['middle', 0, hh * 2.6]];
     const keep = last.get(f.id); const seq = keep != null && keep < cands.length ? [keep, ...cands.keys()] : [...cands.keys()]; let done = false;
-    for (const ci of seq) { const [an, dx, dy] = cands[ci], x = px + dx, y = py + dy, x0 = an === 'start' ? x : an === 'end' ? x - w : x - w / 2, b = [x0 - 2, y - fs * .8, x0 + w + 2, y + fs * .24]; if (f !== sel && (hits(b) || b[0] < 2 || b[2] > vw - 2 || b[1] < 2 || b[3] > vh - 2)) continue; boxes.push(b); if (place) boxes.push([px - r - 1, py - r - 1, px + r + 1, py + r + 1]); last.set(f.id, ci);
+    for (const ci of seq) { const [an, dx, dy] = cands[ci], x = px + dx, y = py + dy, x0 = an === 'start' ? x : an === 'end' ? x - w : x - w / 2, b = [x0 - 2, y - fs * .8, x0 + w + 2, y + fs * .24]; if (f !== star && (hits(b) || b[0] < 2 || b[2] > vw - 2 || b[1] < 2 || b[3] > vh - 2)) continue; boxes.push(b); if (place) boxes.push([px - r - 1, py - r - 1, px + r + 1, py + r + 1]); last.set(f.id, ci);
       const mx = (x0 + w / 2 - view.x) / view.k, my = (y - fs * .3 - view.y) / view.k, half = w / 2 / view.k; const wet = isWet(mx, my) && isWet(mx - half * .6, my) || (isWet(mx - half * .5, my) && isWet(mx + half * .5, my)); out.push([`${place ? `<circle class="dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${r}"/>` : ''}<rect class="hit" x="${(b[0] - 3).toFixed(1)}" y="${(b[1] - 3).toFixed(1)}" width="${(b[2] - b[0] + 6).toFixed(1)}" height="${(b[3] - b[1] + 6).toFixed(1)}"/><text ${attr} x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${an}">${spans}</text>`, f, (wet ? 'wet' : '') + (night ? ' night' : ''), 1, text]); done = true; break; }
     if (!done && place) out.push([`<circle class="dot" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${(r * .8).toFixed(1)}"/>`, f, '', 0]);
   }
   const drop = tab === 'leave' && spot != null ? (() => { const [x, y] = Land.xy(spot), X = (x * view.k + view.x).toFixed(1), Y = (y * view.k + view.y).toFixed(1); return `<g transform="translate(${X} ${Y})"><path d="M0 0C-3-10-11-14-11-23A11 11 0 0 1 11-23C11-14 3-10 0 0Z" fill="#00b386" stroke="#fff" stroke-width="2"/><circle cy="-23" r="4" fill="#fff"/></g>`; })() : '';
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
-  svg.innerHTML = `<defs>${defs.join('')}</defs>` + out.reverse().map(([h, f, cls, on, text]) => on ? `<g class="f ${cls}${f === sel ? ' sel' : ''}" style="--halo:${/wet/.test(cls) ? (pal === NIGHT ? '#0b2a35' : '#13525f') : pal === NIGHT ? '#1b2f35' : 'rgba(255,255,255,.86)'}" data-f="${f.id}" tabindex="0" role="button" aria-label="${esc(text)}, ${THING[f.type]}">${h}</g>` : h).join('') + drop;
+  svg.innerHTML = `<defs>${defs.join('')}</defs>` + out.reverse().map(([h, f, cls, on, text]) => on ? `<g class="f ${cls}${f === star ? ' sel' : ''}" style="--halo:${/wet/.test(cls) ? (pal === NIGHT ? '#0b2a35' : '#13525f') : pal === NIGHT ? '#1b2f35' : 'rgba(255,255,255,.86)'}" ${f === pit ? 'aria-hidden="true"' : `data-f="${f.id}" tabindex="0" role="button" aria-label="${esc(text)}, ${THING[f.type]}"`}>${h}</g>` : h).join('') + drop;
   if (focus) { const g = svg.querySelector(`[data-f="${focus}"]`); if (g) g.focus({ preventScroll: true }); }
 }
 
@@ -233,7 +233,7 @@ function wearDown(on) { // speak every different form, oldest first
 const framed = window.self !== window.top; if (framed) { $('kept').textContent = 'Kept on this device.'; document.querySelector('#card .small').textContent = 'It stays on this device.'; } // no links to send from inside a frame
 const HASH = /^#isle-([a-z0-9]{1,7})(?:\/(?:(\d{1,4})|word\/(\d{1,6})\/(\d{1,4})\/([^/]{1,220})))?$/;
 const linkTo = f => `#isle-${seed}/` + (f.planted ? `word/${f.at}/${f.asked}/${encodeURIComponent(f.text)}` : f.id);
-function route() { const m = HASH.exec(location.hash); if (!m) return null; let text = ''; try { text = decodeURIComponent(m[5] || '').slice(0, 24).trim(); } catch { } return { seed: m[1], id: m[2] == null ? null : +m[2], gift: text ? { text, cell: +m[3], year: Math.min(2300, +m[4]) } : null }; }
+function route() { const d = /^#dig(?:-(\d{1,5}))?$/.exec(location.hash); if (d) return { seed: Digs.isle, dig: +d[1] || 0 }; const m = HASH.exec(location.hash); if (!m) return null; let text = ''; try { text = decodeURIComponent(m[5] || '').slice(0, 24).trim(); } catch { } return { seed: m[1], id: m[2] == null ? null : +m[2], gift: text ? { text, cell: +m[3], year: Math.min(2300, +m[4]) } : null }; }
 function arrive(r) { // the place a link points at, planting the word if it brings one
   if (!r) return null; if (r.id != null) { const f = world.feats[r.id]; return f && f.live && f.name ? f : null; }
   const g = r.gift; if (!g || g.cell >= Land.W * Land.H || world.land.sea[g.cell]) return null;
@@ -243,9 +243,12 @@ function arrive(r) { // the place a link points at, planting the word if it brin
 async function send(f, sent) {
   const name = S.plain(f.now.sp), url = location.origin + location.pathname + linkTo(f), err = misheard(f);
   const text = f.planted ? `“${f.text}” became ${name} after ${num(TODAY - f.live.born)} years on a made-up island.${err ? ` Somebody heard “${partName(err)}” in it on the way.` : ''} Pick one yourself:` : `${name}. It means “${meaning(f.live.parts)}”.`;
-  if (navigator.share) { try { return await navigator.share({ title: name, text, url }); } catch (e) { if (e.name === 'AbortError') return; } }
-  let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { } if (!sent.isConnected) return;
-  sent.innerHTML = ok ? 'Link copied. Paste it to anyone.' : `<label>Copy this link<input id="${sent.id === 'sent' ? 'link' : 'link2'}" readonly value="${esc(url)}"></label>`; sent.hidden = false; if (!ok) sent.querySelector('input').select();
+  return share({ title: name, text, url }, url, sent);
+}
+async function share(d, copy, sent) { // the phone's own share sheet, else copy it, else show it to be copied
+  if (navigator.share) { try { return await navigator.share(d); } catch (e) { if (e.name === 'AbortError') return; } }
+  let ok = false; try { await navigator.clipboard.writeText(copy); ok = true; } catch { } if (!sent.isConnected) return;
+  sent.innerHTML = ok ? (copy === d.url ? 'Link copied. Paste it to anyone.' : 'Copied. Paste it to anyone.') : `<label>Copy this link<input class="copy" readonly value="${esc(d.url)}"></label>`; sent.hidden = false; if (!ok) sent.querySelector('input').select();
 }
 
 /* ---------- other panels ---------- */
@@ -302,17 +305,17 @@ const remember = () => store.set('left:' + seed, planted.filter(p => !p.gift).ma
 
 /* ---------- pick a name ----------
    The way in: any name at all, dropped on the map and worn down while you watch. */
-const card = $('card'), fate = $('fate'), beside = () => card.offsetWidth < vw * .6; // is there map to the right of the card, or only above it?
+const card = $('card'), fate = $('fate'), beside = () => card.offsetWidth < vw * (digNo ? .72 : .6); // is there map to the right of the card, or only above it?
 let fateOf = null, run = 0, runs = 0, waiting = null, gliding = 0;
 const BEASTS = new Set('oak birch alder ash wolf eagle deer boar otter crow seal horse sheep heron hare owl bear salmon goose gorse king ghost giant witch moon'.split(' '));
 const misheard = f => f.live.stages.filter(s => s.kind === 'mishear').pop();
 const frame = () => requestAnimationFrame(() => { if (!world) return; size(); fit(); bake(); later(); });
 function halt() { run = 0; clearTimeout(halt.t); cancelAnimationFrame(gliding); fate.classList.remove('run'); }
 function ask(on) { // put the question, or put the card away
-  const was = Math.abs(view.k - view.fit) < .01 && !view.panned; halt(); fateOf = null; waiting = null; card.hidden = !on; $('ask').hidden = false; fate.hidden = true; $('no').hidden = true; $('again').hidden = on; box.classList.toggle('ask', on); if (was) frame(); else if (world) later();
+  shelve(); const was = Math.abs(view.k - view.fit) < .01 && !view.panned; halt(); fateOf = null; waiting = null; card.hidden = !on; $('ask').hidden = false; fate.hidden = true; $('no').hidden = true; doors(!on); box.classList.toggle('ask', on); if (was) frame(); else if (world) later();
 }
 function hold(text) { // the card's up, but the island isn't yet
-  card.hidden = false; $('ask').hidden = true; fate.hidden = false; $('again').hidden = true; box.classList.add('ask'); fate.classList.add('run'); $('skip').hidden = true; $('sent2').hidden = true;
+  shelve(); card.hidden = false; $('ask').hidden = true; fate.hidden = false; doors(false); box.classList.add('ask'); fate.classList.add('run'); $('skip').hidden = true; $('then').hidden = true; $('sent2').hidden = true;
   $('when2').textContent = 'Year 0'; $('word2').textContent = text || '…'; $('why2').textContent = text ? 'Waiting for the island to rise.' : 'Somebody left a name here. Waiting for the island to rise.';
 }
 function bestSpot(text) { // the village where history does most with this name: always the same one, so links and reloads agree
@@ -328,7 +331,7 @@ function tryName(text) {
   const f = planted.find(p => !p.gift && p.text === text && p.at === at && p.asked === 200) || leave(text, at, 200); if (/\/word\//.test(location.hash)) setHash('#isle-' + seed); remember(); dropped(); tell(f);
 }
 function glide(f) { // bring the place into the part of the map the card doesn't cover
-  const [x, y] = Land.xy(f.at), wide = beside(), k = view.fit * (wide ? 1.5 : 2.2), tx = wide ? (card.offsetLeft + card.offsetWidth + vw) / 2 : vw / 2, ty = wide ? vh / 2 : (56 + card.offsetTop) / 2;
+  const [x, y] = Land.xy(f.at), wide = beside(), k = wide ? view.fit * 1.5 : digNo ? vw / 95 : view.fit * 2.2, tx = wide ? (card.offsetLeft + card.offsetWidth + vw) / 2 : vw / 2, ty = wide ? vh / 2 : ((document.querySelector('#sheet header').offsetHeight ? 56 : 0) + card.offsetTop) / 2;
   const a = [view.k, view.x, view.y], b = [k, tx - x * k, ty - y * k], put = t => { [view.k, view.x, view.y] = a.map((v, i) => v + (b[i] - v) * t); view.panned = true; moved(); };
   cancelAnimationFrame(gliding); if (calm.matches) return put(1); let t0 = 0; const step = t => { t0 = t0 || t; const u = Math.min(1, (t - t0) / 900); put(1 - (1 - u) ** 3); if (u < 1) gliding = requestAnimationFrame(step); }; gliding = requestAnimationFrame(step);
 }
@@ -343,7 +346,7 @@ const brief = (s, f) => { const P = many(s.lang); switch (s.kind) {
   case 'rename': case 'translate': return `The ${P} give it up and call it ${esc(q(meaning(s.parts)))}.`;
 } return ''; };
 function tell(f) { // wear it down on the card, one form at a time
-  hush(); stop(); halt(); if (card.hidden) box.classList.add('ask'); card.hidden = false; $('ask').hidden = true; fate.hidden = false; $('again').hidden = true; $('skip').hidden = false; $('sent2').hidden = true; $('told').textContent = ''; $('send2').hidden = framed; $('more').textContent = f.gift ? 'Now you pick one' : 'Try another';
+  hush(); stop(); halt(); shelve(); box.classList.add('ask'); card.hidden = false; $('ask').hidden = true; fate.hidden = false; doors(false); $('then').hidden = over(today()); $('skip').hidden = false; $('sent2').hidden = true; $('told').textContent = ''; $('send2').hidden = framed; $('more').textContent = f.gift ? 'Now you pick one' : 'Try another';
   fateOf = sel = f; go('core'); $('core').innerHTML = '<p class="kind">Wearing down…</p>'; fate.classList.add('run'); size(); fit(); bake(); glide(f);
   const seen = []; let was = ''; lives(f).forEach(l => l.stages.forEach(s => { const t = S.plain(s.sp); if (t !== was || s.kind === 'mishear') seen.push(s); was = t; })); const pace = Math.max(520, Math.min(1000, 8000 / seen.length)); let i = 0; const my = run = ++runs;
   const tick = () => { if (my !== run) return; if (i === seen.length) return done(); const s = seen[i++]; setYear(s.year); $('when2').textContent = `Year ${s.year}, among the ${many(s.lang)}`; $('word2').innerHTML = nameHTML(s, false); $('why2').innerHTML = brief(s, f); halt.t = setTimeout(tick, s.kind === 'plant' ? 1900 : s.kind === 'mishear' ? 2100 : pace); }; tick();
@@ -356,18 +359,72 @@ function rest() { // how the card reads once it's all over
 }
 $('ask').addEventListener('submit', e => { e.preventDefault(); tryName($('any').value); });
 $('ask').addEventListener('click', e => { if (e.target.classList.contains('link')) { $('any').value = e.target.textContent; tryName(e.target.textContent); } });
-$('shut').onclick = () => { store.set('met', 1); if (run) done(); ask(false); $('again').focus({ preventScroll: true }); };
+$('shut').onclick = () => { store.set('met', 1); if (digNo) { hush(); store.set('shut', today()); } if (run) done(); ask(false); $('again').focus({ preventScroll: true }); };
 $('again').onclick = () => { hush(); ask(true); $('any').value = ''; $('any').focus({ preventScroll: true }); };
 $('more').onclick = () => { hush(); ask(true); $('any').value = ''; $('any').focus({ preventScroll: true }); };
 $('skip').onclick = done;
 $('hear2').onclick = () => wearDown(s => { $('when2').textContent = `Year ${s.year}, among the ${many(s.lang)}`; $('word2').innerHTML = nameHTML(s, false); });
 $('send2').onclick = () => send(fateOf, $('sent2'));
 
+/* ---------- the daily dig ----------
+   One puzzle a day, the same for everybody: a village's name today, and six words it might once have been. Each wrong
+   guess digs down to an older name, and the map goes back with you. They're worked out ahead of time (see digs.js), so
+   a dig opens before the island does. Scores stay in this browser. */
+let digNo = 0, dug = null, pit = null, book = null; // the dig on the card, what's in it, its village on the map, and every guess so far
+const today = () => { const d = new Date(); return Math.max(1, Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.parse(Digs.start)) / 864e5) + 1); };
+const tries = n => (book = book || store.get('digs') || {})[n] || { g: [] };
+const mouth = t => { const [a, b] = t.split("'"), w = S.parse(a); if (b == null) return w; const v = S.parse(b); if (v[0]) v[0].s = 1; return w.concat(v); };
+function digAt(n) {
+  const [kind, at, asked, six, ...L] = Digs.days[(n - 1) % Digs.days.length].split('|'), w = six.split(' ');
+  return { after: Digs.kinds[kind], at: +at, asked: +asked, hit: +w[0], six: w.slice(1), word: w[1 + +w[0]], L: L.map(t => { const [y, k, name, said] = t.split(','); return { year: +y, k: +k, text: name.replace(/\d/g, ''), html: name.replace(/(\d)([^\d ]+)/g, (_, c, t) => `<i class="k${c === '4' ? 'y' : c}">${esc(t)}</i>`), words: said.split(' ').map(mouth) }; }) };
+}
+const won = n => tries(n).g.includes(digAt(n).hit), over = n => won(n) || tries(n).g.length >= 4;
+function running() { let n = today(), k = 0; if (!over(n)) n--; while (n > 0 && tries(n).on && over(n)) { k++; n--; } return k; } // days in a row, each begun on its day
+function doors(on) { const done = over(today()); $('doors').hidden = !on; $('daily').textContent = done ? 'Today’s dig: done' : 'Today’s dig'; $('daily').className = done ? 'quiet' : ''; }
+document.addEventListener('visibilitychange', () => { if (!$('doors').hidden) doors(true); }); // left open past midnight
+function shelve() { // put the dig away
+  if (!digNo) return; digNo = 0; pit = null; $('dig').hidden = true; box.classList.remove('dig'); document.body.classList.remove('digging'); stop(); if (/^#dig/.test(location.hash)) setHash('#isle-' + seed); if (world) setYear(TODAY);
+}
+function dig(n) {
+  const now = today(); hush(); ask(false); digNo = n >= 1 && n <= now ? n : now; dug = digAt(digNo); card.hidden = false; $('ask').hidden = true; $('dig').hidden = false; $('sent3').hidden = true; doors(false); box.classList.add('ask', 'dig'); document.body.classList.add('digging');
+  $('dign').textContent = digNo === now ? `Today’s dig, number ${digNo}` : `Dig ${digNo} (today’s is ${now})`; $('digq').textContent = `Somebody named a village after ${dug.after}. What was it?`;
+  $('six').innerHTML = dug.six.map((w, i) => `<button class="quiet" data-i="${i}">${esc(w)}</button>`).join(''); beds();
+  if (seed !== Digs.isle) { setHash('#isle-' + Digs.isle); make(Digs.isle); } else if (world) { size(); fit(); bake(); sink(true); }
+}
+function beds() { // the layers dug so far, and what's left to choose from
+  const { g } = tries(digNo), end = over(digNo), at = Math.min(g.length, 3), l = dug.L[at], last = g[g.length - 1], folk = Digs.people[l.k].replace(/an$/, 'ans');
+  $('hint').textContent = !end ? !g.length ? 'Bold green letters are what’s left of the word. Guess wrong, and you dig to an older name.' : at === 3 ? `Not ${dug.six[last]}. That’s bedrock: what the ${folk} called it in ${l.year}. Last guess.` : `Not ${dug.six[last]}. Down you go, to what the ${folk} called it in ${l.year}.`
+    : won(digNo) ? `It was ${dug.word}. ${['You got it from the top, with no digging.', 'You got it one layer down.', 'You got it two layers down.', 'You got it at the very bottom.'][g.length - 1]}` : `It was ${dug.word}. That one stayed buried.`;
+  $('beds').innerHTML = dug.L.map((l, i) => i > at && !end ? '<li class="undug"></li>' : `<li class="k${l.k}"><button data-bed="${i}" aria-label="Hear ${esc(l.text)}, ${i ? 'from ' + l.year : 'today’s name'}"><time>${i ? l.year : 'Today'}</time><span class="n">${l.html}</span><span class="voice">${esc(l.words.map(w => S.say(w)).join(' '))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="M15 9a4 4 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2" fill="none"/></svg></button></li>`).join('') + (end ? `<li class="ky"><p><time>First</time><span class="n">${esc(dug.word)}</span></p></li>` : '');
+  [...$('six').children].forEach((b, i) => { const no = g.includes(i); b.classList.toggle('no', no); if (no) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', `${dug.six[i]}, wrong`); } });
+  $('six').hidden = end; $('dug').hidden = !end; $('now').hidden = digNo === today(); $('brag').hidden = framed; const k = running(); $('soon').textContent = `Next dig at midnight.${k > 1 ? ` That’s ${nw(k)} days running.` : ''}`;
+  box.style.setProperty('--need', card.scrollHeight + (innerHeight < 600 ? 10 : 66) + box.clientHeight - card.offsetTop - card.offsetHeight + 'px');
+}
+function sink(first) { // on the map: the village under the name you've dug to, with everybody back where they were
+  if (!digNo || !world || seed !== Digs.isle) return; const l = dug.L[over(digNo) ? 0 : Math.min(tries(digNo).g.length, 3)];
+  if (!pit) { const f = H2.plant(world, dug.word, dug.at, dug.asked); if (!f) return; pit = { ...f, old: [], all: f.live.stages }; }
+  const st = pit.all.find(s => s.year === l.year && S.plain(s.sp) === l.text); if (!st) { pit = null; return; } pit.live = { ...pit.live, stages: [{ ...st, year: 0 }] }; // only ever the layer you've reached, whatever the slider says
+  last.delete(pit.id); glide(pit); const to = l === dug.L[0] ? TODAY : l.year; stop(); if (first || calm.matches) return setYear(to);
+  const from = year; let t0 = 0, was = 0; const step = t => { t0 = t0 || t; const u = Math.min(1, (t - t0) / 900); if (u === 1) { ticking = 0; return setYear(to); } if (t - was > 66) { was = t; setYear(from + (to - from) * (1 - (1 - u) ** 2)); } ticking = requestAnimationFrame(step); }; ticking = requestAnimationFrame(step);
+}
+$('six').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.classList.contains('no') || over(digNo)) return; const t = tries(digNo); if (!t.g.length && digNo === today()) t.on = 1; t.g.push(+b.dataset.i); book[digNo] = t; store.set('digs', book); hush(); beds(); sink();
+  if (over(digNo)) { store.set('met', 1); $(framed ? 'watch' : 'brag').focus({ preventScroll: true }); card.scrollTop = 0; const y = $('digq').getBoundingClientRect().top; if (y < 0) scrollBy({ top: y - 12, behavior: calm.matches ? 'auto' : 'smooth' }); }
+});
+$('beds').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const l = dug.L[+b.dataset.bed]; utter([{ words: l.words, lang: l.k, el: b }]); } });
+$('watch').onclick = () => { const to = { gift: { text: dug.word, cell: dug.at, year: dug.asked } }; if (world && seed === Digs.isle) tell(arrive(to)); else { hold(); make(Digs.isle, null, to); } };
+$('brag').onclick = () => {
+  const n = tries(digNo).g.length, ok = won(digNo), url = `${location.origin}${location.pathname}#dig-${digNo}`;
+  const text = `Hill Hill Hill, dig ${digNo}\n${'🟫'.repeat(ok ? n - 1 : 4)}${ok ? '🟩' + '⬜'.repeat(4 - n) : ''} ${ok ? ['Got it from the top', 'Got it one layer down', 'Got it two layers down', 'Got it at the very bottom'][n - 1] : 'It stayed buried'}\n“${dug.L[0].text}” is a village named after ${dug.after}. What was it?`;
+  share({ title: `Dig ${digNo}`, text, url }, text + '\n' + url, $('sent3'));
+};
+$('daily').onclick = $('now').onclick = $('then').firstChild.onclick = () => dig();
+
 /* ---------- tabs ---------- */
 const TABS = ['core', 'finds', 'real', 'folk', 'leave'];
 function go(t, focus) { tab = t; TABS.forEach(k => { const b = $('t-' + k); b.setAttribute('aria-selected', k === t); b.tabIndex = k === t ? 0 : -1; $(k).hidden = k !== t; }); if (focus) $('t-' + t).focus(); if (t !== 'core') hush(); if (t === 'leave') where(); $('side').scrollTop = 0; if (world) later(); }
 TABS.forEach((k, i) => { $('t-' + k).onclick = () => go(k); $('t-' + k).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(TABS[(i + d + TABS.length) % TABS.length], true); }; });
-function pick(f, quiet) { if (!f || !f.live) return; if (run) setYear(TODAY); if (fateOf && f !== fateOf) ask(false); halt(); sel = f; go('core'); core(); if (!quiet) setHash(f.planted ? '#isle-' + seed : linkTo(f)); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
+function pick(f, quiet) { if (!f || !f.live) return; if (digNo && !quiet) ask(false); if (run) setYear(TODAY); if (fateOf && f !== fateOf) ask(false); halt(); sel = f; go('core'); core(); if (!quiet) setHash(f.planted ? '#isle-' + seed : linkTo(f)); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
 
 /* ---------- time ---------- */
 let events = [];
@@ -380,7 +437,7 @@ $('play').onclick = () => { if (ticking) return stop(); if (run) done(); if (yea
 /* ---------- make an island ---------- */
 const breathe = () => new Promise(r => setTimeout(r, 0)); let making = 0;
 async function make(s, keep, to) {
-  const my = ++making; stop(); hush(); if (fateOf) ask(false); seed = String(s); world = null; C = null; sel = null; planted = []; last.clear(); svg.innerHTML = ''; $('wait').hidden = false; $('key').innerHTML = ''; $('seed').value = seed; size();
+  const my = ++making; stop(); hush(); if (fateOf || (digNo && String(s) !== Digs.isle)) ask(false); pit = null; seed = String(s); world = null; C = null; sel = null; planted = []; last.clear(); svg.innerHTML = ''; $('wait').hidden = false; $('key').innerHTML = ''; $('seed').value = seed; size();
   const x = cv.getContext('2d'), small = document.createElement('canvas'); small.width = Land.W; small.height = Land.H; const sx = small.getContext('2d'), img = sx.createImageData(Land.W, Land.H);
   const say = t => $('waitmsg').textContent = t; let r, g = Land.growing(seed); say('Raising the land');
   const sea = [13, 71, 84];
@@ -395,14 +452,14 @@ async function make(s, keep, to) {
   const left = store.get('left:' + seed) || []; left.forEach(([t, c, yy]) => { try { leave(t, c, yy); } catch { } }); dropped();
   const vil = W.F.filter(f => f.type === 'village'); spot = keep && keep.spot != null ? keep.spot : (vil[3] || W.F[1]).at; finds(); real(); folk(); const came = arrive(to); setYear(keep && keep.year != null ? keep.year : TODAY); pick(came || (keep && keep.sel != null && byId(keep.sel)) || W.best.tauto[0] || W.F[1], true); if (keep && keep.tab) go(keep.tab);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { widths.clear(); later(); });
-  if (waiting) tryName(waiting); else if (to && to.gift) { if (came) tell(came); else ask(true); }
+  if (waiting) tryName(waiting); else if (to && to.gift) { if (came) tell(came); else ask(true); } else sink(true);
 }
 $('key').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { go('folk'); const k = +b.className[1], el = $('folk').querySelectorAll('.tribe')[k]; el.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); } });
 const cleanSeed = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 7);
 const setHash = h => { try { history.replaceState(null, '', h); } catch { } };
 $('next').onclick = () => { const s = String(1 + Math.floor(Math.random() * 99999)); setHash('#isle-' + s); make(s); };
 $('isle').addEventListener('submit', e => { e.preventDefault(); const s = cleanSeed($('seed').value); if (s) { setHash('#isle-' + s); make(s); } });
-addEventListener('hashchange', () => { const r = route(); if (!r) return; if (r.seed !== seed || !world) make(r.seed, null, r); else { const f = arrive(r); if (r.gift && f) tell(f); else pick(f, true); } });
+addEventListener('hashchange', () => { const r = route(); if (!r) return; if (r.dig != null) return dig(r.dig); if (r.seed !== seed || !world) make(r.seed, null, r); else { const f = arrive(r); if (r.gift && f) tell(f); else pick(f, true); } });
 
 const ro = new ResizeObserver(() => { if (!world || (box.clientWidth === vw && box.clientHeight === vh)) return; const wasFit = Math.abs(view.k - view.fit) < .01; const cx = (vw / 2 - view.x) / view.k, cy = (vh / 2 - view.y) / view.k, k = view.k; size(); fit(); if (!wasFit) { view.k = k; view.x = vw / 2 - cx * k; view.y = vh / 2 - cy * k; } bake(); later(); }); ro.observe(box);
 const retheme = () => { const p = dark() ? NIGHT : DAY; if (p !== pal) { pal = p; if (world) { bake(); later(); } } };
@@ -410,6 +467,6 @@ const themeWatch = new MutationObserver(retheme); themeWatch.observe(document.do
 
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ seed, year, tab, spot, sel: sel && !sel.planted ? sel.id : null, word: $('word').value, drop: $('dropyear').value }));
-const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const r = route(); go('core'); if (r && r.gift) hold(); else ask(!r && !d.seed && !store.get('met')); make((r && r.seed) || d.seed || FIRST, d.seed ? d : null, r); };
+const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const r = route(); go('core'); const met = store.get('met'), plain = !r && !d.seed; if (r && r.gift) hold(); else { ask(plain && !met); if (r ? r.dig != null : plain && met && !over(today()) && store.get('shut') !== today()) dig(r && r.dig); } make((r && r.seed) || d.seed || FIRST, d.seed ? d : null, r); };
 if (hot && hot.ready) hot.ready(begin); else begin(hot && hot.data);
 }

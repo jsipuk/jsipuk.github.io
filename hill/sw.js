@@ -1,10 +1,10 @@
 /* Hill Hill Hill: works with no signal.
    Every file is saved together under one version and served together, so an island is never built from half of one
    version and half of the next. After changing any file here, run: node hill/test/offline.js --write */
-const VERSION = 'hill-708419ee4c';
+const VERSION = 'hill-46839bcef0';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
-  'sounds.js', 'land.js', 'history.js', 'speak.js', 'tongues.js', 'real.js', 'map.js', 'app.js', 'offline.js',
+  'sounds.js', 'land.js', 'history.js', 'speak.js', 'tongues.js', 'real.js', 'digs.js', 'map.js', 'app.js', 'offline.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'fonts/cabin-latin-wght-normal.woff2', 'fonts/cabin-latin-ext-wght-normal.woff2',
   'fonts/gentium-book-plus-latin-400-normal.woff2', 'fonts/gentium-book-plus-latin-ext-400-normal.woff2', 'fonts/gentium-book-plus-greek-400-normal.woff2',

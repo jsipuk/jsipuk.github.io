@@ -30,8 +30,8 @@
       <p>Four peoples named this island, one after another, over 2,400 years. Each lot kept names they couldn’t understand. Tap one and dig.</p>
     </header>
     <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole island">Fit</button></div>
-    <button id="again" hidden>Try a name</button>
-    <section id="card" aria-label="Try a name" hidden>
+    <div id="doors" hidden><button id="daily">Today’s dig</button><button id="again" class="quiet">Try a name</button></div>
+    <section id="card" aria-label="Play" hidden>
       <button id="shut" aria-label="Close">×</button>
       <form id="ask">
         <h2>Pick a name, any name</h2>
@@ -49,6 +49,20 @@
         <div class="row2"><button id="skip" class="quiet">Skip to today</button><button id="hear2">Hear it</button><button id="send2" class="quiet">Send it</button><button id="more" class="quiet">Try another</button></div>
         <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
         <p id="sent2" role="status" hidden></p>
+        <p id="then"><button class="link">Play today’s dig</button>, a new puzzle every day.</p>
+      </div>
+      <div id="dig" hidden>
+        <p class="kind" id="dign"></p>
+        <h2 id="digq"></h2>
+        <p id="hint" role="status"></p>
+        <ol id="beds"></ol>
+        <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
+        <div id="six" role="group" aria-label="Your guess"></div>
+        <div id="dug" hidden>
+          <div class="row2"><button id="brag">Send your score</button><button id="watch" class="quiet">Watch it happen</button><button id="now" class="quiet">Today’s dig</button></div>
+          <p id="sent3" role="status" hidden></p>
+          <p class="small" id="soon"></p>
+        </div>
       </div>
     </section>
     <div id="wait" role="status"><span id="waitmsg">Raising the land</span></div>
@@ -100,6 +114,7 @@
 <script src="speak.js"></script>
 <script src="tongues.js"></script>
 <script src="real.js"></script>
+<script src="digs.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
 <script src="offline.js"></script>
