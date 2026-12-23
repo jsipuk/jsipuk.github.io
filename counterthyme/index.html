@@ -20,7 +20,8 @@
   <link rel="stylesheet" href="../supper-club/assets/counterthyme-tokens.css">
   <link rel="stylesheet" href="../supper-club/style.css?v=1.1.4">
   <link rel="stylesheet" href="./v1.2.0/planner.css">
-  <script type="module" src="./v1.2.0/app.js"></script>
+  <link rel="stylesheet" href="./v1.3.0/checklist.css">
+  <script type="module" src="./v1.3.0/app.js"></script>
 </head>
 <body>
   <div class="page">
@@ -85,9 +86,10 @@
         </section>
         <section class="schedule" aria-labelledby="order-title">
           <h2 id="order-title">Cooking order</h2>
+          <p id="checklist-help" hidden>Tick each action when you do it. Use Edit to add steps.</p>
           <div class="panel ticket">
             <p id="empty">Add your first dish to see when it needs to start.</p>
-            <ol id="order" role="list" aria-label="Cooking and resting times"></ol>
+            <ol id="order" role="list" aria-label="Cooking checklist"></ol>
             <div class="serving-row"><time id="serve-clock">19:00</time><strong>Ready to serve</strong></div>
           </div>
           <button id="reset-meal" type="button" hidden>Reset meal</button>
@@ -120,6 +122,11 @@
         <label for="edit-notes">Notes (optional)</label>
         <textarea id="edit-notes" name="notes" maxlength="500" rows="3"></textarea>
       </div>
+      <details id="edit-steps">
+        <summary>Extra steps (optional)</summary>
+        <div id="step-fields"></div>
+        <button type="button" id="add-step">Add step</button>
+      </details>
       <p id="edit-status" role="status"></p>
       <div class="dialog-actions">
         <button type="button" id="cancel-edit">Cancel</button>
@@ -127,6 +134,31 @@
       </div>
     </form>
   </dialog>
+  <template id="step-fields-template">
+    <fieldset class="step-fields">
+      <legend></legend>
+      <label class="field">Action
+        <input class="step-label" type="text" required maxlength="100" placeholder="e.g. Uncover the turkey">
+      </label>
+      <div class="step-timing">
+        <div class="field">
+          <label class="step-when-label">When</label>
+          <select class="step-when">
+            <option value="checklist">No set time</option>
+            <option value="after-start">After starting</option>
+            <option value="serve">At serving time</option>
+          </select>
+        </div>
+        <label class="field" hidden>Minutes after starting
+          <input class="step-minutes" type="number" min="0" max="1439" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <div class="step-tools">
+        <button type="button" class="step-up">Move up</button>
+        <button type="button" class="step-remove">Remove step</button>
+      </div>
+    </fieldset>
+  </template>
   <dialog id="preset-dialog" class="planner-dialog" aria-labelledby="preset-title">
     <form id="preset-form" novalidate>
       <h2 id="preset-title">Load preset</h2>

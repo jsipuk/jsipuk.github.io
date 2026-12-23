@@ -167,7 +167,7 @@ class PresetTests(PlannerBrowserTest):
             ] });"""
             route.fulfill(response=response, body=response.text() + "\n" + extra)
 
-        self.page.route("**/v1.2.0/presets.js", second_preset)
+        self.page.route("**/v1.3.0/presets.js", second_preset)
         self.page.reload()
         self.open_without_turkey()
         self.sheet.get_by_role("combobox").select_option("example")

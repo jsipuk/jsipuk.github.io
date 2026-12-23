@@ -1,0 +1,92 @@
+#checklist-help {
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-size: .875rem;
+}
+
+.timeline-tick, .checklist-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  gap: var(--space-2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.done-toggle {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+  scroll-margin-block: var(--space-1);
+}
+
+.timeline-tick:has(:checked) time,
+.checklist-action:has(:checked) span { color: var(--text-muted); }
+.checklist-action:has(:checked) span { text-decoration: line-through; }
+.step-row { grid-template-columns: minmax(4.25rem, max-content) minmax(0, 1fr); }
+.step-row strong { font-weight: 400; }
+
+.dish-checklist {
+  grid-column: 1 / -1;
+  order: 2;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.dish-checklist summary, #edit-steps summary {
+  align-content: center;
+  min-height: var(--touch-target);
+  color: var(--primary);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.dish-checklist summary { font-size: .875rem; }
+.dish-checklist ol { padding-inline-start: var(--space-5); }
+.checklist-action { font-size: .875rem; font-weight: 400; overflow-wrap: anywhere; }
+:where(.dish-checklist summary, #edit-steps summary, .step-when):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#edit-steps { min-width: 0; border-block-start: 1px solid var(--rule); }
+#edit-steps summary { font-weight: 700; }
+#step-fields .step-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-block: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}
+
+.step-fields legend { padding-inline: var(--space-1); font-size: .875rem; }
+.step-timing, .step-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.step-timing > .field { flex: 1 1 8rem; }
+.step-timing [hidden] { display: none; }
+.step-when {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: var(--space-1);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+}
+
+#add-step, .step-tools button {
+  min-height: var(--touch-target);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: .875rem;
+}
+
+.step-tools button:disabled { opacity: .55; cursor: default; }
