@@ -32,12 +32,25 @@ const isle = () => world.F.find(f => f.type === 'mainland');
 const byId = id => planted.find(p => p.id === id) || world.feats[id];
 const VOICES = [{ pitch: 92, tract: .96, rate: .88 }, { pitch: 122, tract: 1.0, rate: .98 }, { pitch: 168, tract: 1.13, rate: 1 }, { pitch: 108, tract: .98, rate: 1.02 }];
 
-/* ---------- voice ---------- */
-let ac = null, playing = [], token = 0;
-function hush() { token++; playing.forEach(n => { try { n.stop(); } catch { } }); playing = []; document.querySelectorAll('.bed .on').forEach(b => b.classList.remove('on')); }
-function utter(words, lang, at = 0) {
-  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => { });
-  const r = Speak.speak(words, VOICES[lang] || VOICES[0]), b = ac.createBuffer(1, r.data.length, r.rate); b.copyToChannel(r.data, 0); const n = ac.createBufferSource(); n.buffer = b; n.connect(ac.destination); n.start(ac.currentTime + at); playing.push(n); return b.duration;
+/* ---------- voice ----------
+   Speech plays through an ordinary <audio> element, the way a song would. Web Audio is simpler, but
+   iPhones mute it when the phone is on silent, and leave it stopped after a call or a screen lock. */
+const tape = new Audio(), LEAD = .15, GAP = .22; let tapeURL = '', token = 0; // LEAD: quiet start, so a waking speaker doesn't clip the first sound
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
+function light(el) { document.querySelectorAll('.bed .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
+function hush() { token++; tape.pause(); light(null); const m = $('nosound'); if (m) m.hidden = true; }
+function wav(takes, rate) { // several takes, one after another, as a 16-bit mono file
+  let n = Math.round(LEAD * rate); const starts = takes.map(d => { const at = n; n += d.length + Math.round(GAP * rate); return at; });
+  const v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  put(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, n * 2, true);
+  takes.forEach((d, k) => { for (let i = 0; i < d.length; i++) v.setInt16(44 + (starts[k] + i) * 2, d[i] * 32767, true); });
+  return { blob: new Blob([v.buffer], { type: 'audio/wav' }), starts: starts.map(x => x / rate) };
+}
+function utter(list) { // [{ words, lang, el }]: say each in turn, lighting its row
+  hush(); const my = token, { blob, starts } = wav(list.map(r => Speak.speak(r.words, VOICES[r.lang] || VOICES[0]).data), Speak.SR);
+  if (tapeURL) URL.revokeObjectURL(tapeURL); tape.src = tapeURL = URL.createObjectURL(blob);
+  tape.play().catch(e => { if (my !== token || e.name === 'AbortError') return; light(null); token++; const m = $('nosound'); if (m) m.hidden = false; });
+  let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) return light(null); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; const el = list[k].el; light(el); if (el && list.length > 1) el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); } requestAnimationFrame(follow); }; follow();
 }
 
 /* ---------- map view ---------- */
@@ -169,6 +182,7 @@ function core() {
   let idx = 0; core.rows = rows;
   el.innerHTML = `<p class="kind">${cap(THING[f.type])}${f.type === 'mainland' ? '' : `, ${ground(f)}`}</p><p class="big">${nameHTML(n)}</p><ul class="bits">${bits}</ul>
   <div class="said"><button id="sayit" aria-label="Hear it">Hear it</button><p>${esc(n.words.map(w => S.say(w)).join(' '))}<br><span class="n">/${esc(n.words.map(w => S.ipa(w)).join(' '))}/</span></p></div>
+  <p id="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
   <div class="lede">${lede(f)}</div>
   <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button></div>
   <div class="dig">${beds.map((b, bi) => { const top = bi ? beds[bi - 1].rows[beds[bi - 1].rows.length - 1].s.year : TODAY, bot = b.rows[b.rows.length - 1].s.year; return `<section class="bed k${kc(b.lang)}"><h4><span>${esc(who(b.lang))} ground</span><span>${yr(bot)} to ${top === TODAY ? 'today' : yr(top)}</span></h4>${b.rows.map(r => `<button data-row="${idx++}" class="${/coin|rename|tag|mishear|plant|translate/.test(r.s.kind) ? 'key' : ''}"><time>${r.s.year}</time>${r.s.frozen && r.s.kind !== 'survey' && r.s.kind !== 'tag' ? `<span class="voice">said ${esc(r.s.words.map(w => S.say(w)).join(' '))}</span>` : nameHTML(r.s)}<span class="why">${note(r.s, r.prev, f, r.life)}</span></button>`).join('')}</section>`; }).join('')}<p class="under">${f.planted ? 'Below this, bare rock.' : 'Below this, nobody had named it yet.'}${rows.some(r => r.s.star) ? ' A star marks a form nobody wrote down.' : ''}</p></div>`;
@@ -177,13 +191,13 @@ const ground = f => { const L = f.lang; return `on ${L ? L.people : ''} ground`;
 $('core').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.go) return pick(byId(+b.dataset.go));
-  if (b.id === 'sayit') { hush(); utter(sel.now.words, sel.now.lang); }
-  else if (b.dataset.row) { hush(); const r = core.rows[+b.dataset.row]; b.classList.add('on'); const d = utter(r.s.words, r.s.lang), my = token; setTimeout(() => { if (my === token) b.classList.remove('on'); }, d * 1000 + 200); }
+  if (b.id === 'sayit') utter([{ words: sel.now.words, lang: sel.now.lang }]);
+  else if (b.dataset.row) { const { s } = core.rows[+b.dataset.row]; utter([{ words: s.words, lang: s.lang, el: b }]); }
   else if (b.id === 'wear') wearDown();
 });
 function wearDown() { // speak every different form, oldest first
-  hush(); const my = token; const seq = []; let prev = ''; core.rows.map((r, i) => ({ ...r, i })).reverse().forEach(r => { const k = r.s.words.map(w => S.ipa(w)).join(' '); if (k !== prev) seq.push(r); prev = k; });
-  let t = .05; seq.forEach(r => { const at = t; const d = utter(r.s.words, r.s.lang, at); const el = document.querySelector(`[data-row="${r.i}"]`); setTimeout(() => { if (my !== token) return; document.querySelectorAll('.bed .on').forEach(b => b.classList.remove('on')); el.classList.add('on'); el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }, at * 1000); t += d + .22; }); setTimeout(() => { if (my === token) document.querySelectorAll('.bed .on').forEach(b => b.classList.remove('on')); }, t * 1000);
+  const seq = []; let prev = ''; core.rows.map((r, i) => ({ ...r, i })).reverse().forEach(r => { const k = r.s.words.map(w => S.ipa(w)).join(' '); if (k !== prev) seq.push(r); prev = k; });
+  utter(seq.map(r => ({ words: r.s.words, lang: r.s.lang, el: document.querySelector(`[data-row="${r.i}"]`) })));
 }
 
 /* ---------- other panels ---------- */
