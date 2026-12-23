@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 V11 = "e0870533291a3793a962c815c99a624b99dbfbb7"
 # Exact counterthyme/index.html blob at the releases/counterthyme/v1.1.4 checkpoint.
 V114_DOCUMENT = "6134c3c61be3e1d96d9f3eaa849d8d2f62d1b04d"
+V120_DOCUMENT = "72983f2c385d114687b5f1e8c216dadea49bfd08"
 
 
 @lru_cache
@@ -156,3 +157,32 @@ class RollbackTest(PlannerBrowserTest):
         expect(self.page.locator("#order small")).to_have_text(["1h 30m", "15m", "5m"])
         expect(self.page.locator(".rest-row strong")).to_have_text("Rest Soup")
         expect(self.page.locator(".dish-notes")).to_have_text("Stir before serving.")
+
+    def test_v120_write_then_roll_forward_keeps_ticks_only_for_surviving_dishes(self):
+        page = self.page
+        add(page, "Pie", 40)
+        add(page, "Peas", 10)
+        page.get_by_role("button", name="Edit Pie").click()
+        page.locator("#edit-steps summary").click()
+        page.get_by_role("button", name="Add step").click()
+        page.get_by_label("Action", exact=True).fill("Slice")
+        page.get_by_label("When", exact=True).select_option("serve")
+        page.get_by_role("button", name="Save changes").click()
+        page.get_by_role("checkbox", name="Pie, Slice").check()
+        expect(page.locator("#notice")).to_contain_text("checked.")
+        page.get_by_role("checkbox", name="Start cooking Peas").check()
+        expect(page.locator("#notice")).to_contain_text("Start cooking Peas checked.")
+
+        previous_html = subprocess.check_output(["git", "cat-file", "blob", V120_DOCUMENT], cwd=REPO)
+        page.route(self.url, lambda route: route.fulfill(content_type="text/html", body=previous_html))
+        page.reload()
+        expect(page.locator("#order .done-toggle")).to_have_count(0)
+        self.change_time("17:00")
+        self.remove("Peas")
+        add(page, "Peas", 5)
+        page.unroute(self.url)
+        page.reload()
+        expect(page.locator("#serve-clock")).to_have_text("17:00")
+        expect(page.get_by_role("checkbox", name="Pie, Slice")).to_be_checked()
+        expect(page.get_by_role("checkbox", name="Start cooking Peas")).not_to_be_checked()
+        expect(page.locator(".step-row time")).to_have_text("17:00")

@@ -22,6 +22,8 @@ class OrderFocusTests(PlannerBrowserTest):
         expect(self.page.locator("#serve-clock")).to_have_text("12:34")
         expect(rice).to_be_focused()
         self.page.keyboard.press("Tab")
+        expect(self.page.get_by_role("checkbox", name="Start cooking Oats")).to_be_focused()
+        self.page.keyboard.press("Tab")
         expect(self.page.get_by_role("button", name="Edit Oats")).to_be_focused()
         self.page.keyboard.press("Tab")
         expect(self.page.get_by_role("button", name="Remove Oats")).to_be_focused()
