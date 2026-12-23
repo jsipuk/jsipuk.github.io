@@ -39,7 +39,7 @@ const VOICES = [{ pitch: 92, tract: .96, rate: .88 }, { pitch: 122, tract: 1.0, 
 const tape = new Audio(), LEAD = .15, GAP = .22; let tapeURL = '', token = 0; // LEAD: quiet start, so a waking speaker doesn't clip the first sound
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { }
 function light(el) { document.querySelectorAll('.bed .on').forEach(b => { if (b !== el) b.classList.remove('on'); }); if (el) el.classList.add('on'); }
-function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); document.querySelectorAll('.nosound').forEach(m => { m.hidden = true; }); }
+function hush() { token++; tape.pause(); if (synth && (synth.speaking || synth.pending)) synth.cancel(); light(null); rest(); document.querySelectorAll('.nosound').forEach(m => { m.hidden = true; }); }
 function wav(takes, rate) { // several takes, one after another, as a 16-bit mono file
   let n = Math.round(LEAD * rate); const starts = takes.map(d => { const at = n; n += d.length + Math.round(GAP * rate); return at; });
   const v = new DataView(new ArrayBuffer(44 + n * 2)), put = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
@@ -57,18 +57,18 @@ function utter(list) { // [{ words, lang, el }]: say each in turn, lighting its 
   const busy = synth && synth.speaking; hush(); const c = !robot && company(); if (!c) return machine(list); const my = token;
   let heard = false; said = list.map((r, k) => { // kept in a variable: browsers forget to finish speech nobody is holding
     const who = r.codes && Tongues.guest(synth.getVoices(), r) || c[r.lang] || c[0], u = new SpeechSynthesisUtterance(who.text || r.words.map(w => Tongues.spell(w, who.code)).join(' ')); u.voice = who.voice; u.lang = who.voice.lang; u.rate = .8; u.pitch = who.pitch;
-    u.onstart = () => { if (my !== token) return; heard = true; glow(r.el, list.length > 1); }; return u;
+    u.onstart = () => { if (my !== token) return; heard = true; glow(r, list.length > 1); }; return u;
   });
   tape.loop = true; tape.src = hum = hum || URL.createObjectURL(wav([new Float32Array(Speak.SR)], Speak.SR).blob); tape.play().catch(() => { }); // silence, on repeat: it keeps an iPhone in music mode, so the ring switch doesn't mute the voice
   const go = () => { if (my === token) said.forEach(u => synth.speak(u)); }; if (busy) setTimeout(go, 90); else go(); // some browsers drop speech that follows a cancel too closely
-  const t0 = Date.now(), watch = setInterval(() => { if (my !== token) return clearInterval(watch); if (!heard && Date.now() - t0 > 3000) { clearInterval(watch); synth.cancel(); mute = true; reader(); machine(list); } else if (heard && !synth.speaking && !synth.pending) { clearInterval(watch); tape.pause(); light(null); } }, 150);
+  const t0 = Date.now(), watch = setInterval(() => { if (my !== token) return clearInterval(watch); if (!heard && Date.now() - t0 > 3000) { clearInterval(watch); synth.cancel(); mute = true; reader(); machine(list); } else if (heard && !synth.speaking && !synth.pending) { clearInterval(watch); tape.pause(); light(null); rest(); } }, 150);
 }
-function glow(el, roll) { light(el); if (el && roll) el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }
+function glow({ el, on }, roll) { light(el); if (on) on(); else if (el && roll) el.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); }
 function machine(list) { // the robot
   hush(); tape.loop = false; const my = token, { blob, starts } = wav(list.map(r => Speak.speak(r.words, VOICES[r.lang] || VOICES[0]).data), Speak.SR);
   if (tapeURL) URL.revokeObjectURL(tapeURL); tape.src = tapeURL = URL.createObjectURL(blob);
   tape.play().catch(e => { if (my !== token || e.name === 'AbortError') return; light(null); token++; document.querySelectorAll('.nosound').forEach(m => { m.hidden = false; }); });
-  let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) return light(null); let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; glow(list[k].el, list.length > 1); } requestAnimationFrame(follow); }; follow();
+  let was = -1; const follow = () => { if (my !== token) return; if (tape.ended) { rest(); return light(null); } let k = 0; while (k + 1 < starts.length && starts[k + 1] <= tape.currentTime) k++; if (k !== was) { was = k; glow(list[k], list.length > 1); } requestAnimationFrame(follow); }; follow();
 }
 
 /* ---------- map view ---------- */
@@ -81,11 +81,13 @@ function fit() {
   const base = Math.min((vw - side * 2) / (x1 - x0), (vh - top - bot) / (y1 - y0)); const h = document.querySelector('#sheet header'), hx = h.offsetLeft + h.offsetWidth + 12, hy = h.offsetTop + h.offsetHeight + 10; const { W, N } = Land, land = [];
   for (let i = 0; i < N; i += 1) if (!world.land.sea[i] && (i % W) % 3 === 0 && (i / W | 0) % 3 === 0) land.push([i % W, i / W | 0]);
   let best = null; const lift = wide ? 14 : 8;
+  if (!card.hidden && !beside()) { const t = 66, room = vh - t - card.offsetHeight - 22, k = Math.min((vw - 24) / (x1 - x0), room / (y1 - y0)); best = [k, vw / 2 - (x0 + x1) / 2 * k, t + (room - (y1 - y0) * k) / 2 - y0 * k]; }
   for (let g = 1; g > .74 && !best; g -= .04) { const k = base * g, iw = (x1 - x0) * k, ih = (y1 - y0) * k; const xs = [vw / 2 - iw / 2, vw - iw - side * .6], ys = wide ? [vh / 2 - ih / 2, vh - ih - bot, lift] : [Math.max(hy, vh / 2 - ih / 2 + hy * .3), vh - ih - bot]; for (const t of [0, .35, .7, 1]) for (const sy of ys) { if (best) break; const ox = xs[0] + (xs[1] - xs[0]) * t - x0 * k, oy = Math.max(lift, sy) - y0 * k; let bad = 0; for (const [x, y] of land) { const X = x * k + ox, Y = y * k + oy; if ((X < hx && Y < hy) || (X > vw - 66 && Y < 166)) bad++; } if (bad < 2) best = [k, ox, oy]; } }
   if (!best) { const k = base * .82; best = [k, vw - side - x1 * k, vh - bot - y1 * k]; }
   view.panned = false; [view.fit, view.x, view.y] = best; view.k = view.fit;
 }
 function bake() { // re-ink both still layers for this exact view
+  if (!C) return;
   const a = layA.getContext('2d'), b = layB.getContext('2d'), k = view.k * dpr; a.setTransform(1, 0, 0, 1, 0, 0); a.fillStyle = pal.shoal; a.fillRect(0, 0, layA.width, layA.height); a.setTransform(k, 0, 0, k, view.x * dpr, view.y * dpr); Chart.under(a, C, pal);
   b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, layB.width, layB.height); b.setTransform(k, 0, 0, k, view.x * dpr, view.y * dpr); Chart.ink(b, C, pal); layV = { ...view };
 }
@@ -97,7 +99,7 @@ function draw() {
 let queued = 0; const later = (lab = true) => { queued = Math.max(queued, lab ? 2 : 1); if (queued && !later.id) later.id = requestAnimationFrame(() => { later.id = 0; const q = queued; queued = 0; draw(); if (q > 1) labels(); }); };
 function moved() { later(); clearTimeout(settle); settle = setTimeout(() => { bake(); draw(); }, 160); }
 function zoomAt(px, py, f) { const k = Math.max(view.fit * .8, Math.min(view.fit * 9, view.k * f)), g = k / view.k; view.x = px - (px - view.x) * g; view.y = py - (py - view.y) * g; view.k = k; moved(); }
-function show(f) { const [x, y] = Land.xy(f.at), px = x * view.k + view.x, py = y * view.k + view.y; const l = vw > 760 ? 70 : 40, t = vw > 760 ? 60 : 160, b = vh - 80; if (px < l || px > vw - l || py < t || py > b) { view.x += Math.min(vw - l * 2, Math.max(l * 2, px)) - px; view.y += Math.min(b - 40, Math.max(t + 30, py)) - py; moved(); } }
+function show(f) { const [x, y] = Land.xy(f.at), px = x * view.k + view.x, py = y * view.k + view.y; const over = !card.hidden && !beside(), l = !card.hidden && beside() ? card.offsetLeft + card.offsetWidth + 40 : vw > 760 ? 70 : 40, t = vw > 760 ? 60 : over ? 76 : 160, b = over ? card.offsetTop - 14 : vh - 80; if (px < l || px > vw - l || py < t || py > b) { view.x += Math.min(Math.max(vw - l * 2, l + 40), Math.max(Math.min(l * 2, l + 70), px)) - px; view.y += Math.min(b - 20, Math.max(t + 30, py)) - py; moved(); } }
 
 /* ---------- labels ---------- */
 const mctx = document.createElement('canvas').getContext('2d'), widths = new Map();
@@ -108,7 +110,7 @@ const ORDER = { town: 0, river: 1, mountain: 2, island: 2.4, hill: 3, village: 3
 const isWet = (x, y) => { const { W, H } = Land, X = Math.round(x), Y = Math.round(y); return X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1 || world.land.h[Y * W + X] <= 0; };
 function labels() {
   if (!world) return; const grown = Math.pow(view.k / view.fit, .22) * (vw < 560 ? .94 : 1), boxes = [], out = [], defs = [], night = pal === NIGHT;
-  const hd = document.querySelector('#sheet header').getBoundingClientRect(), o = box.getBoundingClientRect(); boxes.push([hd.left - o.left, hd.top - o.top, hd.right - o.left, hd.bottom - o.top], [vw - 64, 0, vw, 160]);
+  const hd = document.querySelector('#sheet header').getBoundingClientRect(), o = box.getBoundingClientRect(); boxes.push([hd.left - o.left, hd.top - o.top, hd.right - o.left, hd.bottom - o.top], [vw - 64, 0, vw, 160]); [card, $('again')].forEach(e => { if (!e.hidden) boxes.push([e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]); });
   const hits = b => { for (const q of boxes) if (b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]) return true; return false; };
   const list = world.F.filter(f => f.type !== 'mainland').concat(planted).map(f => [f, stageAt(f, year), f === sel ? -9 : f.planted ? -5 : ORDER[f.type] + f.rank * .7]).filter(q => q[1]).sort((a, b) => a[2] - b[2]);
   const limit = view.k / view.fit < 1.25 ? (vw < 560 ? 4.4 : vw < 800 ? 5.6 : 6.6) : 99;
@@ -203,7 +205,7 @@ function core() {
   <p id="reader" hidden></p>
   <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
   <div class="lede">${lede(f)}</div>
-  <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button>${framed ? '' : '<button id="send" class="quiet">Send this name</button>'}</div>
+  <div class="row2"><button id="wear">${f.live.stages.length > 1 ? 'Hear it wear down' : 'Hear it once more'}</button>${framed ? '' : '<button id="send" class="quiet">Send this name</button>'}${f.planted && !f.gift ? '<button id="forget" class="quiet">Remove it</button>' : ''}</div>
   <p id="sent" role="status" hidden></p>
   <div class="dig">${beds.map((b, bi) => { const top = bi ? beds[bi - 1].rows[beds[bi - 1].rows.length - 1].s.year : TODAY, bot = b.rows[b.rows.length - 1].s.year; return `<section class="bed k${kc(b.lang)}"><h4><span>${esc(who(b.lang))} ground</span><span>${yr(bot)} to ${top === TODAY ? 'today' : yr(top)}</span></h4>${b.rows.map(r => `<button data-row="${idx++}" class="${/coin|rename|tag|mishear|plant|translate/.test(r.s.kind) ? 'key' : ''}"><time>${r.s.year}</time>${r.s.frozen && r.s.kind !== 'survey' && r.s.kind !== 'tag' ? `<span class="voice">said ${esc(r.s.words.map(w => S.say(w)).join(' '))}</span>` : nameHTML(r.s)}<span class="why">${note(r.s, r.prev, f, r.life)}</span></button>`).join('')}</section>`; }).join('')}<p class="under">${f.planted ? 'Below this, bare rock.' : 'Below this, nobody had named it yet.'}${rows.some(r => r.s.star) ? ' A star marks a form nobody wrote down.' : ''}</p></div>`;
   reader();
@@ -216,17 +218,19 @@ $('core').addEventListener('click', e => {
   else if (b.id === 'sayit') utter([{ words: sel.now.words, lang: sel.now.lang }]);
   else if (b.dataset.row) { const { s } = core.rows[+b.dataset.row]; utter([{ words: s.words, lang: s.lang, el: b }]); }
   else if (b.id === 'wear') wearDown();
-  else if (b.id === 'send') send();
+  else if (b.id === 'send') send(sel, $('sent'));
+  else if (b.id === 'forget') { planted = planted.filter(p => p !== sel); remember(); dropped(); ask(false); pick(world.best.tauto[0] || world.F[1], true); }
 });
-function wearDown() { // speak every different form, oldest first
+function wearDown(on) { // speak every different form, oldest first
   const seq = []; let prev = ''; core.rows.map((r, i) => ({ ...r, i })).reverse().forEach(r => { const k = r.s.words.map(w => S.ipa(w)).join(' '); if (k !== prev) seq.push(r); prev = k; });
-  utter(seq.map(r => ({ words: r.s.words, lang: r.s.lang, el: document.querySelector(`[data-row="${r.i}"]`) })));
+  utter(seq.map(r => ({ words: r.s.words, lang: r.s.lang, el: document.querySelector(`[data-row="${r.i}"]`), on: on && (() => on(r.s)) })));
 }
 
 /* ---------- sending a name ----------
    The link holds everything: the island's number, then the place's, or a left word with its spot and year.
-   It all sits after the #, so the server never sees it. */
-const framed = window.self !== window.top; if (framed) $('kept').textContent = 'Kept on this device.'; // no links to send from inside a frame
+   It all sits after the #, so the server never sees it. A left word goes in a link only when somebody presses send:
+   it's kept out of the address bar, and so out of the browser's history. */
+const framed = window.self !== window.top; if (framed) { $('kept').textContent = 'Kept on this device.'; document.querySelector('#card .small').textContent = 'It stays on this device.'; } // no links to send from inside a frame
 const HASH = /^#isle-([a-z0-9]{1,7})(?:\/(?:(\d{1,4})|word\/(\d{1,6})\/(\d{1,4})\/([^/]{1,220})))?$/;
 const linkTo = f => `#isle-${seed}/` + (f.planted ? `word/${f.at}/${f.asked}/${encodeURIComponent(f.text)}` : f.id);
 function route() { const m = HASH.exec(location.hash); if (!m) return null; let text = ''; try { text = decodeURIComponent(m[5] || '').slice(0, 24).trim(); } catch { } return { seed: m[1], id: m[2] == null ? null : +m[2], gift: text ? { text, cell: +m[3], year: Math.min(2300, +m[4]) } : null }; }
@@ -236,12 +240,12 @@ function arrive(r) { // the place a link points at, planting the word if it brin
   const mine = planted.find(p => p.text === g.text && p.at === g.cell && p.asked === g.year); if (mine) return mine;
   const f = leave(g.text, g.cell, g.year); if (f) { f.gift = true; dropped(); } return f;
 }
-async function send() {
-  const f = sel, name = S.plain(f.now.sp), url = location.origin + location.pathname + linkTo(f), sent = $('sent');
-  const text = f.planted ? `Somebody left “${f.text}” on an island in the year ${f.live.born}. This is what’s left of it: ${name}.` : `${name}. It means “${meaning(f.live.parts)}”.`;
+async function send(f, sent) {
+  const name = S.plain(f.now.sp), url = location.origin + location.pathname + linkTo(f), err = misheard(f);
+  const text = f.planted ? `“${f.text}” became ${name} after ${num(TODAY - f.live.born)} years on a made-up island.${err ? ` Somebody heard “${partName(err)}” in it on the way.` : ''} Pick one yourself:` : `${name}. It means “${meaning(f.live.parts)}”.`;
   if (navigator.share) { try { return await navigator.share({ title: name, text, url }); } catch (e) { if (e.name === 'AbortError') return; } }
-  let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { } if (f !== sel || !sent.isConnected) return;
-  sent.innerHTML = ok ? 'Link copied. Paste it to anyone.' : `<label for="link">Copy this link</label><input id="link" readonly value="${esc(url)}">`; sent.hidden = false; if (!ok) $('link').select();
+  let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { } if (!sent.isConnected) return;
+  sent.innerHTML = ok ? 'Link copied. Paste it to anyone.' : `<label>Copy this link<input id="${sent.id === 'sent' ? 'link' : 'link2'}" readonly value="${esc(url)}"></label>`; sent.hidden = false; if (!ok) sent.querySelector('input').select();
 }
 
 /* ---------- other panels ---------- */
@@ -296,24 +300,87 @@ $('drop').addEventListener('submit', e => { e.preventDefault(); const t = $('wor
 let pid = 5000; function leave(t, cell, y) { const f = H2.plant(world, t, cell, y); if (!f) return null; f.id = pid++; f.type = 'village'; f.asked = y; planted.push(f); return f; }
 const remember = () => store.set('left:' + seed, planted.filter(p => !p.gift).map(p => [p.text, p.at, p.asked]).slice(-12));
 
+/* ---------- pick a name ----------
+   The way in: any name at all, dropped on the map and worn down while you watch. */
+const card = $('card'), fate = $('fate'), beside = () => card.offsetWidth < vw * .6; // is there map to the right of the card, or only above it?
+let fateOf = null, run = 0, runs = 0, waiting = null, gliding = 0;
+const BEASTS = new Set('oak birch alder ash wolf eagle deer boar otter crow seal horse sheep heron hare owl bear salmon goose gorse king ghost giant witch moon'.split(' '));
+const misheard = f => f.live.stages.filter(s => s.kind === 'mishear').pop();
+const frame = () => requestAnimationFrame(() => { if (!world) return; size(); fit(); bake(); later(); });
+function halt() { run = 0; clearTimeout(halt.t); cancelAnimationFrame(gliding); fate.classList.remove('run'); }
+function ask(on) { // put the question, or put the card away
+  const was = Math.abs(view.k - view.fit) < .01 && !view.panned; halt(); fateOf = null; waiting = null; card.hidden = !on; $('ask').hidden = false; fate.hidden = true; $('no').hidden = true; $('again').hidden = on; box.classList.toggle('ask', on); if (was) frame(); else if (world) later();
+}
+function hold(text) { // the card's up, but the island isn't yet
+  card.hidden = false; $('ask').hidden = true; fate.hidden = false; $('again').hidden = true; box.classList.add('ask'); fate.classList.add('run'); $('skip').hidden = true; $('sent2').hidden = true;
+  $('when2').textContent = 'Year 0'; $('word2').textContent = text || '…'; $('why2').textContent = text ? 'Waiting for the island to rise.' : 'Somebody left a name here. Waiting for the island to rise.';
+}
+function bestSpot(text) { // the village where history does most with this name: always the same one, so links and reloads agree
+  let best = null, top = -1e9; world.F.filter(f => f.type === 'village').forEach(({ at }) => {
+    const f = H2.plant(world, text, at, 200); if (!f) return; const out = S.plain(f.now.sp), forms = new Set(f.live.stages.map(s => S.plain(s.sp))).size, m = misheard(f);
+    const score = (m ? 3 : 0) + (m && BEASTS.has(m.concept) ? 1.5 : 0) + Math.min(forms, 8) * .5 + (out.length > 3 && out.length < 10 ? 1.5 : 0) - (f.old && f.old.length ? 6 : 0) - (out.toLowerCase() === text.toLowerCase() ? 5 : 0) - (H2.rude(out) ? 50 : 0);
+    if (score > top) { top = score; best = at; }
+  }); return best;
+}
+function tryName(text) {
+  text = text.trim().replace(/\s+/g, ' '); if (!S.hear(text).length) { $('no').hidden = false; return; } $('no').hidden = true; store.set('met', 1); $('any').blur();
+  if (!world) { hold(text); waiting = text; return; } waiting = null; const at = bestSpot(text); if (at == null) return ask(true);
+  const f = planted.find(p => !p.gift && p.text === text && p.at === at && p.asked === 200) || leave(text, at, 200); if (/\/word\//.test(location.hash)) setHash('#isle-' + seed); remember(); dropped(); tell(f);
+}
+function glide(f) { // bring the place into the part of the map the card doesn't cover
+  const [x, y] = Land.xy(f.at), wide = beside(), k = view.fit * (wide ? 1.5 : 2.2), tx = wide ? (card.offsetLeft + card.offsetWidth + vw) / 2 : vw / 2, ty = wide ? vh / 2 : (56 + card.offsetTop) / 2;
+  const a = [view.k, view.x, view.y], b = [k, tx - x * k, ty - y * k], put = t => { [view.k, view.x, view.y] = a.map((v, i) => v + (b[i] - v) * t); view.panned = true; moved(); };
+  cancelAnimationFrame(gliding); if (calm.matches) return put(1); let t0 = 0; const step = t => { t0 = t0 || t; const u = Math.min(1, (t - t0) / 900); put(1 - (1 - u) ** 3); if (u < 1) gliding = requestAnimationFrame(step); }; gliding = requestAnimationFrame(step);
+}
+const brief = (s, f) => { const P = many(s.lang); switch (s.kind) {
+  case 'plant': return `${f.gift ? 'Somebody leaves' : 'You leave'} ${esc(q(f.text))} with the ${P}. This is how they say it.`;
+  case 'mishear': return `Somebody hears ${esc(q(partName(s)))} in it. It sticks.`;
+  case 'borrow': return `The ${P} arrive, and repeat what they hear.`;
+  case 'law': return S.LAWS[s.law].t + '.';
+  case 'tag': return `They add their word for ${esc(s.concept)}.`;
+  case 'wear': return 'Too long to say every day.';
+  case 'fuse': return 'The pieces run together.';
+  case 'rename': case 'translate': return `The ${P} give it up and call it ${esc(q(meaning(s.parts)))}.`;
+} return ''; };
+function tell(f) { // wear it down on the card, one form at a time
+  hush(); stop(); halt(); if (card.hidden) box.classList.add('ask'); card.hidden = false; $('ask').hidden = true; fate.hidden = false; $('again').hidden = true; $('skip').hidden = false; $('sent2').hidden = true; $('told').textContent = ''; $('send2').hidden = framed; $('more').textContent = f.gift ? 'Now you pick one' : 'Try another';
+  fateOf = sel = f; go('core'); $('core').innerHTML = '<p class="kind">Wearing down…</p>'; fate.classList.add('run'); size(); fit(); bake(); glide(f);
+  const seen = []; let was = ''; lives(f).forEach(l => l.stages.forEach(s => { const t = S.plain(s.sp); if (t !== was || s.kind === 'mishear') seen.push(s); was = t; })); const pace = Math.max(520, Math.min(1000, 8000 / seen.length)); let i = 0; const my = run = ++runs;
+  const tick = () => { if (my !== run) return; if (i === seen.length) return done(); const s = seen[i++]; setYear(s.year); $('when2').textContent = `Year ${s.year}, among the ${many(s.lang)}`; $('word2').innerHTML = nameHTML(s, false); $('why2').innerHTML = brief(s, f); halt.t = setTimeout(tick, s.kind === 'plant' ? 1900 : s.kind === 'mishear' ? 2100 : pace); }; tick();
+}
+function done() { const f = fateOf; halt(); setYear(TODAY); core(); rest(); const e = misheard(f); $('told').textContent = `${f.text} is now ${f.name}, said ${f.now.words.map(w => S.say(w)).join(' ')}.${e ? ` Somebody heard ${partName(e)} in it.` : ''}`; if (document.activeElement === document.body || document.activeElement === $('skip')) $('hear2').focus({ preventScroll: true }); }
+function rest() { // how the card reads once it's all over
+  const f = fateOf; if (!f || run) return; const e = misheard(f), n = num(TODAY - f.live.born);
+  $('when2').innerHTML = f.gift ? `Somebody left ${esc(q(f.text))}. ${n} years on, it’s` : `${esc(q(f.text))}, ${n} years on`; $('word2').innerHTML = nameHTML(f.now, false);
+  $('why2').innerHTML = `Say it ${esc(f.now.words.map(w => S.say(w)).join(' '))}.${e ? ` There’s ${/^[aeiou]/.test(partName(e)) ? 'an' : 'a'} ${esc(q(partName(e)))} in it now, by mistake.` : ''}`;
+}
+$('ask').addEventListener('submit', e => { e.preventDefault(); tryName($('any').value); });
+$('ask').addEventListener('click', e => { if (e.target.classList.contains('link')) { $('any').value = e.target.textContent; tryName(e.target.textContent); } });
+$('shut').onclick = () => { store.set('met', 1); if (run) done(); ask(false); $('again').focus({ preventScroll: true }); };
+$('again').onclick = () => { hush(); ask(true); $('any').value = ''; $('any').focus({ preventScroll: true }); };
+$('more').onclick = () => { hush(); ask(true); $('any').value = ''; $('any').focus({ preventScroll: true }); };
+$('skip').onclick = done;
+$('hear2').onclick = () => wearDown(s => { $('when2').textContent = `Year ${s.year}, among the ${many(s.lang)}`; $('word2').innerHTML = nameHTML(s, false); });
+$('send2').onclick = () => send(fateOf, $('sent2'));
+
 /* ---------- tabs ---------- */
 const TABS = ['core', 'finds', 'real', 'folk', 'leave'];
 function go(t, focus) { tab = t; TABS.forEach(k => { const b = $('t-' + k); b.setAttribute('aria-selected', k === t); b.tabIndex = k === t ? 0 : -1; $(k).hidden = k !== t; }); if (focus) $('t-' + t).focus(); if (t !== 'core') hush(); if (t === 'leave') where(); $('side').scrollTop = 0; if (world) later(); }
 TABS.forEach((k, i) => { $('t-' + k).onclick = () => go(k); $('t-' + k).onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) go(TABS[(i + d + TABS.length) % TABS.length], true); }; });
-function pick(f, quiet) { if (!f || !f.live) return; sel = f; go('core'); core(); if (!quiet) setHash(linkTo(f)); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
+function pick(f, quiet) { if (!f || !f.live) return; if (run) setYear(TODAY); if (fateOf && f !== fateOf) ask(false); halt(); sel = f; go('core'); core(); if (!quiet) setHash(f.planted ? '#isle-' + seed : linkTo(f)); if (f.type !== 'mainland') { if (year < f.live.born) setYear(TODAY); show(f); } if (!quiet && vw < 941 && innerWidth <= 940) { const r = $('side').getBoundingClientRect(); if (r.top > innerHeight * .72) scrollBy({ top: Math.min(r.top - innerHeight * .5, 420), behavior: calm.matches ? 'auto' : 'smooth' }); } later(); }
 
 /* ---------- time ---------- */
 let events = [];
 const SIDE = b => { const [x, y] = Land.xy(b), [cx, cy] = [Land.W / 2, Land.H / 2], a = Math.atan2(y - cy, (x - cx) * .75); return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][Math.round(a / (Math.PI / 4) + 8) % 8]; };
 function setYear(y) { year = Math.max(0, Math.min(TODAY, Math.round(y))); $('year').value = year; $('when').textContent = year === TODAY ? 'Today' : yr(year); let ev = events[0]; for (const e of events) if (e[0] <= year) ev = e; $('event').textContent = `${yr(ev[0])}: ${ev[1]}`; if (world) later(); }
-$('year').addEventListener('input', e => { stop(); setYear(+e.target.value); });
+$('year').addEventListener('input', e => { const y = +e.target.value; stop(); if (run) done(); setYear(y); });
 let ticking = 0; function stop() { cancelAnimationFrame(ticking); clearTimeout(ticking); ticking = 0; $('play').textContent = 'Play'; $('play').setAttribute('aria-label', 'Play 2,400 years'); }
-$('play').onclick = () => { if (ticking) return stop(); if (year >= TODAY) setYear(0); $('play').textContent = 'Stop'; $('play').setAttribute('aria-label', 'Stop'); let t0 = 0, y0 = year, lastL = 0; const step = t => { if (!t0) { t0 = t; } const y = y0 + (t - t0) / 1000 * 85; if (y >= TODAY) { setYear(TODAY); return stop(); } if (t - lastL > (calm.matches ? 900 : 66)) { lastL = t; setYear(y); } ticking = requestAnimationFrame(step); }; ticking = requestAnimationFrame(step); };
+$('play').onclick = () => { if (ticking) return stop(); if (run) done(); if (year >= TODAY) setYear(0); $('play').textContent = 'Stop'; $('play').setAttribute('aria-label', 'Stop'); let t0 = 0, y0 = year, lastL = 0; const step = t => { if (!t0) { t0 = t; } const y = y0 + (t - t0) / 1000 * 85; if (y >= TODAY) { setYear(TODAY); return stop(); } if (t - lastL > (calm.matches ? 900 : 66)) { lastL = t; setYear(y); } ticking = requestAnimationFrame(step); }; ticking = requestAnimationFrame(step); };
 
 /* ---------- make an island ---------- */
 const breathe = () => new Promise(r => setTimeout(r, 0)); let making = 0;
 async function make(s, keep, to) {
-  const my = ++making; stop(); hush(); seed = String(s); world = null; C = null; sel = null; planted = []; last.clear(); svg.innerHTML = ''; $('wait').hidden = false; $('key').innerHTML = ''; $('seed').value = seed; size();
+  const my = ++making; stop(); hush(); if (fateOf) ask(false); seed = String(s); world = null; C = null; sel = null; planted = []; last.clear(); svg.innerHTML = ''; $('wait').hidden = false; $('key').innerHTML = ''; $('seed').value = seed; size();
   const x = cv.getContext('2d'), small = document.createElement('canvas'); small.width = Land.W; small.height = Land.H; const sx = small.getContext('2d'), img = sx.createImageData(Land.W, Land.H);
   const say = t => $('waitmsg').textContent = t; let r, g = Land.growing(seed); say('Raising the land');
   const sea = [13, 71, 84];
@@ -328,13 +395,14 @@ async function make(s, keep, to) {
   const left = store.get('left:' + seed) || []; left.forEach(([t, c, yy]) => { try { leave(t, c, yy); } catch { } }); dropped();
   const vil = W.F.filter(f => f.type === 'village'); spot = keep && keep.spot != null ? keep.spot : (vil[3] || W.F[1]).at; finds(); real(); folk(); const came = arrive(to); setYear(keep && keep.year != null ? keep.year : TODAY); pick(came || (keep && keep.sel != null && byId(keep.sel)) || W.best.tauto[0] || W.F[1], true); if (keep && keep.tab) go(keep.tab);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { widths.clear(); later(); });
+  if (waiting) tryName(waiting); else if (to && to.gift) { if (came) tell(came); else ask(true); }
 }
 $('key').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { go('folk'); const k = +b.className[1], el = $('folk').querySelectorAll('.tribe')[k]; el.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); } });
 const cleanSeed = v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 7);
 const setHash = h => { try { history.replaceState(null, '', h); } catch { } };
 $('next').onclick = () => { const s = String(1 + Math.floor(Math.random() * 99999)); setHash('#isle-' + s); make(s); };
 $('isle').addEventListener('submit', e => { e.preventDefault(); const s = cleanSeed($('seed').value); if (s) { setHash('#isle-' + s); make(s); } });
-addEventListener('hashchange', () => { const r = route(); if (!r) return; if (r.seed !== seed || !world) make(r.seed, null, r); else pick(arrive(r), true); });
+addEventListener('hashchange', () => { const r = route(); if (!r) return; if (r.seed !== seed || !world) make(r.seed, null, r); else { const f = arrive(r); if (r.gift && f) tell(f); else pick(f, true); } });
 
 const ro = new ResizeObserver(() => { if (!world || (box.clientWidth === vw && box.clientHeight === vh)) return; const wasFit = Math.abs(view.k - view.fit) < .01; const cx = (vw / 2 - view.x) / view.k, cy = (vh / 2 - view.y) / view.k, k = view.k; size(); fit(); if (!wasFit) { view.k = k; view.x = vw / 2 - cx * k; view.y = vh / 2 - cy * k; } bake(); later(); }); ro.observe(box);
 const retheme = () => { const p = dark() ? NIGHT : DAY; if (p !== pal) { pal = p; if (world) { bake(); later(); } } };
@@ -342,6 +410,6 @@ const themeWatch = new MutationObserver(retheme); themeWatch.observe(document.do
 
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ seed, year, tab, spot, sel: sel && !sel.planted ? sel.id : null, word: $('word').value, drop: $('dropyear').value }));
-const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const r = route(); go('core'); make((r && r.seed) || d.seed || FIRST, d.seed ? d : null, r); };
+const begin = d => { d = d || {}; if (d.word != null) $('word').value = d.word; if (d.drop != null) $('dropyear').value = d.drop; const r = route(); go('core'); if (r && r.gift) hold(); else ask(!r && !d.seed && !store.get('met')); make((r && r.seed) || d.seed || FIRST, d.seed ? d : null, r); };
 if (hot && hot.ready) hot.ready(begin); else begin(hot && hot.data);
 }

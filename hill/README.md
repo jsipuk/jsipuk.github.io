@@ -26,6 +26,10 @@ as it loads, so no name is written down anywhere in the source.
 - Links can point at one place (`#isle-92/30`) or carry a word somebody left, with
   its spot and year (`#isle-92/word/54553/0/Merry%20Christmas`). It all sits after
   the `#`, so the server never sees it.
+- First-time visitors are asked for a name, any name; it lands in whichever village
+  does most with it (`bestSpot` in `app.js`). What they type stays in their browser
+  and out of its history unless they press send. Keep it that way, and don't ask
+  for *their* name.
 - After changing any file here, run `node hill/test/offline.js --write`. Without
   it, returning visitors keep the old version. Run it bare to check.
 - `icons/card.jpg` is the picture shown when a link is shared. It's a shot of the

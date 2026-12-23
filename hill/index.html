@@ -30,6 +30,27 @@
       <p>Four peoples named this island, one after another, over 2,400 years. Each lot kept names they couldn’t understand. Tap one and dig.</p>
     </header>
     <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole island">Fit</button></div>
+    <button id="again" hidden>Try a name</button>
+    <section id="card" aria-label="Try a name" hidden>
+      <button id="shut" aria-label="Close">×</button>
+      <form id="ask">
+        <h2>Pick a name, any name</h2>
+        <p>A pet, a street, a football team. Watch 2,200 years wear it down.</p>
+        <div class="go"><input id="any" aria-label="Any name" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" data-1p-ignore data-lpignore="true"><button>Wear it down</button></div>
+        <p id="no" role="alert" hidden>That needs at least one letter from A to Z.</p>
+        <p class="or">Or try <button type="button" class="link">Rover</button>, <button type="button" class="link">Manchester</button> or <button type="button" class="link">Merry Christmas</button>.</p>
+        <p class="small">It stays on this device unless you send it.</p>
+      </form>
+      <div id="fate" hidden>
+        <p class="kind" id="when2"></p>
+        <p class="big" id="word2"></p>
+        <p id="why2"></p>
+        <p id="told" class="unseen" role="status"></p>
+        <div class="row2"><button id="skip" class="quiet">Skip to today</button><button id="hear2">Hear it</button><button id="send2" class="quiet">Send it</button><button id="more" class="quiet">Try another</button></div>
+        <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
+        <p id="sent2" role="status" hidden></p>
+      </div>
+    </section>
     <div id="wait" role="status"><span id="waitmsg">Raising the land</span></div>
   </section>
 
