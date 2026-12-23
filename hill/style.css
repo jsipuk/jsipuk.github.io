@@ -132,6 +132,7 @@ h2{font:700 24px/1.15 var(--name)}h3{font:600 17px/1.3 var(--ui);margin:26px 0 8
 #word,#seed{width:100%;height:48px;padding:0 14px;border:2px solid var(--line);border-radius:6px;background:var(--bg);font-size:18px}
 #word{font:400 24px var(--name)}
 #drop button{width:100%;margin-top:2px}
+#leave #kept{margin:10px 0 0;font-size:15px;color:var(--soft)}
 #dropped{display:grid;gap:4px;margin-top:20px}#dropped:empty{display:none}
 #dropped button{display:grid;text-align:left;background:var(--gy);color:var(--ink);padding:9px 14px 10px;font-weight:400;line-height:1.3}#dropped .n{font-size:24px}#dropped small{font-size:15px}
 footer{border-top:1px solid var(--line);padding:16px 24px 20px}

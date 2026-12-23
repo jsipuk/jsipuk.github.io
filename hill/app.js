@@ -226,7 +226,7 @@ function wearDown() { // speak every different form, oldest first
 /* ---------- sending a name ----------
    The link holds everything: the island's number, then the place's, or a left word with its spot and year.
    It all sits after the #, so the server never sees it. */
-const framed = window.self !== window.top;
+const framed = window.self !== window.top; if (framed) $('kept').textContent = 'Kept on this device.'; // no links to send from inside a frame
 const HASH = /^#isle-([a-z0-9]{1,7})(?:\/(?:(\d{1,4})|word\/(\d{1,6})\/(\d{1,4})\/([^/]{1,220})))?$/;
 const linkTo = f => `#isle-${seed}/` + (f.planted ? `word/${f.at}/${f.asked}/${encodeURIComponent(f.text)}` : f.id);
 function route() { const m = HASH.exec(location.hash); if (!m) return null; let text = ''; try { text = decodeURIComponent(m[5] || '').slice(0, 24).trim(); } catch { } return { seed: m[1], id: m[2] == null ? null : +m[2], gift: text ? { text, cell: +m[3], year: Math.min(2300, +m[4]) } : null }; }
