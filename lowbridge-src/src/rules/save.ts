@@ -63,6 +63,30 @@ export interface SaveStore {
   probe?(timeoutMs?: number): Promise<boolean>;
 }
 
+/** Somewhere that takes a copy of a save, no questions asked. */
+export interface SpareTarget {
+  put(envelope: SaveEnvelope): Promise<void>;
+}
+
+/** Wait for `work`, but only so long: iPhone storage sometimes takes a request and never answers. */
+export function withLimit<T>(work: Promise<T>, ms: number, late: () => T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      try {
+        resolve(late());
+      } catch (err) {
+        reject(err);
+      }
+    }, ms);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
+}
+
+const noAnswer = (ms: number): never => {
+  throw new Error(`Storage didn’t answer in ${ms} ms`);
+};
+
 export function freshEnvelope(): SaveEnvelope {
   return { schemaVersion: SCHEMA_VERSION, revision: 0, savedAt: '', progress: initialProgress(), checkpoint: null };
 }
@@ -222,16 +246,25 @@ function request<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
-/** IndexedDB store in a Lowbridge-only database. */
-export function createIdbStore(idb: IDBFactory, name = DB_NAME): SaveStore {
+/** IndexedDB store in a Lowbridge-only database. No call waits longer than two tries of `limitMs`. */
+export function createIdbStore(idb: IDBFactory, name = DB_NAME, limitMs = 2000): SaveStore {
   let dbPromise: Promise<IDBDatabase> | null = null;
+  /** Drop a connection that failed or went quiet, so the next call opens a new one. */
+  const reconnect = () => {
+    dbPromise?.then((db) => db.close()).catch(() => undefined);
+    dbPromise = null;
+  };
   const open = () => {
     dbPromise ??= new Promise((resolve, reject) => {
       const req = idb.open(name, 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        // The browser closes the connection itself when it clears a site's storage.
+        req.result.onclose = () => (dbPromise = null);
+        resolve(req.result);
+      };
       req.onerror = () => {
         dbPromise = null;
         reject(req.error);
@@ -239,21 +272,35 @@ export function createIdbStore(idb: IDBFactory, name = DB_NAME): SaveStore {
     });
     return dbPromise;
   };
-  const read = async (key: string) => {
+  const readOnce = async (key: string) => {
     const db = await open();
     const value = await request(db.transaction(STORE, 'readonly').objectStore(STORE).get(key));
     return (value as SaveEnvelope | undefined) ?? null;
   };
-  const attempt = async (expected: number, next: SaveEnvelope): Promise<CommitResult> => {
+  const read = async (key: string): Promise<SaveEnvelope | null> => {
     try {
+      return await withLimit(readOnce(key), limitMs, () => noAnswer(limitMs));
+    } catch {
+      reconnect();
+      return withLimit(readOnce(key), limitMs, () => noAnswer(limitMs));
+    }
+  };
+  const attempt = (expected: number, next: SaveEnvelope): Promise<CommitResult> => {
+    let running: IDBTransaction | null = null;
+    let gaveUp = false;
+    const work = async (): Promise<CommitResult> => {
       const db = await open();
-      return await new Promise<CommitResult>((resolve) => {
+      if (gaveUp) return { ok: false, reason: 'error', message: 'too late' };
+      return new Promise<CommitResult>((resolve) => {
         const tx = db.transaction(STORE, 'readwrite');
+        running = tx;
         const store = tx.objectStore(STORE);
         let result: CommitResult = { ok: true, envelope: next };
         const get = store.get(CURRENT);
         get.onsuccess = () => {
           const current = (get.result as SaveEnvelope | undefined) ?? null;
+          // An earlier try that seemed lost did land after all.
+          if (current && next.slot && current.slot === next.slot && current.revision === next.revision && current.savedAt === next.savedAt) return;
           if ((current?.revision ?? 0) !== expected) {
             result = { ok: false, reason: 'conflict', current };
             return;
@@ -265,9 +312,17 @@ export function createIdbStore(idb: IDBFactory, name = DB_NAME): SaveStore {
         tx.onerror = () => resolve({ ok: false, reason: 'error', message: String(tx.error ?? 'transaction failed') });
         tx.onabort = () => resolve({ ok: false, reason: 'error', message: String(tx.error ?? 'transaction aborted') });
       });
-    } catch (err) {
-      return { ok: false, reason: 'error', message: String(err) };
-    }
+    };
+    const failed = (err: unknown): CommitResult => ({ ok: false, reason: 'error', message: String(err) });
+    return withLimit(work().catch(failed), limitMs, () => {
+      gaveUp = true;
+      try {
+        running?.abort();
+      } catch {
+        // Already finished one way or the other; the next try finds out which.
+      }
+      return failed(`Storage didn’t answer in ${limitMs} ms`);
+    });
   };
   return {
     load: () => read(CURRENT),
@@ -294,17 +349,46 @@ export function createIdbStore(idb: IDBFactory, name = DB_NAME): SaveStore {
       // reconnect and try once more before reporting a failure.
       const first = await attempt(expected, next);
       if (first.ok || first.reason !== 'error') return first;
-      dbPromise = null;
+      reconnect();
       return attempt(expected, next);
     },
-    async clear() {
-      const db = await open();
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).clear();
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+    clear() {
+      const work = async () => {
+        const db = await open();
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).clear();
+        await new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      };
+      return withLimit(work(), limitMs * 2, () => noAnswer(limitMs * 2));
+    },
+  };
+}
+
+// ------------------------------------------------------------------- spare
+
+/** One save in the browser's simple storage, for when the database on the same device stops answering. */
+export function createSpare(storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, key = 'lowbridge.spare.v1') {
+  return {
+    async put(envelope: SaveEnvelope): Promise<void> {
+      storage().setItem(key, JSON.stringify(envelope));
+    },
+    load(): unknown {
+      try {
+        const raw = storage().getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    },
+    clear(): void {
+      try {
+        storage().removeItem(key);
+      } catch {
+        // Nothing kept there, then.
+      }
     },
   };
 }
@@ -335,6 +419,19 @@ export class SaveController {
   onSaved: (envelope: SaveEnvelope) => void = () => {};
   /** Called when another tab's newer save replaced ours. */
   onAdopt: (envelope: SaveEnvelope) => void = () => {};
+  /** Where saves go once the main store fails or goes quiet, for the rest of this visit. */
+  spare: SpareTarget | null = null;
+  /** Saves are going to the spare. */
+  moved = false;
+  /** Called once when that happens, with the reason. */
+  onMoved: (why: string) => void = () => {};
+  /** Called when the stored save had vanished or gone backwards, and this game was written again. */
+  onRepaired: (found: number, expected: number) => void = () => {};
+  /** Called when a save of real progress is taking a while. */
+  onSlow: () => void = () => {};
+  /** The longest any one store may take. Longer than the database's own two tries. */
+  limitMs = 8000;
+  slowMs = 1200;
 
   constructor(store: SaveStore) {
     this.store = store;
@@ -362,7 +459,46 @@ export class SaveController {
 
   /** Commit progress (and where things are). Resolves true once it is durably stored. */
   write(progress: Progress, checkpoint: Checkpoint | null): Promise<boolean> {
-    return this.enqueue(() => ({ progress, checkpoint }));
+    const slow = setTimeout(() => this.onSlow(), this.slowMs);
+    return this.enqueue(() => ({ progress, checkpoint })).finally(() => clearTimeout(slow));
+  }
+
+  /** Stop using the main store for this visit, if there's a spare to use instead. */
+  giveUp(why: string): void {
+    this.lastError = why;
+    if (this.moved || !this.spare) return;
+    this.moved = true;
+    this.onMoved(why);
+  }
+
+  private tryStore(expected: number, next: SaveEnvelope): Promise<CommitResult> {
+    const failed = (err: unknown): CommitResult => ({ ok: false, reason: 'error', message: String(err) });
+    return withLimit(this.store.commit(expected, next).catch(failed), this.limitMs, () => failed(`No answer in ${this.limitMs} ms`));
+  }
+
+  private async commit(next: SaveEnvelope): Promise<CommitResult> {
+    if (!this.moved) {
+      const expected = this.revision;
+      let r = await this.tryStore(expected, next);
+      // Our save is gone, or an older copy of this same game is back: the browser cleared or lost
+      // it mid-visit. Nothing newer is at stake, so write this game again. A cleared controller
+      // (New game) has revision 0 by now and is left alone.
+      if (!r.ok && r.reason === 'conflict' && expected > 0 && this.revision === expected) {
+        const found = r.current;
+        if (!found || (found.slot === this.slot && found.revision < expected)) {
+          r = await this.tryStore(found?.revision ?? 0, next);
+          if (r.ok) this.onRepaired(found?.revision ?? 0, expected);
+        }
+      }
+      if (r.ok || r.reason === 'conflict' || !this.spare) return r;
+      this.giveUp(r.message);
+    }
+    try {
+      await withLimit(this.spare!.put(next), this.limitMs, () => noAnswer(this.limitMs));
+      return { ok: true, envelope: next };
+    } catch (err) {
+      return { ok: false, reason: 'error', message: String(err) };
+    }
   }
 
   /** Previous good snapshot, for recovery when the current one is damaged. */
@@ -386,12 +522,12 @@ export class SaveController {
         progress,
         checkpoint,
       };
-      const r = await this.store.commit(this.revision, next);
+      const r = await this.commit(next);
       if (r.ok) {
         this.revision = next.revision;
         this.committed = progress;
         this.status = 'saved';
-        this.onSaved(next);
+        if (!this.moved) this.onSaved(next);
         return true;
       }
       if (r.reason === 'conflict') {

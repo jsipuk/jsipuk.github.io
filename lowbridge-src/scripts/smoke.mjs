@@ -792,6 +792,79 @@ const scenarios = {
     return `${title}; shared “${copied.split('\n').join(' / ')}”; story untouched; errors ${errors.length}`;
   },
 
+  async silent(browser) {
+    // 24 December, on an iPhone: storage took a save and never answered. The van died after the last drop, with no card.
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    await ctx.addInitScript(() => {
+      const real = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = function (stores, mode, opts) {
+        if (!window.__silent || mode !== 'readwrite') return real.call(this, stores, mode, opts);
+        return { objectStore: () => ({ get: () => ({}), put() {}, delete() {}, clear() {} }), abort() {} };
+      };
+      window.__log = [];
+      window.addEventListener('lowbridge:event', (e) => window.__log.push(e.detail));
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => window.lowbridge?.snapshot() && window.lowbridge.saveStatus().status === 'saved');
+    await page.evaluate(() => (window.__silent = true));
+    await page.click('#title-daily');
+    const p = player(page);
+    await page.waitForFunction(() => window.lowbridge.snapshot().daily?.count <= 0, null, { timeout: 25_000 });
+    await p.followArrow((x) => !x.daily || x.daily.finished, 150_000);
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'daily_result', null, { timeout: 5000 });
+    const title = await page.textContent('#prompt-title');
+    await page.waitForFunction(() => window.lowbridge.snapshot().progress.daily.runs === 1, null, { timeout: 15_000 });
+    const moved = await page.evaluate(() => window.__log.find((e) => e.type === 'save_moved'));
+    if (moved?.to !== 'device-spare') throw new Error(`saves did not move: ${JSON.stringify(moved)}`);
+    if (!(await page.evaluate(() => document.getElementById('savebar').hidden))) throw new Error('the red bar is up although the spare took the save');
+    // The next visit, with storage working again, carries on from the spare.
+    await page.reload();
+    await page.waitForFunction(() => window.lowbridge?.snapshot() && window.lowbridge.saveStatus().status === 'saved');
+    const next = await page.evaluate(() => ({ runs: window.lowbridge.snapshot().progress.daily.runs, spare: localStorage.getItem('lowbridge.spare.v1') }));
+    if (next.runs !== 1 || next.spare) throw new Error(`next visit: ${JSON.stringify(next).slice(0, 200)}`);
+    await ctx.close();
+    return `${title} with storage silent; kept by the spare; back on the next visit; errors ${errors.length}`;
+  },
+
+  async wiped(browser) {
+    // Storage cleared under a running game: the game in play is written again, without a word to the player.
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    await ctx.addInitScript(() => {
+      window.__log = [];
+      window.addEventListener('lowbridge:event', (e) => window.__log.push(e.detail));
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => window.lowbridge?.snapshot() && window.lowbridge.saveStatus().status === 'saved');
+    await start(page);
+    await page.evaluate(() => new Promise((done, fail) => {
+      const open = indexedDB.open('lowbridge');
+      open.onerror = fail;
+      open.onsuccess = () => {
+        const tx = open.result.transaction('saves', 'readwrite');
+        tx.objectStore('saves').clear();
+        tx.oncomplete = () => (open.result.close(), done());
+      };
+    }));
+    const p = player(page);
+    await p.walkTo({ x: 92, y: 566 }, (s) => s.action.kind === 'answer');
+    await p.press('KeyE');
+    await page.waitForFunction(() => window.lowbridge.snapshot().progress.story.stage === 'carrying', null, { timeout: 6000 });
+    const log = await page.evaluate(() => window.__log.filter((e) => e.type === 'save_repaired').length);
+    if (log !== 1) throw new Error(`repaired ${log} times`);
+    await page.reload();
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    const stage = await page.evaluate(() => window.lowbridge.snapshot().progress.story.stage);
+    if (stage !== 'carrying') throw new Error(`after a reload the story is “${stage}”`);
+    await ctx.close();
+    return `story carried on and survived a reload; errors ${errors.length}`;
+  },
+
   async tilldoor(browser) {
     const { ctx, page, errors, p } = await seeded(browser, saveAt(progressAt('nell_price', 'Q05', 1), { player: { x: 880, y: 56 } }));
     const t0 = Date.now();

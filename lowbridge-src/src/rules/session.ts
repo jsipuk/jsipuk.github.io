@@ -36,7 +36,7 @@ import type { Vec } from './math.ts';
 import { angleDiff, distanceToBox, forward, pointInRect, rightOf } from './math.ts';
 import type { StreetMap } from './map.ts';
 import { Surface, gapToRect, isBlocked, surfaceAt } from './map.ts';
-import type { EncounterAction, GameEvent, Progress, Result, Stats, StylePart } from './progress.ts';
+import type { EncounterAction, GameEvent, Progress, Result, Stats, StylePart, DailyBest } from './progress.ts';
 import type { Ambient, AmbientEvent } from './ambient.ts';
 import { createAmbient, honk as honkAmbient, stepAmbient, talk as talkTo, talkTarget } from './ambient.ts';
 import {
@@ -171,6 +171,8 @@ export interface DailyRun {
   count: number;
   par: Par;
   finished: boolean;
+  /** The day's best once this round is in, for the card and the challenge text. Set at the last door, saved or not. */
+  best: DailyBest | null;
 }
 
 export interface Session {
@@ -883,7 +885,7 @@ export function startDaily(s: Session, date: string): boolean {
   Object.assign(s.express, { x: -400, y: -400, speed: 0, steer: 0, contact: false, borrowed: false });
   s.boost = { charge: 1, on: false };
   const doors = roundFor(date);
-  s.daily = { date, doors, done: [], time: 0, knocks: 0, count: COUNT_IN + 0.4, par: parFor(s.map, doors), finished: false };
+  s.daily = { date, doors, done: [], time: 0, knocks: 0, count: COUNT_IN + 0.4, par: parFor(s.map, doors), finished: false, best: null };
   return true;
 }
 
@@ -945,24 +947,31 @@ function stepDaily(s: Session, r: DailyRun, dt: number): void {
   r.finished = true;
   const time = r.time + r.knocks * KNOCK_PENALTY;
   const medal = medalFor(r.par, time);
-  void transition(s, 'daily', (p) => finishDaily(p, r.date, { time, knocks: r.knocks, medal }), (events) => {
-    const e = events.find((x) => x.type === 'daily_done');
-    if (!e || e.type !== 'daily_done') return;
-    const knocks = e.knocks ? `, including ${e.knocks} knock${e.knocks > 1 ? 's' : ''} at +1 s each` : ', and not a scratch';
-    const target = e.medal === 'gold' ? '' : ` ${e.medal === 'silver' ? 'Gold' : 'Silver'} is ${clock(e.medal === 'silver' ? r.par.gold : r.par.silver)}.`;
-    s.pending = {
-      at: s.simTime + 0.9,
-      prompt: {
-        kind: 'daily_result',
-        title: `${MEDALS[e.medal].glyph} ${MEDALS[e.medal].name} · ${clock(e.time)}`,
-        text: `Eight parcels, ${shortDate(e.date)}${knocks}. ${e.improved ? 'Your best today.' : `Your best today is ${clock(e.best.time)}.`}${target}`,
-        choices: [
-          { id: 'daily_again', label: 'Go again' },
-          { id: 'share', label: 'Challenge a friend' },
-          { id: 'daily_done', label: 'Done' },
-        ],
-      },
-    };
+  // The card goes up straight away: a phone that's slow to save must not leave the player in a dead van.
+  const file = (p: Progress) => finishDaily(p, r.date, { time, knocks: r.knocks, medal });
+  const filed = file(s.progress);
+  const e = filed.ok ? filed.events.find((x) => x.type === 'daily_done') : undefined;
+  if (!e || e.type !== 'daily_done') return;
+  r.best = e.best;
+  s.outbox.push(e);
+  const knocks = e.knocks ? `, including ${e.knocks} knock${e.knocks > 1 ? 's' : ''} at +1 s each` : ', and not a scratch';
+  const target = e.medal === 'gold' ? '' : ` ${e.medal === 'silver' ? 'Gold' : 'Silver'} is ${clock(e.medal === 'silver' ? r.par.gold : r.par.silver)}.`;
+  s.pending = {
+    at: s.simTime + 0.9,
+    prompt: {
+      kind: 'daily_result',
+      title: `${MEDALS[e.medal].glyph} ${MEDALS[e.medal].name} · ${clock(e.time)}`,
+      text: `Eight parcels, ${shortDate(e.date)}${knocks}. ${e.improved ? 'Your best today.' : `Your best today is ${clock(e.best.time)}.`}${target}`,
+      choices: [
+        { id: 'daily_again', label: 'Go again' },
+        { id: 'share', label: 'Challenge a friend' },
+        { id: 'daily_done', label: 'Done' },
+      ],
+    },
+  };
+  void transition(s, 'daily', (p) => {
+    const saved = file(p);
+    return saved.ok ? { ...saved, events: [] } : saved;
   });
 }
 
@@ -1558,6 +1567,7 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
   }
   const m = s.map.machine;
   if (
+    !s.daily &&
     !hasFlag(prog, 'machine_noticed') &&
     !prog.roster.includes('clatterjack') &&
     Math.hypot(body.x - m.x, body.y - m.y) < m.noticeRadius

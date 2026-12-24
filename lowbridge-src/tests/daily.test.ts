@@ -128,6 +128,18 @@ test('a round: count in, drops, a result to file and share, and back to the depo
   assert.equal(s.progress.story.stage, 'offered', 'the story hasn’t moved');
 });
 
+test('the result card never waits for a save, even one that never comes back', () => {
+  // 24 December, on the owner's phone: eight drops, then a dead van and no card.
+  const { s } = harness();
+  s.commit = () => new Promise(() => {});
+  assert.ok(startDaily(s, '2026-12-24'));
+  driveRound(s, { top: 100, boost: true });
+  run(s, NO_INPUT, 1);
+  assert.equal(s.prompts[0]?.kind, 'daily_result');
+  assert.ok(s.daily!.best!.time > 20, 'and the challenge text has its time');
+  assert.equal(s.outbox.filter((e) => e.type === 'daily_done').length, 1);
+});
+
 test('the battery and story calls come first; only a better time replaces a best', () => {
   const { s } = harness();
   const p = acceptQ01(s.progress);

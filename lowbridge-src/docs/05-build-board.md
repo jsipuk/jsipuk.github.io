@@ -369,6 +369,28 @@ Simulated with reaction lags up to a third of a second: 144 of 144 delivery driv
 
 All simulated. The scripted driver isn't a person, and nobody has heard the music.
 
+### Defect: the Daily Round that never ended, 24 December 2026
+
+The owner finished a Daily Round on an iPhone and the van went dead: no card, no error. The round ends by filing a save, and the card waited for that save.
+
+| Clue in the phone's log | What it says |
+| --- | --- |
+| No `daily_done`, no `save_failed`, no error | The save neither worked nor failed. |
+| Three `horn` events after the last drop | The game was still running. |
+| No `noticed` as the van left the depot | Saving had stopped in the first few seconds. |
+| Backup copy still at revision 1 | No later save reached the phone's storage. |
+
+Two faults give exactly this log, and both were reproduced in a browser on the shipped build:
+
+- **Silent.** Storage takes the request and never answers. The save queue waited for ever.
+- **Wiped.** The browser clears storage under a running game. Every later save found revision 0 where it expected more, read that as "another tab is ahead", and dropped the save without a word.
+
+The log can't say which one the owner met. Storage on that phone didn't last from 10:25 to 19:29 the same day either, so the "about seven days" explanation for November's loss is probably not the whole story inside the Claude app.
+
+Fixes: the card goes up at the last door whether or not the save has landed; each database call gets 2 seconds and one new connection; after that saves go to a spare (the host page's copy, or `localStorage`) for the rest of the visit; a vanished or older copy of the same game is written again; the next visit picks whichever copy is furthest on. The test page now logs `save_moved` or `save_repaired`, and each `drop`. New checks: six unit tests, and the `silent` and `wiped` browser scenarios.
+
+Also fixed: the yard machine's story caption could appear in the middle of a Daily Round.
+
 ### Pending
 
 Physical iPhone play of all of the above; five fresh players for the first job; the seven-day return test (T14), which now has a mechanism to pass it; the jsip.uk release.

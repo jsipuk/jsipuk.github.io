@@ -103,6 +103,8 @@
       async put(envelope) {
         const body = await read();
         const old = body.current || null;
+        // A late copy never replaces a newer one of the same game.
+        if (old && old.slot === envelope.slot && old.revision > envelope.revision) return;
         const previous = old && old.slot !== envelope.slot ? old : body.previous || null;
         await slot.set({ current: envelope, previous });
       },

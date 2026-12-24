@@ -13,7 +13,7 @@ import { initialProgress, isUnlocked, returnSummary } from './rules/progress.ts'
 import { UNLOCKS, VAN_BODIES, VAN_STRIPES } from './rules/content.ts';
 import { MEDALS, clock, shareText } from './rules/daily.ts';
 import type { Checkpoint, SaveEnvelope, SaveStore } from './rules/save.ts';
-import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, exportSave, validateEnvelope } from './rules/save.ts';
+import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, createSpare, exportSave, validateEnvelope, withLimit } from './rules/save.ts';
 import { BackupMirror, pickSave, progressWeight } from './rules/backup.ts';
 import { startOffline } from './offline.ts';
 import { codeInHash, decodeSave, encodeSave, saveLink } from './savelink.ts';
@@ -93,6 +93,8 @@ function makeStore(): { store: SaveStore; note: string } {
 
 let { store, note: storageNote } = makeStore();
 let saves = new SaveController(store);
+/** The same device's simple storage: a stand-in for the rest of a visit if its database stops answering. */
+const localSpare = createSpare(() => window.localStorage);
 /** Where progress is kept: this browser, a store the host page offers (the claude.ai test page), or nowhere. */
 let saveWhere: 'device' | 'host' | 'memory' = 'device';
 /** Seconds between position checkpoints during ordinary play. */
@@ -114,6 +116,36 @@ function mirrorTo(host: HostStore | null): void {
   saves.onSaved = (e) => mirror?.saved(e);
 }
 
+/** What the test page's log can't see from outside: how saving is going. */
+const report = (detail: Record<string, unknown>) =>
+  window.dispatchEvent(new CustomEvent('lowbridge:event', { detail: { ...detail, simTime: session ? Number(session.simTime.toFixed(2)) : 0, build: BUILD } }));
+
+/** Give the save controller somewhere to go if this browser's storage fails or goes quiet mid-visit. */
+function backUp(c: SaveController): void {
+  let why = '';
+  /** Log the move once, when the first copy has arrived somewhere. */
+  const arrived = (to: 'host' | 'device-spare') => {
+    if (why) report({ type: 'save_moved', to, why: why.slice(0, 200), revision: c.revision });
+    why = '';
+  };
+  c.spare = {
+    async put(e) {
+      const host = saveWhere === 'device' ? await withLimit(hostStore(), 3000, () => null) : null;
+      if (host?.put && (await withLimit(host.put(e).then(() => true).catch(() => false), 4000, () => false))) return arrived('host');
+      await localSpare.put(e);
+      arrived('device-spare');
+    },
+  };
+  c.onMoved = (reason) => {
+    why = reason || 'unknown';
+    mirror = null;
+    checkpointEvery = 15;
+    storageNote = hostOffer ? 'This phone’s storage stopped answering, so saves go to the test page for now.' : 'This phone’s storage stopped answering, so a spare copy is kept for now.';
+  };
+  c.onRepaired = (found, expected) => report({ type: 'save_repaired', found, expected });
+  c.onSlow = () => hud.toast('Saving…', 2);
+}
+
 /** Ask the browser not to clear this site's storage. Installed to the Home Screen, iPhone agrees. */
 async function askToPersist(): Promise<void> {
   try {
@@ -131,11 +163,15 @@ async function askToPersist(): Promise<void> {
  */
 async function pickStore(): Promise<void> {
   if (params.has('failsave')) return;
-  if (store.probe && (await store.probe())) return;
+  if (store.probe && (await store.probe())) {
+    backUp(saves);
+    return;
+  }
   const hosted = await hostStore();
   if (hosted) {
     store = hosted;
     saves = new SaveController(store);
+    backUp(saves);
     saveWhere = 'host';
     checkpointEvery = 15;
     storageNote = 'Saving to the test page, because this view has no browser storage.';
@@ -255,7 +291,7 @@ function playDaily(): void {
 async function shareCard(): Promise<void> {
   const pr = session.prompts[0];
   if (!pr) return;
-  const best = session.daily ? session.progress.daily.best[session.daily.date] : null;
+  const best = session.daily?.best;
   const text =
     pr.kind === 'daily_result' && session.daily && best
       ? shareText(session.daily.date, best)
@@ -515,7 +551,8 @@ function onEvents(events: WorldEvent[]): void {
     if (e.type === 'lamp') Object.assign(detail, { id: e.id, left: e.left });
     if (e.type === 'glass') detail.left = e.left;
     if (e.type === 'echo_result') Object.assign(detail, { right: e.right, round: e.round });
-    if (e.type === 'boost' || e.type === 'daily_count' || e.type === 'contest_turn' || e.type === 'drop') continue;
+    if (e.type === 'drop') Object.assign(detail, { id: e.id, left: e.left });
+    if (e.type === 'boost' || e.type === 'daily_count' || e.type === 'contest_turn') continue;
     if (e.type === 'shop') detail.shop = e.shop;
     // Ambient chatter is frequent; only bumps and pigeons reach the log.
     if (e.type === 'ped_brush' || e.type === 'ped_horn') continue;
@@ -655,7 +692,11 @@ byId('new-game-yes').addEventListener('click', () => {
   // Remember which game was put away, so its backup copy isn't brought back.
   settings.forgetSlot = saves.slot;
   saveSettings(settings);
-  void saves.clear().finally(() => window.location.reload());
+  localSpare.clear();
+  void saves
+    .clear()
+    .catch(() => undefined)
+    .finally(() => window.location.reload());
 });
 byId('build-id').textContent = BUILD;
 
@@ -848,23 +889,36 @@ let welcome: 'new' | 'back' | 'recovered' | 'restored' | 'newer' = 'new';
 async function loadSave(): Promise<{ progress: Progress; cp: Checkpoint | null }> {
   await pickStore();
   try {
-    let v = await saves.load();
-    // Little or nothing saved here: see whether the host page kept a better copy before starting over.
-    if (saveWhere === 'device' && (!v || (v.ok && progressWeight(v.envelope.progress) < 10))) {
-      const host = await hostStore();
-      const raw = host ? await host.load().catch(() => null) : null;
-      const kept = raw ? validateEnvelope(raw) : null;
-      const backup = kept?.ok && kept.envelope.slot !== settings.forgetSlot ? kept.envelope : null;
-      if (backup && pickSave(v?.ok ? v.envelope : null, backup) === 'backup') {
-        await saves.replace(backup);
-        v = { ok: true, envelope: backup };
-        welcome = 'restored';
-        mirrorTo(host);
-        return { progress: backup.progress, cp: backup.checkpoint };
+    let v = await saves.load().catch((err: unknown) => {
+      if (!saves.spare) throw err;
+      saves.giveUp(String(err));
+      return null;
+    });
+    // Other copies: the host page's, and the spare a troubled visit left on this device. Either can
+    // be further on than the main save, or all that's left of it.
+    if (!v || v.ok) {
+      const mine = v?.ok ? v.envelope : null;
+      const copies: unknown[] = [localSpare.load()];
+      if (saveWhere === 'device') {
+        // A real game here can start without the page's answer; an empty one is worth waiting for.
+        const patience = mine && progressWeight(mine.progress) >= 10 ? 3000 : 8000;
+        const host = await withLimit(hostStore(), patience, () => null);
+        copies.push(host ? await withLimit(host.load().catch(() => null), 6000, () => null) : null);
+        if (!saves.moved) mirrorTo(host);
       }
-      mirrorTo(host);
-    } else if (saveWhere === 'device') {
-      void hostStore().then(mirrorTo);
+      let best = mine;
+      for (const raw of copies) {
+        const kept = raw ? validateEnvelope(raw) : null;
+        if (!kept?.ok || (kept.envelope.slot && kept.envelope.slot === settings.forgetSlot)) continue;
+        if (pickSave(best, kept.envelope) === 'backup') best = kept.envelope;
+      }
+      if (best && best !== mine) {
+        const kept = await saves.replace(best);
+        if (kept && !saves.moved) localSpare.clear();
+        welcome = progressWeight(best.progress) === 0 ? 'new' : mine && mine.slot === best.slot ? 'back' : 'restored';
+        return { progress: best.progress, cp: best.checkpoint };
+      }
+      if (mine && !saves.moved) localSpare.clear();
     }
     if (!v) return { progress: initialProgress(), cp: null };
     if (v.ok) {
