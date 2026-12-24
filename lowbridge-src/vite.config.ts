@@ -96,6 +96,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // The two small display fonts travel inside the stylesheet: one request fewer, and they work offline.
+    assetsInlineLimit: 40_000,
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 1600,

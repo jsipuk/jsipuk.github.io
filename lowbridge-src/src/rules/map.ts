@@ -64,8 +64,17 @@ export interface Road {
   id: string;
   name: string;
   rect: TileRect;
-  /** A flag that must be set for routing through this road (the yard shutter). */
-  gate?: 'yard_shutter_open';
+  /** A flag that must be set for routing through this road (the yard shutter, the goods tunnel). */
+  gate?: GateFlag;
+}
+
+export type GateFlag = 'yard_shutter_open' | 'goods_tunnel_open' | 'service_stair_open';
+
+/** Solid until its flag is saved, then open in every later session. */
+export interface Gate {
+  id: string;
+  flag: GateFlag;
+  rect: Rect;
 }
 
 export interface Pose {
@@ -88,6 +97,10 @@ export interface StreetMap {
   bay: { id: 'depot_bay'; rect: Rect; axis: number };
   /** The builders' yard shutter: solid until Clatterjack lifts it. */
   shutter: { id: 'yard_shutter'; rect: Rect; reach: number };
+  /** Everything that starts shut and opens for good: the shutter, the goods tunnel, the service stair. */
+  gates: Gate[];
+  /** Ada Marsh, market porter, minds the goods tunnel door. */
+  porter: { x: number; y: number; reach: number };
   /** Ticket machine where the wild Clatterjack lives. */
   machine: { id: 'ticket_machine'; x: number; y: number; reach: number; noticeRadius: number };
   /** Footprint the courier must leave for Nell's counteroffer ("first departure from depot"). */
@@ -132,7 +145,8 @@ export function buildRiverside(): StreetMap {
     { id: 'yard_lane', name: 'Yard Lane', rect: { x: 32, y: 4, w: 5, h: 22 } },
     { id: 'yard_road', name: "Builders' Yard", rect: { x: 20, y: 21, w: 17, h: 5 } },
     { id: 'yard_gate', name: "Builders' Yard gate", rect: { x: 20, y: 21, w: 5, h: 8 }, gate: 'yard_shutter_open' },
-    { id: 'harbour_road', name: 'Harbour Road', rect: { x: 6, y: 4, w: 53, h: 5 } },
+    { id: 'harbour_road', name: 'Harbour Road', rect: { x: 6, y: 4, w: 58, h: 5 } },
+    { id: 'goods_tunnel', name: 'Goods Tunnel', rect: { x: 59, y: 4, w: 5, h: 15 }, gate: 'goods_tunnel_open' },
   ];
 
   // Pavements two tiles wide around every road, then the roads themselves.
@@ -142,10 +156,17 @@ export function buildRiverside(): StreetMap {
   }
   for (const road of roads) paint(road.rect, Surface.Road);
 
+  // The goods tunnel runs under the terrace between the market and the ring road.
+  paint({ x: 57, y: 9, w: 2, h: 5 }, Surface.Building);
+  paint({ x: 64, y: 9, w: 2, h: 5 }, Surface.Building);
+  // The service stair: a passage through the terrace for people on foot.
+  paint({ x: 41, y: 11, w: 2, h: 1 }, Surface.Pavement);
+
   // The river along the top, the quay apron and ferry ramp, the market square.
   paint({ x: 0, y: 0, w: 46, h: 2 }, Surface.Water);
   paint({ x: 4, y: 1, w: 14, h: 3 }, Surface.Yard);
   paint({ x: 46, y: 0, w: 18, h: 4 }, Surface.Pavement);
+  paint({ x: 64, y: 0, w: 2, h: 9 }, Surface.Pavement);
 
   // Builders' yard: concrete inside a fence, with the shutter in the south gateway.
   paint({ x: 18, y: 19, w: 21, h: 7 }, Surface.Yard, (c) => c !== Surface.Road);
@@ -208,6 +229,7 @@ export function buildRiverside(): StreetMap {
     bollard('bollard_path_n2', 767, 360),
     bollard('bollard_path_s1', 753, 408),
     bollard('bollard_path_s2', 767, 408),
+    { ...bollard('bollard_stair', 672, 184), r: 5 },
   ];
 
   const stalls: Rect[] = [
@@ -222,6 +244,13 @@ export function buildRiverside(): StreetMap {
     { id: 'ticket_machine', kind: 'ticket_machine', rect: { x: machine.x - 6, y: machine.y - 5, w: 12, h: 9 } },
   ];
 
+  const shutterRect = px({ x: 20, y: 26, w: 5, h: 1 });
+  const gates: Gate[] = [
+    { id: 'yard_shutter', flag: 'yard_shutter_open', rect: shutterRect },
+    { id: 'goods_tunnel', flag: 'goods_tunnel_open', rect: px({ x: 59, y: 9, w: 5, h: 5 }) },
+    { id: 'service_stair', flag: 'service_stair_open', rect: px({ x: 41, y: 11, w: 2, h: 1 }) },
+  ];
+
   return {
     w,
     h,
@@ -233,7 +262,9 @@ export function buildRiverside(): StreetMap {
     blocks,
     phone: { id: 'depot_payphone', x: 88, y: 546, half: 6, reach: 26 },
     bay: { id: 'depot_bay', rect: { x: 112, y: 544, w: 32, h: 48 }, axis: -Math.PI / 2 },
-    shutter: { id: 'yard_shutter', rect: px({ x: 20, y: 26, w: 5, h: 1 }), reach: 26 },
+    shutter: { id: 'yard_shutter', rect: shutterRect, reach: 26 },
+    gates,
+    porter: { x: 892, y: 158, reach: 28 },
     machine,
     depotArea: px({ x: 0, y: 33, w: 13, h: 15 }),
     people: {
@@ -269,8 +300,11 @@ export function surfaceAt(map: StreetMap, x: number, y: number): SurfaceId {
   return map.tiles[ty * map.w + tx] as SurfaceId;
 }
 
-/** Fixed obstacles: solid tiles, props, stalls, the machine, the phone box and (unless lifted) the shutter. */
-export function isBlocked(map: StreetMap, p: Vec, shutterOpen = false): boolean {
+/**
+ * Fixed obstacles: solid tiles, props, stalls, the machine, the phone box and any gate that
+ * is still shut. `open` is the set of opened gate flags, or true for all of them.
+ */
+export function isBlocked(map: StreetMap, p: Vec, open: ReadonlySet<string> | boolean = false): boolean {
   if (SOLID.has(surfaceAt(map, p.x, p.y))) return true;
   for (const prop of map.props) {
     if ((p.x - prop.x) ** 2 + (p.y - prop.y) ** 2 < prop.r * prop.r) return true;
@@ -278,7 +312,8 @@ export function isBlocked(map: StreetMap, p: Vec, shutterOpen = false): boolean 
   for (const b of map.blocks) if (pointInRect(p, b.rect)) return true;
   const ph = map.phone;
   if (Math.abs(p.x - ph.x) < ph.half && Math.abs(p.y - ph.y) < ph.half) return true;
-  return !shutterOpen && pointInRect(p, map.shutter.rect);
+  if (open === true) return false;
+  return map.gates.some((g) => !(open && open.has(g.flag)) && pointInRect(p, g.rect));
 }
 
 export const isWalkableSurface = (s: SurfaceId): boolean => !SOLID.has(s);

@@ -1,3 +1,17 @@
+/* Barlow Condensed, SIL Open Font License 1.1 (src/fonts/OFL.txt). */
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/barlow-condensed-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 800;
+  font-display: swap;
+  src: url('./fonts/barlow-condensed-800.woff2') format('woff2');
+}
+
 :root {
   --night: #0b1417;
   --teal-deep: #0f2326;
@@ -13,6 +27,7 @@
   --sa-right: env(safe-area-inset-right, 0px);
   --sa-bottom: env(safe-area-inset-bottom, 0px);
   --sa-left: env(safe-area-inset-left, 0px);
+  --display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   color-scheme: dark;
 }
 

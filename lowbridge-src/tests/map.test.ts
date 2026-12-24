@@ -10,6 +10,7 @@ const map = buildRiverside();
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/riverside-first-job.json', import.meta.url), 'utf8'));
 const shut = new Set<string>();
 const open = new Set(['yard_shutter_open']);
+const all = new Set(['yard_shutter_open', 'goods_tunnel_open', 'service_stair_open']);
 
 test('every fixture node exists and sits on a road', () => {
   for (const id of Object.keys(fixture.nodes)) {
@@ -71,8 +72,8 @@ test('from anywhere on the roads the job arrow never points through a building',
   for (let y = 0; y < map.h * TILE; y += 12) {
     for (let x = 0; x < map.w * TILE; x += 12) {
       if (surfaceAt(map, x, y) !== Surface.Road) continue;
-      for (const gatesNow of [shut, open]) {
-        if (isBlocked(map, { x, y }, gatesNow.size > 0)) continue; // Under the closed shutter.
+      for (const gatesNow of [shut, open, all]) {
+        if (isBlocked(map, { x, y }, gatesNow)) continue; // Under a closed gate.
         for (const target of [map.nodes.quay, map.nodes.market, map.nodes.depot]) {
           const wp = nextWaypoint(map, { x, y }, target, gatesNow);
           if (wp === target) continue; // Same road: final approach.
@@ -83,4 +84,30 @@ test('from anywhere on the roads the job arrow never points through a building',
     }
   }
   assert.ok(checked > 2000, `${checked}`);
+});
+
+test('the goods tunnel links the market to the ring road, but only once it is open', () => {
+  const inside = { x: 61.5 * TILE, y: 11.5 * TILE };
+  assert.equal(isBlocked(map, inside, open), true);
+  assert.equal(isBlocked(map, inside, all), false);
+  const before = roadDistance(map, map.nodes.ring_east, map.people.nell_price, shut);
+  const after = roadDistance(map, map.nodes.ring_east, map.people.nell_price, all);
+  assert.ok(after < before * 0.4, `${after.toFixed(0)} vs ${before.toFixed(0)}`);
+  // A van drives straight through.
+  for (let y = 6 * TILE; y < 17 * TILE; y += 4) {
+    assert.ok(boxOutline(61.5 * TILE, y, Math.PI / 2, VAN.halfLength, VAN.halfWidth).every((p) => !isBlocked(map, p, all)), `y=${y}`);
+  }
+});
+
+test('the service stair is for people on foot', () => {
+  const fits = (x: number, y: number) => walkerFits({ x, y }, (p) => isBlocked(map, p, all));
+  assert.ok([164, 172, 180, 184, 190, 198].every((y) => fits(661.5, y)), 'a walker gets through');
+  assert.equal(walkerFits({ x: 661.5, y: 184 }, (p) => isBlocked(map, p, open)), false);
+  // Driving at it, some part of the van always meets the wall or the bollard on the way through.
+  const clear = (x: number, y: number) => boxOutline(x, y, Math.PI / 2, VAN.halfLength, VAN.halfWidth).every((p) => !isBlocked(map, p, all));
+  const van = [660, 664, 668, 672, 676, 680, 684].some((x) => {
+    for (let y = 164; y <= 204; y += 1) if (!clear(x, y)) return false;
+    return true;
+  });
+  assert.equal(van, false);
 });

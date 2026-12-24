@@ -278,23 +278,29 @@ export function restoreCheckpoint(s: Session, cp: Checkpoint): void {
 
 // -------------------------------------------------------------- obstacles
 
-export const gates = (p: Progress): OpenGates =>
-  new Set(hasFlag(p, 'yard_shutter_open') ? ['yard_shutter_open'] : []);
-
-const shutterOpen = (s: Session) => hasFlag(s.progress, 'yard_shutter_open');
+const GATE_FLAGS = ['yard_shutter_open', 'goods_tunnel_open', 'service_stair_open'] as const;
+const gateSets = new Map<string, OpenGates>();
+/** The opened gates in this save. Sets are shared, because collision asks thousands of times a second. */
+export const gates = (p: Progress): OpenGates => {
+  const open = GATE_FLAGS.filter((f) => hasFlag(p, f));
+  const key = open.join();
+  let set = gateSets.get(key);
+  if (!set) gateSets.set(key, (set = new Set(open)));
+  return set;
+};
 
 function inVehicleBox(p: Vec, v: VehicleState, spec: VehicleSpec): boolean {
   return distanceToBox(p, v.x, v.y, v.heading, spec.halfLength, spec.halfWidth) === 0;
 }
 
 function blockedForWalker(s: Session, p: Vec): boolean {
-  if (isBlocked(s.map, p, shutterOpen(s))) return true;
+  if (isBlocked(s.map, p, gates(s.progress))) return true;
   if (inVehicleBox(p, s.van, VAN) || inVehicleBox(p, s.express, EXPRESS)) return true;
   return s.pursuit !== null && inVehicleBox(p, s.pursuit.car, PATROL);
 }
 
 function blockedForVehicle(s: Session, p: Vec, self: 'van' | 'express' | 'patrol'): boolean {
-  if (isBlocked(s.map, p, shutterOpen(s))) return true;
+  if (isBlocked(s.map, p, gates(s.progress))) return true;
   if (self !== 'van' && inVehicleBox(p, s.van, VAN)) return true;
   if (self !== 'express' && inVehicleBox(p, s.express, EXPRESS)) return true;
   return self !== 'patrol' && s.pursuit !== null && inVehicleBox(p, s.pursuit.car, PATROL);

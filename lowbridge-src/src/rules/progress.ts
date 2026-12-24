@@ -28,6 +28,8 @@ export type Flag =
   | 'counteroffer_heard'
   | 'machine_noticed'
   | 'yard_shutter_open'
+  | 'goods_tunnel_open'
+  | 'service_stair_open'
   | 'ferry_running'
   | 'market_lit'
   | 'footprints_seen'

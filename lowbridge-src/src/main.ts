@@ -709,6 +709,12 @@ async function boot(): Promise<void> {
     new CustomEvent('lowbridge:event', { detail: { type: 'storage', where: saveWhere, welcome, revision: saves.revision, note: storageNote, build: BUILD } }),
   );
 
+  // The street is painted once, words and all, so its lettering must have arrived.
+  await Promise.race([
+    Promise.all(['600 16px', '800 16px'].map((f) => document.fonts?.load(`${f} "Barlow Condensed"`))).catch(() => undefined),
+    new Promise((r) => setTimeout(r, 1500)),
+  ]);
+
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -729,6 +735,7 @@ async function boot(): Promise<void> {
     hud,
     dpr,
     reduceMotion,
+    rain: () => 1,
     touch: () => touch,
     onEvents,
     onReady: (ready: StreetScene) => (scene = ready),

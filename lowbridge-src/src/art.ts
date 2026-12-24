@@ -2,9 +2,8 @@
 // signs, a dark river. Original placeholders only.
 
 import type { StyleItem } from './rules/content.ts';
-import { HAT_STYLES, JACKET_STYLES, PLACES, SHOPS, VAN_BODIES, VAN_STRIPES } from './rules/content.ts';
-import type { StreetMap, TileRect } from './rules/map.ts';
-import { Surface, TILE } from './rules/map.ts';
+import { HAT_STYLES, JACKET_STYLES, VAN_BODIES, VAN_STRIPES } from './rules/content.ts';
+import { TILE } from './rules/map.ts';
 import { EXPRESS, PATROL, VAN } from './rules/vehicle.ts';
 
 export const ART_SCALE = 2;
@@ -34,7 +33,7 @@ export const PALETTE = {
   bay: '#f2c94c',
 };
 
-function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+export function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * S);
   c.height = Math.ceil(h * S);
@@ -44,7 +43,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
 }
 
 // Deterministic speckle so the textures are the same every load.
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -52,7 +51,7 @@ function rng(seed: number) {
   };
 }
 
-const roundRect = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+export const roundRect = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + h, r);
@@ -62,361 +61,18 @@ const roundRect = (g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.closePath();
 };
 
-const overlap = (a: TileRect, b: TileRect): TileRect | null => {
-  const x = Math.max(a.x, b.x);
-  const y = Math.max(a.y, b.y);
-  const r = Math.min(a.x + a.w, b.x + b.w);
-  const btm = Math.min(a.y + a.h, b.y + b.h);
-  return r > x && btm > y ? { x, y, w: r - x, h: btm - y } : null;
-};
-
-/** The whole district as one image, positioned at map.region.x/y. */
-export function drawStreet(map: StreetMap): HTMLCanvasElement {
-  const { region } = map;
-  const [c, g] = canvas(region.w, region.h);
-  g.translate(-region.x, -region.y);
-  const rand = rng(1998);
-  const tx0 = region.x / TILE;
-  const ty0 = region.y / TILE;
-  const tx1 = tx0 + region.w / TILE;
-  const ty1 = ty0 + region.h / TILE;
-  const at = (x: number, y: number) => {
-    if (y < 0 && x >= 0 && x < map.w) return Surface.Water;
-    return x < 0 || y < 0 || x >= map.w || y >= map.h ? Surface.Void : map.tiles[y * map.w + x];
-  };
-
-  for (let ty = ty0; ty < ty1; ty++) {
-    for (let tx = tx0; tx < tx1; tx++) {
-      const s = at(tx, ty);
-      const x = tx * TILE;
-      const y = ty * TILE;
-      switch (s) {
-        case Surface.Building: {
-          g.fillStyle = PALETTE.brick;
-          g.fillRect(x, y, TILE, TILE);
-          g.fillStyle = PALETTE.mortar;
-          for (let row = 0; row < 4; row++) {
-            g.fillRect(x, y + row * 4, TILE, 0.6);
-            const off = row % 2 ? 4 : 0;
-            for (let col = off; col < TILE; col += 8) g.fillRect(x + col, y + row * 4, 0.6, 4);
-          }
-          break;
-        }
-        case Surface.Pavement: {
-          g.fillStyle = PALETTE.pavement;
-          g.fillRect(x, y, TILE, TILE);
-          g.fillStyle = PALETTE.slab;
-          g.fillRect(x, y, TILE, 0.7);
-          g.fillRect(x, y + 8, TILE, 0.5);
-          g.fillRect(x, y, 0.7, TILE);
-          g.fillRect(x + 8, y, 0.5, TILE);
-          break;
-        }
-        case Surface.Road: {
-          g.fillStyle = PALETTE.road;
-          g.fillRect(x, y, TILE, TILE);
-          g.fillStyle = PALETTE.roadSpeck;
-          for (let i = 0; i < 5; i++) g.fillRect(x + rand() * TILE, y + rand() * TILE, 1, 1);
-          break;
-        }
-        case Surface.Yard: {
-          g.fillStyle = PALETTE.yard;
-          g.fillRect(x, y, TILE, TILE);
-          g.strokeStyle = 'rgba(239,228,200,0.05)';
-          g.lineWidth = 1;
-          g.beginPath();
-          g.moveTo(x, y + TILE);
-          g.lineTo(x + TILE, y);
-          g.stroke();
-          break;
-        }
-        case Surface.Water: {
-          g.fillStyle = PALETTE.water;
-          g.fillRect(x, y, TILE, TILE);
-          g.fillStyle = PALETTE.waterLight;
-          for (let i = 0; i < 2; i++) g.fillRect(x + rand() * 10, y + rand() * TILE, 4 + rand() * 4, 0.8);
-          break;
-        }
-        case Surface.Fence: {
-          g.fillStyle = PALETTE.yard;
-          g.fillRect(x, y, TILE, TILE);
-          g.fillStyle = PALETTE.fence;
-          g.fillRect(x + 1, y + 5, TILE - 2, 6);
-          g.fillStyle = '#4a5357';
-          for (let px = x + 2; px < x + TILE; px += 4) g.fillRect(px, y + 4, 1, 8);
-          break;
-        }
-        default: {
-          g.fillStyle = PALETTE.void;
-          g.fillRect(x, y, TILE, TILE);
-        }
-      }
-    }
-  }
-
-  // Kerbs: a light edge wherever pavement meets road.
-  g.fillStyle = PALETTE.kerb;
-  for (let ty = 0; ty < map.h; ty++) {
-    for (let tx = 0; tx < map.w; tx++) {
-      if (at(tx, ty) !== Surface.Pavement) continue;
-      const x = tx * TILE;
-      const y = ty * TILE;
-      const road = (s: number) => s === Surface.Road;
-      if (road(at(tx + 1, ty))) g.fillRect(x + TILE - 1.5, y, 1.5, TILE);
-      if (road(at(tx - 1, ty))) g.fillRect(x, y, 1.5, TILE);
-      if (road(at(tx, ty + 1))) g.fillRect(x, y + TILE - 1.5, TILE, 1.5);
-      if (road(at(tx, ty - 1))) g.fillRect(x, y, TILE, 1.5);
-    }
-  }
-  // The quay edge: a bright stone lip along the water.
-  g.fillStyle = '#8a8f86';
-  for (let tx = 0; tx < map.w; tx++) {
-    if (at(tx, 0) === Surface.Water) continue;
-    if (at(tx, -1) === Surface.Water) g.fillRect(tx * TILE, 0, TILE, 1.5);
-  }
-  for (let tx = 0; tx < map.w; tx++) {
-    for (let ty = 0; ty < 3; ty++) {
-      if (at(tx, ty) === Surface.Water && at(tx, ty + 1) !== Surface.Water) g.fillRect(tx * TILE, (ty + 1) * TILE - 1.5, TILE, 1.5);
-    }
-  }
-
-  // Centre lines on public roads, broken at junctions. None in the yard.
-  const publicRoads = map.roads.filter((r) => !['yard_road', 'yard_gate'].includes(r.id));
-  const junctions: TileRect[] = [];
-  for (let i = 0; i < map.roads.length; i++) {
-    for (let j = i + 1; j < map.roads.length; j++) {
-      const o = overlap(map.roads[i].rect, map.roads[j].rect);
-      if (o) junctions.push(o);
-    }
-  }
-  const inJunction = (px: number, py: number) =>
-    junctions.some((j) => px >= j.x * TILE - 2 && px <= (j.x + j.w) * TILE + 2 && py >= j.y * TILE - 2 && py <= (j.y + j.h) * TILE + 2);
-  g.fillStyle = PALETTE.line;
-  for (const road of publicRoads) {
-    const r = road.rect;
-    const horizontal = r.w > r.h;
-    const cx = (r.x + r.w / 2) * TILE;
-    const cy = (r.y + r.h / 2) * TILE;
-    const len = (horizontal ? r.w : r.h) * TILE;
-    const start = (horizontal ? r.x : r.y) * TILE;
-    for (let d = start + 4; d < start + len - 4; d += 14) {
-      const px = horizontal ? d : cx;
-      const py = horizontal ? cy : d;
-      if (inJunction(px, py) || inJunction(horizontal ? d + 8 : cx, horizontal ? cy : d + 8)) continue;
-      if (horizontal) g.fillRect(d, cy - 0.75, 8, 1.5);
-      else g.fillRect(cx - 0.75, d, 1.5, 8);
-    }
-  }
-
-  // Roofs over named buildings.
-  for (const b of map.buildings) {
-    const x = b.rect.x * TILE;
-    const y = b.rect.y * TILE;
-    const w = b.rect.w * TILE;
-    const h = b.rect.h * TILE;
-    if (w < 24 || h < 24) continue;
-    g.fillStyle = 'rgba(0,0,0,0.25)';
-    g.fillRect(x + 3, y + 3, w - 4, h - 4);
-    g.fillStyle = PALETTE.roof;
-    g.fillRect(x + 2, y + 2, w - 5, h - 5);
-    g.strokeStyle = PALETTE.roofEdge;
-    g.lineWidth = 1;
-    g.strokeRect(x + 2.5, y + 2.5, w - 6, h - 6);
-    g.fillStyle = PALETTE.roofEdge;
-    if (w > h) g.fillRect(x + 6, y + h / 2 - 0.5, w - 13, 1);
-    else g.fillRect(x + w / 2 - 0.5, y + 6, 1, h - 13);
-  }
-
-  // Ticket office awning faces Station Road; the lay-by in front is marked.
-  const office = map.buildings.find((b) => b.id === 'ticket_office');
-  if (office) {
-    const x = office.rect.x * TILE;
-    const y = office.rect.y * TILE;
-    const w = office.rect.w * TILE;
-    for (let i = 0; i < w - 8; i += 8) {
-      g.fillStyle = (i / 8) % 2 ? PALETTE.cream : '#2f7f7a';
-      g.fillRect(x + 4 + i, y - 4, 8, 6);
-    }
-  }
-  g.strokeStyle = 'rgba(242, 201, 76, 0.4)';
-  g.setLineDash([4, 3]);
-  g.strokeRect(17 * TILE + 1, 33 * TILE + 1, 9 * TILE - 2, TILE - 2);
-  g.setLineDash([]);
-
-  // Ticket machine: a squat cabinet with a coin slot.
-  {
-    const m = map.machine;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(m.x - 5, m.y - 3, 12, 9);
-    g.fillStyle = '#3e5a5d';
-    roundRect(g, m.x - 6, m.y - 5, 12, 9, 1.5);
-    g.fill();
-    g.fillStyle = '#d9cfb2';
-    g.fillRect(m.x - 4, m.y - 3.5, 8, 2.5);
-    g.fillStyle = '#11201f';
-    g.fillRect(m.x - 1.5, m.y + 1, 3, 1.5);
-  }
-
-  // Depot door and forecourt markings.
-  g.fillStyle = PALETTE.amber;
-  g.fillRect(4 * TILE + 13, 36 * TILE, 3, 22);
-  g.strokeStyle = 'rgba(242, 201, 76, 0.35)';
-  g.lineWidth = 1;
-  g.strokeRect(1 * TILE + 4, 39 * TILE + 4, 6 * TILE - 8, 6 * TILE - 8);
-
-  // The depot bay.
-  {
-    const b = map.bay.rect;
-    g.strokeStyle = PALETTE.bay;
-    g.lineWidth = 1.5;
-    g.setLineDash([5, 3]);
-    g.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-    g.setLineDash([]);
-    g.save();
-    g.translate(b.x + b.w / 2, b.y + b.h / 2);
-    g.rotate(-Math.PI / 2);
-    g.fillStyle = 'rgba(242, 201, 76, 0.7)';
-    g.font = 'bold 8px system-ui, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('BAY', 0, 0);
-    g.restore();
-  }
-
-  // Quay: a ferry ramp running down into the water.
-  g.fillStyle = '#4b514c';
-  g.fillRect(5 * TILE, -1.5 * TILE, 4 * TILE, 3 * TILE);
-  g.fillStyle = '#5c635d';
-  for (let y = -1.5 * TILE; y < 1.5 * TILE; y += 4) g.fillRect(5 * TILE, y, 4 * TILE, 1);
-  // Mooring bollards along the quay edge.
-  g.fillStyle = '#1a1d1c';
-  for (const x of [11, 14, 17]) {
-    g.beginPath();
-    g.arc(x * TILE, 1.2 * TILE, 2, 0, Math.PI * 2);
-    g.fill();
-  }
-
-  // Phone box: red, with a darker roof crown.
-  {
-    const p = map.phone;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(p.x - p.half + 1.5, p.y - p.half + 1.5, p.half * 2, p.half * 2);
-    g.fillStyle = PALETTE.red;
-    roundRect(g, p.x - p.half, p.y - p.half, p.half * 2, p.half * 2, 1.5);
-    g.fill();
-    g.fillStyle = '#8f231c';
-    roundRect(g, p.x - p.half + 2.5, p.y - p.half + 2.5, p.half * 2 - 5, p.half * 2 - 5, 1);
-    g.fill();
-    g.fillStyle = PALETTE.cream;
-    g.fillRect(p.x - p.half + 1, p.y + p.half - 2.2, p.half * 2 - 2, 1.2);
-  }
-
-  // Shift-one landmarks: the old council post, the bell hatch, the yard cabinet,
-  // the riverside warning lamp and the quay post box.
-  {
-    const post = PLACES.oldPost;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(post.x - 2, post.y - 9, 6, 6);
-    g.fillStyle = '#5f6b62';
-    g.fillRect(post.x - 3, post.y - 10, 6, 6);
-    g.fillStyle = '#b7b09a';
-    g.fillRect(post.x - 2, post.y - 9, 4, 2);
-
-    const hatch = PLACES.nellHatch;
-    g.strokeStyle = '#6a5a44';
-    g.lineWidth = 1;
-    g.strokeRect(hatch.x - 6, hatch.y - 14, 12, 8);
-    g.fillStyle = '#3a3028';
-    g.fillRect(hatch.x - 5.5, hatch.y - 13.5, 11, 7);
-    g.fillStyle = '#8a7a5a';
-    g.fillRect(hatch.x - 1, hatch.y - 11, 2, 2);
-
-    const cab = PLACES.cabinet;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.fillRect(cab.x - 6, cab.y - 6, 13, 10);
-    g.fillStyle = '#4a6a52';
-    roundRect(g, cab.x - 7, cab.y - 7, 13, 10, 1.5);
-    g.fill();
-    g.fillStyle = '#d9cfb2';
-    g.fillRect(cab.x - 5, cab.y - 5, 9, 1.5);
-
-    const lamp = PLACES.viewpoint;
-    g.fillStyle = '#1a1d1c';
-    g.beginPath();
-    g.arc(lamp.x, lamp.y - 14, 3.5, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#5a2320';
-    g.beginPath();
-    g.arc(lamp.x, lamp.y - 14, 2, 0, Math.PI * 2);
-    g.fill();
-
-    const box = PLACES.postBox;
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.beginPath();
-    g.arc(box.x + 1, box.y - 7, 4.5, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = PALETTE.red;
-    g.beginPath();
-    g.arc(box.x, box.y - 8, 4.5, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#1a1d1c';
-    g.fillRect(box.x - 2.5, box.y - 9, 5, 1);
-  }
-
-  // Free-play shop fronts: the tailor's window, the chip shop, the garage door.
-  {
-    const window = (x: number, y: number, w: number, glow: string, awning: string) => {
-      g.fillStyle = glow;
-      g.fillRect(x, y, w, 5);
-      g.fillStyle = 'rgba(0,0,0,0.25)';
-      for (let i = x + 6; i < x + w; i += 7) g.fillRect(i, y, 1, 5);
-      g.fillStyle = awning;
-      for (let i = 0; i < w; i += 4) {
-        g.fillStyle = i % 8 === 0 ? awning : PALETTE.cream;
-        g.fillRect(x + i, y + 5, 4, 3);
-      }
-    };
-    const t = SHOPS.tailor.at;
-    window(t.x - 14, 410, 28, '#f6d58a', '#6b3a5e');
-    const ch = SHOPS.chips.at;
-    window(ch.x - 16, 176, 32, '#ffe6a3', '#2f7f7a');
-    // Body & Paint: a wide roller door with a lit strip over it, and the bay marked out.
-    const p = SHOPS.paint.at;
-    g.fillStyle = '#3b4247';
-    g.fillRect(p.x - 40, 600, 80, 8);
-    g.fillStyle = 'rgba(0,0,0,0.3)';
-    for (let i = 601; i < 608; i += 2) g.fillRect(p.x - 40, i, 80, 0.6);
-    g.fillStyle = '#f6d58a';
-    g.fillRect(p.x - 40, 598, 80, 2);
-    g.strokeStyle = 'rgba(255, 233, 168, 0.5)';
-    g.lineWidth = 1;
-    g.setLineDash([3, 2]);
-    g.strokeRect(p.x - 20, p.y - 12, 40, 22);
-    g.setLineDash([]);
-  }
-
-  // Lamp pools, then posts and bollards on top.
-  g.globalCompositeOperation = 'lighter';
-  for (const lamp of map.props) {
-    if (lamp.kind !== 'lamp') continue;
-    const grad = g.createRadialGradient(lamp.x, lamp.y, 2, lamp.x, lamp.y, 46);
-    grad.addColorStop(0, 'rgba(255, 179, 71, 0.30)');
-    grad.addColorStop(0.5, 'rgba(255, 160, 60, 0.10)');
-    grad.addColorStop(1, 'rgba(255, 160, 60, 0)');
-    g.fillStyle = grad;
-    g.fillRect(lamp.x - 46, lamp.y - 46, 92, 92);
-  }
-  g.globalCompositeOperation = 'source-over';
-  for (const prop of map.props) {
-    g.fillStyle = prop.kind === 'lamp' ? '#1a1d1c' : '#5a6266';
-    g.beginPath();
-    g.arc(prop.x, prop.y, prop.r, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = prop.kind === 'lamp' ? PALETTE.amber : PALETTE.cream;
-    g.beginPath();
-    g.arc(prop.x, prop.y, prop.kind === 'lamp' ? 1.4 : 1, 0, Math.PI * 2);
-    g.fill();
-  }
+/** A soft round light, tinted and scaled by whoever uses it. */
+export function drawGlow(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.42)');
+  grad.addColorStop(0.7, 'rgba(255,255,255,0.1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
   return c;
 }
 
@@ -425,22 +81,22 @@ export const ROOF_TILE = { w: 96, h: 64 };
 export function drawRoofTile(): HTMLCanvasElement {
   const { w, h } = ROOF_TILE;
   const [c, g] = canvas(w, h);
-  g.fillStyle = '#0d1a1c';
+  g.fillStyle = '#10181d';
   g.fillRect(0, 0, w, h);
   // Two terraces per tile, each a run of slate roofs split by party walls, with a dark alley between.
   for (const [row, y0] of [[0, 2], [1, 34]] as const) {
     const off = row ? 13 : 0;
-    g.fillStyle = '#182c2f';
+    g.fillStyle = '#212e37';
     g.fillRect(0, y0, w, 26);
-    g.fillStyle = '#1f383b';
+    g.fillStyle = '#2a3a44';
     g.fillRect(0, y0, w, 12);
     // Ridge line and slate courses.
-    g.fillStyle = '#284649';
+    g.fillStyle = '#465862';
     g.fillRect(0, y0 + 12, w, 1.2);
     g.fillStyle = 'rgba(0,0,0,0.22)';
     for (let yy = y0 + 3; yy < y0 + 26; yy += 3) g.fillRect(0, yy, w, 0.5);
     // Party walls between houses.
-    g.fillStyle = '#10201f';
+    g.fillStyle = '#141d23';
     for (let x = off % 24; x < w; x += 24) g.fillRect(x, y0, 1.2, 26);
     // Chimney stacks on the ridge, with a warm pot or two.
     for (let x = (off + 9) % 24; x < w; x += 24) {
