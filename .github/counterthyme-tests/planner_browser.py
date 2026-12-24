@@ -12,7 +12,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 
 KEY = "supper-club-plan-v1"
-APP_DIR = Path(__file__).resolve().parents[2] / "counterthyme"
+APP_DIR = Path(__file__).resolve().parents[2] / "counterthyme-src" / "public"
 
 
 class PlannerFiles(SimpleHTTPRequestHandler):
@@ -25,19 +25,15 @@ def local_browser():
     root = Path(os.getenv("PLANNER_DIR", APP_DIR)).resolve()
     if not (root / "index.html").is_file():
         raise ValueError(f"Missing planner index.html in {root}")
-    # Serve only the public planner paths. Historical standalone releases
-    # supplied through PLANNER_DIR still run at their original address.
+    # The planner sits at the top of its own domain. Historical standalone
+    # releases supplied through PLANNER_DIR still run at their original address.
+    if (root / "supper-club").is_dir():
+        with serve_planner(root, "/") as fixture:
+            yield fixture
+        return
     with TemporaryDirectory() as staging:
-        branded = root.parent / "counterthyme"
-        if root.name in ("counterthyme", "supper-club") and (branded / "index.html").is_file():
-            paths = {"counterthyme": branded, "supper-club": root.parent / "supper-club"}
-            start = "counterthyme"
-        else:
-            paths = {"supper-club": root}
-            start = "supper-club"
-        for name, source in paths.items():
-            (Path(staging) / name).symlink_to(source, target_is_directory=True)
-        with serve_planner(staging, start) as fixture:
+        (Path(staging) / "supper-club").symlink_to(root, target_is_directory=True)
+        with serve_planner(staging, "/supper-club/") as fixture:
             yield fixture
 
 
@@ -50,7 +46,7 @@ def serve_planner(staging, start):
             with sync_playwright() as playwright:
                 executable = os.getenv("CHROMIUM_EXECUTABLE") or shutil.which("chromium")
                 with playwright.chromium.launch(executable_path=executable) as browser:
-                    yield browser, f"http://127.0.0.1:{server.server_port}/{start}/"
+                    yield browser, f"http://127.0.0.1:{server.server_port}{start}"
         finally:
             server.shutdown()
             thread.join()

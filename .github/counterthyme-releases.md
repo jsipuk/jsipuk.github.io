@@ -4,11 +4,30 @@
 | --- | --- | --- |
 | v1.1.4 | `releases/counterthyme/v1.1.4` at `1926228095be46242c646d1ff3e5d8ed31ad852f` | `supper-club/` |
 | v1.2.0 | `releases/counterthyme/v1.2.0` at `45fba7cfa01c7c30ff8b77faf6d8b0beb367d0f4` | `counterthyme/v1.2.0/` plus the existing brand assets and base stylesheet |
-| v1.3.0 candidate | See the checklist feature pull request | `counterthyme/v1.3.0/` plus the shared v1.2.0 modules and styles |
+| v1.3.0 | `e402e18` | `counterthyme/v1.3.0/` plus the shared v1.2.0 modules and styles |
+| v1.4.0 | First release on counterthyme.com | `counterthyme-src/public/v1.4.0/` plus the v1.3.0 and v1.2.0 modules and styles |
 
-The entry point is `counterthyme/index.html`. The old bookmark at `/supper-club/` opens the same planner. Both paths share the saved meal on the same origin. Each release keeps the asset URLs used by earlier documents so returning cooks can finish a session during a release change.
+From v1.4.0 the planner lives at <https://counterthyme.com/>, served by the Cloudflare Worker `counterthyme`. Its files are in `counterthyme-src/public/`, with `index.html` as the entry point. `supper-club/` inside that folder holds the shared fonts, icons and base stylesheet; it keeps its name because earlier releases ask for it there. The old pages at `jsip.uk/counterthyme/` and `jsip.uk/supper-club/` forward to the new address. Meals saved at the old address don't carry over, because browsers keep storage separate for each domain.
 
-## Roll back v1.3.0 after an approved release
+Paths in the v1.1.4 to v1.3.0 rows are from before the move.
+
+## Deploy
+
+A push to GitHub doesn't update counterthyme.com. Deploy from `counterthyme-src/` with a Cloudflare API token in `CLOUDFLARE_API_TOKEN`:
+
+```sh
+npx wrangler@4 deploy
+```
+
+To go back a version, run `npx wrangler@4 rollback`.
+
+`counterthyme.com` is set in `wrangler.jsonc`. A redirect rule in the Cloudflare zone sends `www` to it.
+
+## Analytics
+
+`v1.4.0/privacy.js` loads Cloudflare Web Analytics and posts four action names to `/api/events`: `meal_started`, `dish_added`, `preset_loaded` and `cooking_started`. `src/worker.js` writes them to the Analytics Engine dataset `counterthyme_events`. Nothing about the meal is sent. Counts run only on counterthyme.com, and stay off when the cook turns them off, when the browser sends Global Privacy Control or when storage is unavailable. If you add an action, update the privacy text in `index.html` too.
+
+## Roll back v1.3.0 to v1.2.0 (before the move)
 
 Create a branch from the current `main`. Restore just the previous entry point and submit that change for review. The commit ID identifies the exact release even if branch names change.
 
@@ -29,13 +48,13 @@ v1.1.4 reads serving times, dishes, cooking minutes and notes. It schedules by c
 
 ## Check the candidate
 
-Pages serves the checked-in HTML, CSS, modules and fonts directly. Run these checks from the repository root with Python Playwright and Chromium installed. The rollback tests use the repository’s Git history.
+The Worker serves the checked-in HTML, CSS, modules and fonts directly. Run these checks from the repository root with Python Playwright and Chromium installed. The rollback tests use the repository’s Git history.
 
 ```sh
-node --check supper-club/app.js
-for module in counterthyme/v1.*/*.js; do node --check "$module" || exit 1; done
+for module in counterthyme-src/public/v1.*/*.js; do node --check "$module" || exit 1; done
+node --test 'counterthyme-src/test/*.test.mjs'
 python -B -m unittest discover -s .github/counterthyme-tests -v
-sha256sum -c .github/counterthyme-tests/runtime-v1.3.0.sha256
+sha256sum -c .github/counterthyme-tests/runtime-v1.4.0.sha256
 ```
 
 For the next update, create a release reference at the known-good production commit, record its SHA here and use a new asset directory. Run the saved-meal upgrade and rollback tests before requesting approval for the new entry point.
@@ -44,4 +63,3 @@ For the next update, create a release reference at the known-good production com
 
 - On iPhone Safari, serve at 00:10 with dishes lasting 50m and 10m. Check 23:20 on the previous day and 00:00 on the serving day after dismissing the picker, rotating and reloading. Exercise the preset sheet with VoiceOver and the on-screen numeric keyboard.
 - Recheck mobile performance on the candidate device. The previous build’s mobile Lighthouse LCP was 6.01s against the 2.5s target.
-- Before enabling HTTPS enforcement, ask cooks using HTTP to copy their serving time, dishes and timings for re-entry. Browser storage is separate for HTTP and HTTPS. In GitHub Pages settings, confirm `jsip.uk` and enable **Enforce HTTPS**. Verify the first response from the HTTP apex, `www` and slashless planner addresses on an independent network. Each should return 301 or 308 to HTTPS.

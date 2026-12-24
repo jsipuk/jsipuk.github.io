@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com/beacon.min.js; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' https://cloudflareinsights.com; frame-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F2E8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14251E">
+  <meta name="description" content="CounterThyme cooking time planner. Choose when to eat. Know when to start.">
+  <meta name="application-name" content="CounterThyme">
+  <title>CounterThyme · Cooking time planner</title>
+  <link rel="canonical" href="https://counterthyme.com/">
+  <link rel="icon" type="image/png" sizes="16x16" href="./supper-club/assets/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./supper-club/assets/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="./supper-club/assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./supper-club/assets/counterthyme-app-icon-180.png">
+  <link rel="manifest" href="./supper-club/manifest.webmanifest">
+  <link rel="stylesheet" href="./supper-club/assets/counterthyme-tokens.css">
+  <link rel="stylesheet" href="./supper-club/style.css?v=1.1.4">
+  <link rel="stylesheet" href="./v1.2.0/planner.css">
+  <link rel="stylesheet" href="./v1.3.0/checklist.css">
+  <link rel="stylesheet" href="./v1.4.0/privacy.css">
+  <script type="module" src="./v1.4.0/app.js"></script>
+  <script type="module" src="./v1.4.0/privacy.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="brand" role="img" aria-label="CounterThyme">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./supper-club/assets/counterthyme-mark-reverse.svg">
+          <img src="./supper-club/assets/counterthyme-mark.svg" width="32" height="32" alt="">
+        </picture>
+        <span class="wordmark" aria-hidden="true">counter<i>thyme</i></span>
+      </div>
+      <span class="descriptor">Cooking time planner</span>
+      <div class="current-clock" id="current-clock" hidden>
+        <span>Current time</span>
+        <time id="current-time">
+          <span class="visually-hidden"></span>
+          <svg viewBox="0 0 55 20" width="55" height="20" aria-hidden="true" focusable="false">
+            <path/><path transform="translate(13)"/>
+            <circle cx="27.5" cy="6" r="1.25"/><circle cx="27.5" cy="14" r="1.25"/>
+            <path transform="translate(32)"/><path transform="translate(45)"/>
+          </svg>
+        </time>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Choose when to eat.</h1>
+        <p>Know when to start.</p>
+      </div>
+      <div class="planner">
+        <section aria-labelledby="plan-title">
+          <h2 id="plan-title">Plan your meal</h2>
+          <form class="panel dish-form" id="dish-form" aria-label="Dish planner" novalidate>
+            <div class="field">
+              <label for="serve">Serve at</label>
+              <input id="serve" type="time" required value="19:00" aria-describedby="serve-error" disabled>
+              <span id="serve-error" class="field-error" hidden></span>
+            </div>
+            <div class="field">
+              <div class="meal-label">
+                <label for="dish">Meal</label>
+                <button id="load-preset" type="button" aria-haspopup="dialog" disabled>Load preset</button>
+              </div>
+              <input id="dish" type="text" required maxlength="80" placeholder="e.g. Potatoes" aria-describedby="dish-error" disabled>
+              <span id="dish-error" class="field-error" hidden></span>
+            </div>
+            <div class="duration-fields" role="group" aria-label="Cooking time">
+              <div class="field">
+                <label for="hours">Hours</label>
+                <input id="hours" type="number" min="0" max="23" step="1" inputmode="numeric" value="0" aria-describedby="hours-error" disabled>
+                <span id="hours-error" class="field-error" hidden></span>
+              </div>
+              <div class="field">
+                <label for="minutes">Minutes</label>
+                <input id="minutes" type="number" min="0" max="1439" step="1" inputmode="numeric" value="45" aria-describedby="minutes-error" disabled>
+                <span id="minutes-error" class="field-error" hidden></span>
+              </div>
+            </div>
+            <button class="add-dish" type="submit" disabled>Add dish</button>
+          </form>
+          <p id="notice" role="status" aria-atomic="true"><span id="startup-help">Loading your planner. If the controls stay disabled, check your connection, enable JavaScript and reload.</span></p>
+        </section>
+        <section class="schedule" aria-labelledby="order-title">
+          <h2 id="order-title">Cooking order</h2>
+          <p id="checklist-help" hidden>Tick each action when you do it. Use Edit to add steps.</p>
+          <div class="panel ticket">
+            <p id="empty">Add your first dish to see when it needs to start.</p>
+            <ol id="order" role="list" aria-label="Cooking checklist"></ol>
+            <div class="serving-row"><time id="serve-clock">19:00</time><strong>Ready to serve</strong></div>
+          </div>
+          <button id="reset-meal" type="button" hidden>Reset meal</button>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <details id="privacy">
+        <summary>Privacy and analytics</summary>
+        <p>Your meals stay in this browser. Dish names, times and notes are never sent anywhere.</p>
+        <p>To make CounterThyme better, we count page visits and speed with Cloudflare Web Analytics. We also count four actions: starting a meal, adding a dish, loading a preset and ticking a meal’s first step. The counts are anonymous and use no cookies.</p>
+        <label class="choice"><input id="analytics-choice" type="checkbox" disabled><span>Allow anonymous counts</span></label>
+        <p id="analytics-status" role="status"></p>
+      </details>
+    </footer>
+  </div>
+  <dialog id="edit-dialog" class="planner-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" novalidate>
+      <h2 id="edit-title">Edit dish</h2>
+      <div class="field">
+        <label for="edit-name">Dish</label>
+        <input id="edit-name" name="dishName" type="text" required maxlength="80" autofocus>
+      </div>
+      <fieldset class="time-group">
+        <legend>Cooking time</legend>
+        <div class="duration-fields">
+          <label class="field">Hours<input id="edit-hours" type="number" min="0" max="23" step="1" inputmode="numeric"></label>
+          <label class="field">Minutes<input id="edit-minutes" type="number" min="0" max="1439" step="1" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+      <fieldset class="time-group">
+        <legend>Resting time (optional)</legend>
+        <div class="duration-fields">
+          <label class="field">Hours<input id="rest-hours" type="number" min="0" max="23" step="1" inputmode="numeric"></label>
+          <label class="field">Minutes<input id="rest-minutes" type="number" min="0" max="1439" step="1" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="edit-notes">Notes (optional)</label>
+        <textarea id="edit-notes" name="notes" maxlength="500" rows="3"></textarea>
+      </div>
+      <details id="edit-steps">
+        <summary>Extra steps (optional)</summary>
+        <div id="step-fields"></div>
+        <button type="button" id="add-step">Add step</button>
+      </details>
+      <p id="edit-status" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-edit">Cancel</button>
+        <button type="submit" class="primary-action">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="step-fields-template">
+    <fieldset class="step-fields">
+      <legend></legend>
+      <label class="field">Action
+        <input class="step-label" type="text" required maxlength="100" placeholder="e.g. Uncover the turkey">
+      </label>
+      <div class="step-timing">
+        <div class="field">
+          <label class="step-when-label">When</label>
+          <select class="step-when">
+            <option value="checklist">No set time</option>
+            <option value="after-start">After starting</option>
+            <option value="serve">At serving time</option>
+          </select>
+        </div>
+        <label class="field" hidden>Minutes after starting
+          <input class="step-minutes" type="number" min="0" max="1439" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <div class="step-tools">
+        <button type="button" class="step-up">Move up</button>
+        <button type="button" class="step-remove">Remove step</button>
+      </div>
+    </fieldset>
+  </template>
+  <dialog id="preset-dialog" class="planner-dialog" aria-labelledby="preset-title">
+    <form id="preset-form" novalidate>
+      <h2 id="preset-title">Load preset</h2>
+      <div class="preset-scroll">
+        <fieldset id="preset-settings">
+          <label class="field" for="preset-select">Meal preset
+            <select id="preset-select" autofocus></select>
+          </label>
+          <div class="preset-columns" aria-hidden="true"><span>Dish</span><span>Hours</span><span>Minutes</span></div>
+          <div id="preset-items"></div>
+          <fieldset id="preset-mode" hidden>
+            <legend id="existing-dishes">Current meal</legend>
+            <label class="choice"><input type="radio" name="mode" value="append">Append to existing dishes</label>
+            <label class="choice"><input type="radio" name="mode" value="replace">Replace all existing dishes</label>
+          </fieldset>
+          <label class="choice timing-check"><input id="confirm-timings" type="checkbox" required>
+            <span>These are planning estimates. I’ve checked the timings, especially for meat, against the weight, packaging and cooking method.</span>
+          </label>
+        </fieldset>
+      </div>
+      <p id="preset-status" role="status" aria-atomic="true"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-preset">Cancel</button>
+        <button type="submit" class="primary-action">Load dishes</button>
+      </div>
+    </form>
+  </dialog>
+  <template id="preset-row">
+    <div class="preset-row">
+      <label class="choice"><input type="checkbox"><span></span></label>
+      <input type="number" min="0" max="23" step="1" inputmode="numeric">
+      <input type="number" min="0" max="1439" step="1" inputmode="numeric">
+    </div>
+  </template>
+</body>
+</html>
