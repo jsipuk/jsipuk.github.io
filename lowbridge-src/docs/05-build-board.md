@@ -358,6 +358,17 @@ Simulated with reaction lags up to a third of a second: 144 of 144 delivery driv
 - The van's bumper was only checked at its middle and corners, so a lamp post could slip between.
 - The flood and the Daily Round re-planned every route on every frame; now about three times a second.
 
+### Checks, 24 December 2026, build ch1-2026-12-24-8025fb6
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 116 pass, 0 fail |
+| `node scripts/smoke.mjs` | 19 of 19 scenarios, no page errors. Three lanes side by side; anything else heavy on the machine makes it flaky. |
+| Test page | Built page opened on an emulated 750 × 324 touch screen: walks by touch, writes events and the backup save. Bundle checksum matches the one online. |
+| Release helper | `npm run release` dry run only. `/lowbridge/` does not exist on `main` yet. |
+
+All simulated. The scripted driver isn't a person, and nobody has heard the music.
+
 ### Pending
 
 Physical iPhone play of all of the above; five fresh players for the first job; the seven-day return test (T14), which now has a mechanism to pass it; the jsip.uk release.
