@@ -337,9 +337,25 @@ Eight parcels for eight of eighteen doors, chosen by the date. Every gate in tow
 
 The street is repainted (`src/street-art.ts`): slate, tin and flat roofs, lit shopfronts spilling on wet stone, puddles, lamp reflections, road markings, all under a night grade. Rain, spray, brake lights and a camera that eases back at speed. An animated title picture, which returns for the finale with the whole town on the bridge. An original score played by small synths (`src/music.ts`), measured offline for level and clipping; nobody but the owner's ears can sign off how it sounds. Display lettering is Barlow Condensed under the Open Font Licence.
 
+### Driving, again
+
+The scripted driver kept jamming in places a thumb would too, so the van got four kinder habits. All are in `src/rules/vehicle.ts`, `missions.ts` and `route.ts`, with tests.
+
+| Habit | Rule |
+| --- | --- |
+| Turns itself round | Steering C only: nose to a wall and asked to go another way, it backs off and swings. Works from all 68 starts tried on every wide road. Steering A still reverses when you pull back. |
+| Shrugs off a clipped shoulder | Under 5.5 px of overlap slides past with no bump. |
+| Edges round a post | A square hit stops the van and counts as a bump. Keep pushing for 0.25 s and it works round anything it can clear within 13 px. Walls are too wide for this. |
+| On foot too | Walk into a post or the edge of a doorway and you slip round it if there's a gap within 11 px. The service stair's doorway left a person 1 px of leeway before this. |
+| Arrow uses the road | From a pavement with a building in the way, the job arrow leads back to the road first. |
+
+Simulated with reaction lags up to a third of a second: 144 of 144 delivery drives and 90 of 90 Daily Rounds finish. Before these, Last post jammed in 27 of 48.
+
 ### Other defects found and fixed
 
 - A tap that opened a card also pressed whatever button appeared under the finger: Ada's contest opened and closed in one tap. The click that follows a HUD tap is now swallowed.
+- Parked right beside the person you came to see, the button said "Get in the van". The job now wins.
+- The van's bumper was only checked at its middle and corners, so a lamp post could slip between.
 - The flood and the Daily Round re-planned every route on every frame; now about three times a second.
 
 ### Pending

@@ -125,3 +125,24 @@ test('a shoulder clipped on a lamp post slides past; a square hit stops the van,
   runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 3);
   assert.ok(s.van.x > 330, `still behind the terrace at ${s.van.x.toFixed(0)},${s.van.y.toFixed(0)}`);
 });
+
+test('on foot, a post or a door edge is something you slip round', async () => {
+  const { s } = harness();
+  s.progress = { ...s.progress, flags: [...s.progress.flags, 'service_stair_open'] };
+  // Straight down the service stair from anywhere across its width, bollard and all.
+  for (let x = 652; x <= 692; x += 2) {
+    Object.assign(s.player, { x, y: 164 });
+    runFor(s, { ...NO_INPUT, padY: 1 }, 1.6);
+    assert.ok(s.player.y > 200, `from ${x}: stopped at ${s.player.x.toFixed(1)},${s.player.y.toFixed(1)}`);
+  }
+  // A lamp post, dead centre.
+  Object.assign(s.player, { x: 180, y: 422 });
+  runFor(s, { ...NO_INPUT, padX: 1 }, 1.2);
+  assert.ok(s.player.x > 215, `at ${s.player.x.toFixed(1)}`);
+  // A plain wall is still a wall.
+  Object.assign(s.player, { x: 72, y: 604 });
+  runFor(s, { ...NO_INPUT, padX: -1 }, 1);
+  const at = { ...s.player };
+  runFor(s, { ...NO_INPUT, padX: -1 }, 1);
+  assert.ok(Math.hypot(s.player.x - at.x, s.player.y - at.y) < 0.5, 'no sliding along a wall');
+});

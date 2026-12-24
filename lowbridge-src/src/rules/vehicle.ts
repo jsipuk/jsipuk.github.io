@@ -264,8 +264,27 @@ export function stepWalker(w: WalkerState, move: Vec, dt: number, blocked: (p: V
   const dx = move.x * scale * WALKER.speed * dt;
   const dy = move.y * scale * WALKER.speed * dt;
   w.facing = Math.atan2(move.y, move.x);
+  const from = { x: w.x, y: w.y };
   if (!circleBlocked(w.x + dx, w.y, WALKER.radius, blocked)) w.x += dx;
   if (!circleBlocked(w.x, w.y + dy, WALKER.radius, blocked)) w.y += dy;
+  const want = Math.hypot(dx, dy);
+  if (Math.hypot(w.x - from.x, w.y - from.y) > want * 0.3) return;
+  // Stopped by a post or the edge of a doorway: slip round it if there's a gap within a step or two.
+  const f = { x: dx / want, y: dy / want };
+  const free = (off: number, ahead: number) =>
+    !circleBlocked(from.x + f.x * ahead - f.y * off, from.y + f.y * ahead + f.x * off, WALKER.radius, blocked);
+  for (let off = 0.5; off <= 11; off += 0.5) {
+    for (const o of [off, -off]) {
+      if (!free(o, 1.5) || !free(o, 4)) continue;
+      const step = clamp(o, -want, want);
+      // Posts are round: give a little ground to get across one.
+      const back = [0, -0.4, -1].find((b) => free(step, b));
+      if (back === undefined) continue;
+      w.x = from.x + f.x * back - f.y * step;
+      w.y = from.y + f.y * back + f.x * step;
+      return;
+    }
+  }
 }
 
 export const walkerFits = (p: Vec, blocked: (p: Vec) => boolean): boolean =>

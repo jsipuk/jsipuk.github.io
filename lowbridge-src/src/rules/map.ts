@@ -229,7 +229,7 @@ export function buildRiverside(): StreetMap {
     bollard('bollard_path_n2', 767, 360),
     bollard('bollard_path_s1', 753, 408),
     bollard('bollard_path_s2', 767, 408),
-    { ...bollard('bollard_stair', 672, 184), r: 5 },
+    { ...bollard('bollard_stair', 672, 184), r: 4 },
   ];
 
   const stalls: Rect[] = [

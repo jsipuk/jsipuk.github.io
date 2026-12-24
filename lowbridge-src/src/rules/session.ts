@@ -948,7 +948,7 @@ function stepDaily(s: Session, r: DailyRun, dt: number): void {
   void transition(s, 'daily', (p) => finishDaily(p, r.date, { time, knocks: r.knocks, medal }), (events) => {
     const e = events.find((x) => x.type === 'daily_done');
     if (!e || e.type !== 'daily_done') return;
-    const knocks = e.knocks ? ` including ${e.knocks} knock${e.knocks > 1 ? 's' : ''} at +1 s each` : ', and not a scratch';
+    const knocks = e.knocks ? `, including ${e.knocks} knock${e.knocks > 1 ? 's' : ''} at +1 s each` : ', and not a scratch';
     const target = e.medal === 'gold' ? '' : ` ${e.medal === 'silver' ? 'Gold' : 'Silver'} is ${clock(e.medal === 'silver' ? r.par.gold : r.par.silver)}.`;
     s.pending = {
       at: s.simTime + 0.9,

@@ -707,7 +707,7 @@ export const BEATS: Record<BeatId, Beat> = {
 
 export const FINALE = {
   title: 'Everyone on the bridge',
-  text: 'All four lamps are burning. Up on the low bridge there’s the whole of Riverside in its pyjamas: Mo with a flask, Nell with the takings in a bucket, Ada carrying Barrowby. Below, the river comes over the quay, has a look round, and goes home. And all along the mud, in the quiet afterwards, small voices ring the all-clear.',
+  text: 'All four lamps are burning. Up on the low bridge there’s the whole of Riverside in its pyjamas: Mo with a flask, Nell with the takings in a bucket, Ada carrying Barrowby. Below, the river comes over the quay, has a look round, and goes home. And all along the mud, small voices ring the all-clear.',
   mo: { speaker: 'Mo Vale', role: 'Ferry Crew', text: 'My nan used to say the river rings before it rises. I thought she meant in her ears.' },
   nell: { speaker: 'Nell Price', role: 'Night Market', text: 'Not one stall. Not one! Chips are on me. Well, they’re on the Fry Light. But I’ll fetch them.' },
   after:
