@@ -154,6 +154,16 @@ async function newPage(browser, query = '') {
   return { ctx, page, errors, p: player(page) };
 }
 
+/** A card on a small phone and upright, where text is most likely to spill. */
+async function sizes(page, name) {
+  if (!shots) return;
+  for (const [tag, width, height] of [['small', 667, 324], ['tall', 402, 758], ['', 844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${shots}/${name}${tag && `-${tag}`}.png` });
+  }
+}
+
 /** Past the title screen and into the street. */
 async function start(page) {
   await page.waitForFunction(() => window.lowbridge?.snapshot());
@@ -764,7 +774,7 @@ const scenarios = {
       throw new Error(`round not finished: ${JSON.stringify((await p.snap()).daily)}`);
     });
     const title = await page.textContent('#prompt-title');
-    if (shots) await page.screenshot({ path: `${shots}/daily-result.png` });
+    await sizes(page, 'daily-result');
     await clickChoice(page, 'share');
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     if (!/Lowbridge Daily Round/.test(copied) || !/lowbridge\/$/.test(copied)) throw new Error(`shared “${copied}”`);
@@ -866,10 +876,10 @@ const scenarios = {
       throw new Error(`no finale: ${JSON.stringify(s.tide)} ${s.prompt?.title} at ${Math.round(s.van.x)},${Math.round(s.van.y)}`);
     });
     const time = (await p.snap()).simTime;
-    if (shots) await page.screenshot({ path: `${shots}/finale.png` });
+    await sizes(page, 'finale');
     for (let i = 0; i < 3; i++) await clickChoice(page, 'ok');
     if ((await p.snap()).prompt?.kind !== 'chapter_end') throw new Error('no chapter card');
-    if (shots) await page.screenshot({ path: `${shots}/chapter-end.png` });
+    await sizes(page, 'chapter-end');
     await clickChoice(page, 'close');
     await page.reload();
     await page.waitForFunction(() => window.lowbridge?.snapshot());

@@ -40,9 +40,9 @@ Open the preview in landscape. Begin on the pavement. Walk to the van, enter it,
 
 A small test group gives directional feedback. Record observations in a simple local sheet with build, device, session length, observed choice and one friction point. Timing budgets and content quantity can change in response. End each round by naming one change to test next.
 
-## Phone test plan, M1 to free play
+## Phone test plan, M1 to chapter one
 
-A printable one-page version is in [test-run-sheet.html](test-run-sheet.html) (A4; print it, or render it to PDF with Chromium). Update its build ID when a new test build goes out.
+A printable one-page version of runs 1 to 14 is in [test-run-sheet.html](test-run-sheet.html) (A4; print it, or render it to PDF with Chromium). Runs 15 to 21 are only here.
 
 Play on the claude.ai test page (it logs events and errors for review) or a local preview. Start each numbered run from Pause → New game unless it says otherwise. Copy the build ID from the bottom of Pause into the results log.
 
@@ -75,6 +75,18 @@ Play on the claude.ai test page (it logs events and errors for review) or a loca
 | 13 | After Mo's call, hang around the depot until the phone rings again. Then Pause → Journal → Around town. | Wrong number answers. Counts match what you did. An unlock toast when you earn one (five chats unlocks the flat cap). |
 | 14 | Pause: switch steering A and C, pick a jacket, Sound off, Reduce motion. | Each one sticks after a reload. |
 
+**Sitting 4 · the rest of chapter one, about 35 minutes**
+
+| # | Do | Look for |
+| --- | --- | --- |
+| 15 | Title screen → Daily Round, before anything else. Play it twice. Tap Challenge a friend. | You know what to do without being told. The second go is faster. The shared text reads well in Messages. |
+| 16 | Open the game with sound on, in the rain, and leave it for a minute; then drive, get chased, and play a contest. | Does the music suit it? Is anything too loud, or annoying by the third minute? No automated check can answer this. |
+| 17 | Shift two: follow the painted coin to the service stair, carry the glass, ring back the Reedling's calls. | The coin never feels unfair. Three knocks on the glass feels right. The echo rounds work with the sound off (watch the rings). |
+| 18 | Ada's contest. Lose it once on purpose, then win. | You can say why you lost. The cue above her creature tells you what to press. |
+| 19 | Find the three ringing culverts using only the bars and the glow. | Under 4 minutes. No urge to look at a map. |
+| 20 | The flood. Stop by all four lamps. Let it flood once. | Tense, winnable, and a flood costs little. The bridge picture lands as an ending. |
+| 21 | Close the app for eight days, then open it. | Your game is there. If iPhone cleared it, the title says it came from the backup. |
+
 **Blocked until the jsip.uk release (needs the owner's OK)**: offline relaunch in flight mode and from the Home Screen (A11), an update over an older build (A12), plain Safari outside the Claude app.
 
 **People gates**: M1 wants five fresh testers on run 1; M2 wants three testers on run 5 and one on run 6; free play wants one tester on run 9. Record device, time, where they stopped and one friction point each.
@@ -98,6 +110,7 @@ Simulated and physical results stay in separate rows. Copy the build ID from the
 | 2026-11-22 | m2 + free play (this branch) | Linux container, headless Chromium 844 × 390 | Free play scripted: pigeons, horn, Body & Paint, Second Thread, a chat, journal, reload; plus every M1 and M2 scenario | No (simulated) | See build board free play record | Scripted driver, not a person. |
 | 2026-11-22 | m2fp-2026-11-22-3fb2cbd | iPhone, iOS 18.7, Claude app 1.261116.19 (framed; started portrait 402 × 758, then landscape) | Owner session: free play, crab, market ending | Yes, framed in the Claude app | Pass, no errors, no save failures; resumed a save at revision 47 | Five chats (two passers-by twice each, Dee), three flocks scattered, three honks, bumped Dee with the van, one wall bump by the ticket machine. Crab recruited in three turns. Body & Paint: six changes, left with a red van and teal stripe. Battery to Nell at 1:51 of play (7 min on the clock, including about 4 min paused while turning the phone). Shutter not used. Found: making friends with the market unlocked the plum jacket and van without the "New in the shops" toast; fixed. |
 | 2026-12-24 | m2fp-2026-11-22-77d8488 | iPhone, iOS 18.7, Claude app 1.261221.51 | Owner opened the game after a month away | Yes, framed in the Claude app | **Fail: save lost.** Log read `welcome: new, revision 0`; the November save was at revision 47+ | iPhone had cleared the page's storage. See the M3 record for the fix. |
+| 2026-12-24 | ch1 (this branch) | Linux container, headless Chromium 844 × 390 and touch emulation | Chapter one scripted: coin to stair, Reedling, Ada, flood to the chapter card, Daily Round with share, backup restore; plus every earlier scenario | No (simulated) | See build board M3 record | Scripted driver, not a person. Runs 15 to 21 on a phone are pending. |
 | | | iPhone ___, iOS ___, Safari | Free play, 10 minutes, no instructions beyond "explore" | Yes | Pending | Record what they found first, whether they found a shop on their own, and what they did twice. |
 | | | iPhone ___, iOS ___, Safari and Home Screen | M2 shift run, testers 1 to 3, and one five-part split run | Yes | Pending | Record total time, where they stopped, and whether they can say how the battery choice led to the final call. |
 | | | iPhone ___, iOS ___, Safari | Two-minute M0 test, tester 1 | Yes | Pending | |

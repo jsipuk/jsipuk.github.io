@@ -20,7 +20,13 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 | claude.ai test page | `node scripts/test-page/build.mjs <out-dir>` after a build | publish `lowbridge.html` with its `assets/` bundle, capabilities `{db: {}, user: {}}` |
 | Storage failure test | open the preview with `?failsave=1` | saving is switched off for that tab |
 
-`npm run build` does not touch the live site. Copying `dist/` to the repository's `/lowbridge/` folder is the separate release step.
+`npm run build` does not touch the live site. Releasing is a separate step that needs the owner's say-so:
+
+1. `npm run release` checks, builds and says what would change. `npm run release -- --write` copies the build into the repository's `/lowbridge/` folder and adds the home page card.
+2. Review `git diff`, commit, and merge to `main`. GitHub Pages does the rest.
+3. Open https://jsip.uk/lowbridge/ on a phone and run A11 (offline) from [the playtests](docs/06-playtests.md).
+
+`node scripts/share-image.mjs` redraws the link preview and icons from the title art (preview server running).
 
 **Keyboard:** WASD or arrows walk and point the pad, Shift is Go, Space brakes then reverses, B boosts where the van has it, H is the horn, E or Enter does the action on the amber button, Esc pauses, 3 and 1 switch steering C and A, M mutes. In steering A, pressing away from where the van faces reverses it. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
 
