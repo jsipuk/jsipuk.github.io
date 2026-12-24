@@ -8,7 +8,7 @@ import { addStats, acceptQ01, deliverBattery, initialProgress, isUnlocked, setSt
 import type { Progress, Result } from '../src/rules/progress.ts';
 import { JACKET_STYLES, HAT_STYLES } from '../src/rules/content.ts';
 import { createAmbient, honk, stepAmbient } from '../src/rules/ambient.ts';
-import { checkImport, freshEnvelope, validateEnvelope } from '../src/rules/save.ts';
+import { SCHEMA_VERSION, checkImport, freshEnvelope, validateEnvelope } from '../src/rules/save.ts';
 import { startPursuit } from '../src/rules/pursuit.ts';
 import { availableAction, choose, horn, pause, resume, settled, shopChoose, shopClose, stepSession, transition } from '../src/rules/session.ts';
 import { STEP, act, harness, run, walkTo } from './helpers.ts';
@@ -189,7 +189,7 @@ test('the horn only sounds from a vehicle and counts honks', async () => {
 test('schema 3: M1 and M2 saves migrate with a default look and zero counts', () => {
   const v1 = checkImport(readFileSync(new URL('./fixtures/save-v1-mo.json', import.meta.url), 'utf8'));
   assert.ok(v1.ok);
-  assert.equal(v1.envelope.schemaVersion, 3);
+  assert.equal(v1.envelope.schemaVersion, SCHEMA_VERSION);
   assert.equal(v1.envelope.progress.style.jacket, 'amber');
   assert.equal(v1.envelope.progress.stats.pigeons, 0);
   const v2 = structuredClone(freshEnvelope()) as unknown as { schemaVersion: number; progress: Record<string, unknown> };

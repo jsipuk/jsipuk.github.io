@@ -257,6 +257,8 @@ const comparable = (p: Progress) => {
   const c = structuredClone(p) as Progress & { quick: { active: null } };
   c.completed = c.completed.map((r) => ({ ...r, instance: '' }));
   c.story.instance = '';
+  // Pigeons scattered on the way depend on the minute you passed; they aren't story progress.
+  c.stats = { ...c.stats, pigeons: 0, pedBumps: 0 };
   return c;
 };
 

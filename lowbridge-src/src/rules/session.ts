@@ -3,9 +3,13 @@
 // queues them, commits the next Progress through the injected `commit` and
 // only then applies it and emits its events. No rendering or DOM here.
 
-import type { CreatureId, Line, PersonId, QuickId, SymbolId } from './content.ts';
+import type { CreatureId, FloodLampId, Line, PersonId, QuickId, SymbolId } from './content.ts';
 import {
+  ADA_LINES,
   BEATS,
+  ECHO_ROUNDS,
+  FINALE,
+  FLOOD_LAMPS,
   CHIP_LINES,
   CLOSE_REPLY,
   SHOPS,
@@ -20,8 +24,14 @@ import {
   SYMBOLS,
   TICKET_CRAB,
 } from './content.ts';
+import type { ContestEvent, ContestState, Move } from './contest.ts';
+import { RIVALS, playTurn, rivalId, startContest, tellTurn } from './contest.ts';
 import type { RawInput, SteeringPreset } from './controls.ts';
-import { vehicleControls, walkVector } from './controls.ts';
+import { NO_INPUT, vehicleControls, walkVector } from './controls.ts';
+import type { Door, Par } from './daily.ts';
+import { ALL_GATES, COUNT_IN, DROPS, DROP_REACH, KNOCK_PENALTY, MEDALS, clock, medalFor, parFor, roundFor, shortDate } from './daily.ts';
+import type { Boost, Tail, Tide } from './missions.ts';
+import { BOOST, TIDE, createTail, createTide, signalAt, signalBars, stepBoost, stepTail, stepTide, waterEdge } from './missions.ts';
 import type { Vec } from './math.ts';
 import { distanceToBox, forward, pointInRect, rightOf } from './math.ts';
 import type { StreetMap } from './map.ts';
@@ -34,12 +44,14 @@ import {
   setStyle,
   acceptQ01,
   advanceQuick,
+  breakCargo,
   carryingBattery,
   chooseCloseCrew,
   completeStep,
   deliverBattery,
   dropQuick,
   encounterAct,
+  finishDaily,
   handoverConsequence,
   hasFlag,
   hearCounteroffer,
@@ -49,7 +61,9 @@ import {
   quickStep,
   startEncounter,
   startQuick,
+  stepVerb,
   takeCall,
+  winPractice,
 } from './progress.ts';
 import type { Pursuit } from './pursuit.ts';
 import { startPursuit, stepPursuit } from './pursuit.ts';
@@ -59,7 +73,7 @@ import type { Checkpoint } from './save.ts';
 import type { VehicleSpec, VehicleState, WalkerState } from './vehicle.ts';
 import { EXPRESS, PATROL, VAN, WALKER, stepVehicle, stepWalker, walkerFits } from './vehicle.ts';
 
-export type Mode = 'world' | 'prompt' | 'encounter' | 'shop' | 'paused';
+export type Mode = 'world' | 'prompt' | 'encounter' | 'shop' | 'contest' | 'echo' | 'paused';
 export type Locomotion = 'foot' | 'van' | 'express';
 export type CommitOutcome = 'ok' | 'conflict' | 'failed';
 export type Commit = (progress: Progress, label: string) => Promise<CommitOutcome>;
@@ -82,7 +96,10 @@ export interface Prompt {
     | 'quick_result'
     | 'puzzle'
     | 'cutscene'
-    | 'close_choice';
+    | 'close_choice'
+    | 'daily_result'
+    | 'finale'
+    | 'chapter_end';
   title?: string;
   text?: string;
   line?: Line;
@@ -106,7 +123,54 @@ export type WorldEvent =
   | { type: 'wrong_call' }
   | { type: 'chips' }
   | { type: 'chat'; id: string }
-  | { type: 'shop'; shop: 'tailor' | 'paint' };
+  | { type: 'shop'; shop: 'tailor' | 'paint' }
+  | { type: 'boost' }
+  /** Someone asked for the Daily Round; the page knows today's date. */
+  | { type: 'daily_wanted' }
+  | { type: 'tail_lost' }
+  | { type: 'glass'; left: number; at: Vec }
+  | { type: 'lamp'; id: FloodLampId; left: number }
+  | { type: 'flooded' }
+  | { type: 'daily_count'; left: number }
+  | { type: 'daily_go'; date: string }
+  | { type: 'drop'; id: string; at: Vec; from: Vec; left: number }
+  | { type: 'contest_turn'; events: ContestEvent[] }
+  | { type: 'contest_over'; result: 'won' | 'lost'; turns: number }
+  | { type: 'echo_result'; right: boolean; round: number };
+
+export interface EchoGame {
+  round: number;
+  /** The rings to give back this round: 0 low, 1 middle, 2 high. */
+  rings: number[];
+  given: number[];
+  /** 'listen' while it rings, 'reply' while it waits for you. */
+  state: 'listen' | 'reply' | 'done';
+  text: string;
+  misses: number;
+  /** Goes up each time the rings should be played again. */
+  play: number;
+}
+
+export interface ContestRun {
+  state: ContestState;
+  practice: boolean;
+  text: string;
+  events: ContestEvent[];
+  /** Goes up every turn, so the picture knows to move. */
+  beat: number;
+}
+
+export interface DailyRun {
+  date: string;
+  doors: Door[];
+  done: string[];
+  time: number;
+  knocks: number;
+  /** Seconds of countdown left. */
+  count: number;
+  par: Par;
+  finished: boolean;
+}
 
 export interface Session {
   map: StreetMap;
@@ -156,6 +220,17 @@ export interface Session {
   shop: 'tailor' | 'paint' | null;
   /** Set when you leave Body & Paint, so the button says "Get out" until the van leaves the bay. */
   bayUsed: boolean;
+  contest: ContestRun | null;
+  echo: EchoGame | null;
+  tail: Tail | null;
+  tide: Tide | null;
+  daily: DailyRun | null;
+  boost: Boost;
+  /** Knocks a breakable load has left, and when it can next be knocked. */
+  glass: number;
+  glassReadyAt: number;
+  /** How strongly the hidden place you're hunting rings from here, 0..1. */
+  signal: number;
 }
 
 export interface Action {
@@ -175,6 +250,7 @@ export interface Action {
     | 'chips'
     | 'tailor'
     | 'paint'
+    | 'ada'
     | null;
   verb: string;
   enabled: boolean;
@@ -231,6 +307,15 @@ export function createSession(
     hornReadyAt: 0,
     shop: null,
     bayUsed: false,
+    contest: null,
+    echo: null,
+    tail: null,
+    tide: null,
+    daily: null,
+    boost: { charge: 1, on: false },
+    glass: 3,
+    glassReadyAt: 0,
+    signal: 0,
   };
   if (checkpoint) restoreCheckpoint(s, checkpoint);
   // A first night: say who the little light circling the courier is.
@@ -289,18 +374,21 @@ export const gates = (p: Progress): OpenGates => {
   return set;
 };
 
+/** What is open right now. The Daily Round runs with every gate up, so it's the same for everyone. */
+export const openGates = (s: Session): OpenGates => (s.daily ? ALL_GATES : gates(s.progress));
+
 function inVehicleBox(p: Vec, v: VehicleState, spec: VehicleSpec): boolean {
   return distanceToBox(p, v.x, v.y, v.heading, spec.halfLength, spec.halfWidth) === 0;
 }
 
 function blockedForWalker(s: Session, p: Vec): boolean {
-  if (isBlocked(s.map, p, gates(s.progress))) return true;
+  if (isBlocked(s.map, p, openGates(s))) return true;
   if (inVehicleBox(p, s.van, VAN) || inVehicleBox(p, s.express, EXPRESS)) return true;
   return s.pursuit !== null && inVehicleBox(p, s.pursuit.car, PATROL);
 }
 
 function blockedForVehicle(s: Session, p: Vec, self: 'van' | 'express' | 'patrol'): boolean {
-  if (isBlocked(s.map, p, gates(s.progress))) return true;
+  if (isBlocked(s.map, p, openGates(s))) return true;
   if (self !== 'van' && inVehicleBox(p, s.van, VAN)) return true;
   if (self !== 'express' && inVehicleBox(p, s.express, EXPRESS)) return true;
   return self !== 'patrol' && s.pursuit !== null && inVehicleBox(p, s.pursuit.car, PATROL);
@@ -392,7 +480,13 @@ function exitPoint(s: Session): Vec | null {
 export function availableAction(s: Session): Action {
   if (s.mode !== 'world') return { kind: null, verb: '', enabled: false };
   const d = driving(s);
+  if (s.daily) return { kind: null, verb: '', enabled: false };
   if (d) {
+    const job = currentStep(s);
+    if (job?.drive && Math.hypot(d.state.x - job.at.x, d.state.y - job.at.y) < job.reach && !s.pursuit) {
+      const slow = Math.abs(d.state.speed) <= d.spec.exitSpeed;
+      return { kind: 'step', verb: job.verb, enabled: slow, reason: slow ? undefined : 'Stop here' };
+    }
     const bay = SHOPS.paint;
     if (!s.bayUsed && s.locomotion === 'van' && Math.hypot(d.state.x - bay.at.x, d.state.y - bay.at.y) < bay.reach && Math.abs(d.state.speed) <= d.spec.exitSpeed) {
       // No hiding from the patrol in the paint shop.
@@ -459,10 +553,10 @@ export function availableAction(s: Session): Action {
   }
 
   const step = currentStep(s);
-  if (step) {
+  if (step && step.verb) {
     add(Math.hypot(p.x - step.at.x, p.y - step.at.y) - step.reach - 0.5, {
       kind: 'step',
-      verb: step.verb,
+      verb: stepVerb(prog, step),
       enabled: !heat,
       reason: heat ? 'Lose the patrol first' : undefined,
     });
@@ -471,6 +565,13 @@ export function availableAction(s: Session): Action {
   if (qs) {
     add(Math.hypot(p.x - qs.at.x, p.y - qs.at.y) - 24 - 0.5, { kind: 'quick', verb: qs.verb, enabled: true });
   }
+
+  const porter = s.map.porter;
+  add(
+    Math.hypot(p.x - porter.x, p.y - porter.y) - porter.reach,
+    { kind: 'ada', verb: prog.contests.ada ? 'Rematch with Ada' : 'Talk to Ada', enabled: !heat, reason: busy },
+    12,
+  );
 
   for (const person of ['mo_vale', 'nell_price'] as const) {
     const at = s.map.people[person];
@@ -481,7 +582,7 @@ export function availableAction(s: Session): Action {
       const blocked = heat ? 'Lose the patrol first' : s.saveFailed ? 'Progress hasn’t saved' : undefined;
       add(gap, { kind: 'give', verb: `Give battery to ${short}`, enabled: !blocked, reason: blocked, person });
     } else {
-      add(gap, { kind: 'talk', verb: `Talk to ${short}`, enabled: true, person });
+      add(gap, { kind: 'talk', verb: `Talk to ${short}`, enabled: true, person }, 12);
     }
   }
 
@@ -503,6 +604,10 @@ function closePrompt(s: Session): void {
 function talkLine(s: Session, person: PersonId): Line {
   const prog = s.progress;
   if (prog.story.stage === 'delivered') {
+    if (hasFlag(prog, 'riverside_complete')) return person === 'mo_vale' ? LINES.moDry : LINES.nellDry;
+    if (prog.recipient !== person && prog.shift.done.includes(person === 'mo_vale' ? 'Q06F' : 'Q06M')) {
+      return person === 'mo_vale' ? LINES.moSquare : LINES.nellSquare;
+    }
     if (prog.recipient === person) return person === 'mo_vale' ? LINES.moThanked : LINES.nellThanked;
     return person === 'mo_vale' ? LINES.moCold : LINES.nellCold;
   }
@@ -535,8 +640,8 @@ export function openBoard(s: Session): void {
     const b = BEATS[sh.lead];
     lines.push(`Story: ${b.name} is waiting · about ${b.minutes} min.`);
     if (!busy) choices.push({ id: 'take', label: `Take the call: ${b.name} · ${b.minutes} min` });
-  } else if (sh.complete) {
-    lines.push('Story: shift one is complete. Shift two arrives in a later build.');
+  } else if (hasFlag(p, 'riverside_complete')) {
+    lines.push('Story: chapter one is complete. The goods road north opens in chapter two.');
   }
   if (p.story.stage === 'delivered') {
     const q = p.quick;
@@ -552,7 +657,8 @@ export function openBoard(s: Session): void {
     }
     lines.push(`Last post bests: quiet ${fmt(q.bests.quiet)} · with a chase ${fmt(q.bests.pursuit)}.`);
   }
-  lines.push('One job at a time. A story call waits while you do a quick job.');
+  if (canStartDaily(s) === null) choices.push({ id: 'daily', label: 'Daily Round · 1 min · same for everyone' });
+  if (!hasFlag(p, 'riverside_complete')) lines.push('One job at a time. A story call waits while you do a quick job.');
   choices.push({ id: 'park', label: 'Park up' }, { id: 'close', label: 'Back to the street' });
   prompt(s, { kind: 'board', title: 'Dispatch', text: lines.join(' '), choices });
 }
@@ -569,6 +675,15 @@ function beatDonePrompt(s: Session, beatId: keyof typeof BEATS): void {
 async function doStep(s: Session): Promise<void> {
   const step = currentStep(s);
   if (!step) return;
+  if (step.kind === 'echo') {
+    s.echo = { round: 0, rings: ECHO_ROUNDS[0], given: [], state: 'listen', text: 'It rings, then waits. Ring it back.', misses: 0, play: 1 };
+    s.mode = 'echo';
+    return;
+  }
+  if (step.kind === 'contest') {
+    beginContest(s, false);
+    return;
+  }
   if (step.kind === 'puzzle') {
     if (!s.progress.cargo.includes(step.requiresCargo ?? '')) {
       prompt(s, { kind: 'line', text: 'The cabinet is open but the relay socket is empty. Bring the relay from the depot.', choices: [{ id: 'ok', label: 'OK' }] });
@@ -595,8 +710,265 @@ function afterStep(s: Session, events: GameEvent[]): void {
         });
       }
     }
-    if (e.type === 'beat_done' && e.beat !== 'SHIFT_01_CLOSE') beatDonePrompt(s, e.beat);
+    if (e.type === 'step_done' && e.step === 'throw_switch') {
+      // Gaz has brought the van round, wherever you left it.
+      Object.assign(s.van, s.map.vanStart, { speed: 0, steer: 0, contact: false });
+      s.boost = { charge: 1, on: false };
+      s.tide = createTide();
+    }
+    if (e.type === 'step_done' && e.step === 'load_glass') s.glass = 3;
+    if (e.type === 'riverside_complete') {
+      s.tide = null;
+      finalePrompts(s);
+    } else if (e.type === 'beat_done' && e.beat !== 'SHIFT_01_CLOSE' && e.beat !== 'Q10') beatDonePrompt(s, e.beat);
   }
+}
+
+function finalePrompts(s: Session): void {
+  const ok = [{ id: 'ok', label: 'Go on' }];
+  prompt(s, { kind: 'finale', title: FINALE.title, text: FINALE.text, choices: ok });
+  prompt(s, { kind: 'line', line: FINALE.mo, choices: ok });
+  prompt(s, { kind: 'line', line: FINALE.nell, choices: ok });
+  prompt(s, {
+    kind: 'chapter_end',
+    title: 'Riverside: complete',
+    text: FINALE.after,
+    choices: [
+      { id: 'close', label: 'Back to the street' },
+      { id: 'share', label: 'Tell someone' },
+      { id: 'park', label: 'Park up' },
+    ],
+  });
+}
+
+// --------------------------------------------------------------- contests
+
+const NAMES: Record<string, string> = Object.fromEntries(Object.entries(CREATURES).map(([id, c]) => [id, c.name]));
+
+function beginContest(s: Session, practice: boolean): void {
+  const state = startContest('ada', s.progress.team);
+  s.contest = { state, practice, text: RIVALS[rivalId(state)].cues[RIVALS[rivalId(state)].pattern[0]], events: [], beat: 0 };
+  s.mode = 'contest';
+}
+
+/** One turn. The story win is saved before the win is shown. */
+export async function contestMove(s: Session, move: Move): Promise<void> {
+  const c = s.contest;
+  if (s.mode !== 'contest' || !c || c.state.over || s.busy.has('contest')) return;
+  const you = c.state.team[c.state.active].id;
+  const rival = rivalId(c.state);
+  const { state, events } = playTurn(c.state, move);
+  const show = () => {
+    c.state = state;
+    c.events = events;
+    c.text = tellTurn(events, you, rival, NAMES);
+    c.beat += 1;
+    s.outbox.push({ type: 'contest_turn', events });
+    if (state.over) s.outbox.push({ type: 'contest_over', result: state.over, turns: state.turn });
+  };
+  if (state.over !== 'won') {
+    show();
+    return;
+  }
+  await transition(s, 'contest', (p) => (c.practice ? winPractice(p, 'ada') : completeStep(p)), (saved) => {
+    show();
+    if (!c.practice) wonStory.set(s, saved);
+  });
+}
+/** What the story win unlocked, held until the contest screen closes. */
+const wonStory = new WeakMap<Session, GameEvent[]>();
+
+export function contestRetry(s: Session): void {
+  if (s.mode === 'contest' && s.contest) beginContest(s, s.contest.practice);
+}
+
+export function contestLeave(s: Session): void {
+  if (s.mode !== 'contest') return;
+  s.contest = null;
+  s.mode = 'world';
+  const saved = wonStory.get(s);
+  wonStory.delete(s);
+  if (saved) afterStep(s, saved);
+}
+
+// ------------------------------------------------------------------- echo
+
+/** The screen has finished playing the rings: your turn. */
+export function echoHeard(s: Session): void {
+  if (s.mode === 'echo' && s.echo?.state === 'listen') s.echo.state = 'reply';
+}
+
+export async function echoTap(s: Session, pad: number): Promise<void> {
+  const e = s.echo;
+  if (s.mode !== 'echo' || !e || e.state !== 'reply') return;
+  const right = e.rings[e.given.length] === pad;
+  e.given.push(pad);
+  if (!right) {
+    e.misses += 1;
+    e.given = [];
+    e.state = 'listen';
+    e.play += 1;
+    e.text = e.misses > 2 ? 'It rings slower this time, bless it.' : 'It tilts its head. Not quite. Listen again.';
+    s.outbox.push({ type: 'echo_result', right: false, round: e.round });
+    return;
+  }
+  if (e.given.length < e.rings.length) return;
+  s.outbox.push({ type: 'echo_result', right: true, round: e.round });
+  if (e.round + 1 < ECHO_ROUNDS.length) {
+    e.round += 1;
+    e.rings = ECHO_ROUNDS[e.round];
+    e.given = [];
+    e.state = 'listen';
+    e.play += 1;
+    e.text = e.round === 1 ? 'It shuffles closer. A longer one.' : 'It’s bouncing on the spot. One more.';
+    return;
+  }
+  e.state = 'done';
+  e.text = 'It holds the last note with you, and hops up onto your cuff.';
+  const ok = await transition(s, 'echo', (p) => completeStep(p), (events) => echoWon.set(s, events));
+  if (!ok) {
+    e.state = 'listen';
+    e.given = [];
+    e.play += 1;
+  }
+}
+const echoWon = new WeakMap<Session, GameEvent[]>();
+
+export function echoAgain(s: Session): void {
+  const e = s.echo;
+  if (s.mode !== 'echo' || !e || e.state !== 'reply') return;
+  e.given = [];
+  e.state = 'listen';
+  e.play += 1;
+}
+
+export function echoLeave(s: Session): void {
+  if (s.mode !== 'echo') return;
+  s.echo = null;
+  s.mode = 'world';
+  const saved = echoWon.get(s);
+  echoWon.delete(s);
+  if (saved) afterStep(s, saved);
+}
+
+// ------------------------------------------------------------ Daily Round
+
+/** Why the Daily Round can't start now, or null if it can. */
+export function canStartDaily(s: Session): string | null {
+  const p = s.progress;
+  if (s.daily && !s.daily.finished) return 'Already on a round.';
+  if (s.pursuit) return 'Lose the patrol first.';
+  if (p.story.stage === 'carrying') return 'Drop the battery off first. About 3 minutes.';
+  if (p.shift.active) return `Finish ${BEATS[p.shift.active.beat].name} first.`;
+  if (p.quick.active) return 'Finish or drop your quick job first.';
+  return null;
+}
+
+export function startDaily(s: Session, date: string): boolean {
+  if (canStartDaily(s) !== null) return false;
+  s.prompts = [];
+  s.pending = null;
+  s.shop = null;
+  s.caption = null;
+  s.mode = 'world';
+  s.locomotion = 'van';
+  Object.assign(s.van, s.map.vanStart, { speed: 0, steer: 0, contact: false });
+  // The express car is out on a run of its own: it would be parked across a doorstep.
+  Object.assign(s.express, { x: -400, y: -400, speed: 0, steer: 0, contact: false, borrowed: false });
+  s.boost = { charge: 1, on: false };
+  const doors = roundFor(date);
+  s.daily = { date, doors, done: [], time: 0, knocks: 0, count: COUNT_IN + 0.4, par: parFor(s.map, doors), finished: false };
+  return true;
+}
+
+/** Leave a round, finished or not. The van goes back to the depot, because the gates close behind it. */
+export function endDaily(s: Session): void {
+  if (!s.daily) return;
+  s.daily = null;
+  s.locomotion = 'foot';
+  s.caption = null;
+  Object.assign(s.van, s.map.vanStart, { speed: 0, steer: 0, contact: false });
+  Object.assign(s.player, s.map.playerStart, { facing: -Math.PI / 2 });
+  Object.assign(s.express, s.map.expressStart, { speed: 0, steer: 0, contact: false, borrowed: false });
+  s.outbox.push({ type: 'checkpoint' });
+}
+
+/** Nearest of several places by road. Re-planned a few times a second, not every frame. */
+const nearestCache = new WeakMap<Session, { until: number; key: string; at: Vec; name: string }>();
+function nearestByRoad(s: Session, places: readonly { id: string; name: string; at: Vec }[]): { at: Vec; name: string } {
+  const key = places.map((p) => p.id).join();
+  const hit = nearestCache.get(s);
+  if (hit && hit.key === key && s.simTime < hit.until && s.simTime > hit.until - 1) return hit;
+  const body = bodyPos(s);
+  const open = openGates(s);
+  let best = places[0];
+  let far = Infinity;
+  for (const p of places) {
+    const d = roadDistance(s.map, body, p.at, open);
+    if (d < far) {
+      far = d;
+      best = p;
+    }
+  }
+  const found = { until: s.simTime + 0.35, key, at: best.at, name: best.name };
+  nearestCache.set(s, found);
+  return found;
+}
+
+export const dailyLeft = (r: DailyRun): Door[] => r.doors.filter((d) => !r.done.includes(d.id));
+
+function stepDaily(s: Session, r: DailyRun, dt: number): void {
+  if (r.finished) return;
+  if (r.count > 0) {
+    const before = Math.ceil(r.count);
+    r.count -= dt;
+    const now = Math.ceil(r.count);
+    if (r.count <= 0) s.outbox.push({ type: 'daily_go', date: r.date });
+    else if (now < before) s.outbox.push({ type: 'daily_count', left: now });
+    return;
+  }
+  r.time += dt;
+  for (const door of dailyLeft(r)) {
+    if (Math.hypot(s.van.x - door.at.x, s.van.y - door.at.y) > DROP_REACH) continue;
+    r.done.push(door.id);
+    const left = DROPS - r.done.length;
+    s.outbox.push({ type: 'drop', id: door.id, at: { ...door.at }, from: { x: s.van.x, y: s.van.y }, left });
+    s.caption = { text: left ? `${door.name}. ${left} to go.` : `${door.name}. That’s the lot!`, until: s.simTime + 2.2 };
+  }
+  if (r.done.length < DROPS) return;
+  r.finished = true;
+  const time = r.time + r.knocks * KNOCK_PENALTY;
+  const medal = medalFor(r.par, time);
+  void transition(s, 'daily', (p) => finishDaily(p, r.date, { time, knocks: r.knocks, medal }), (events) => {
+    const e = events.find((x) => x.type === 'daily_done');
+    if (!e || e.type !== 'daily_done') return;
+    const knocks = e.knocks ? ` including ${e.knocks} knock${e.knocks > 1 ? 's' : ''} at +1 s each` : ', and not a scratch';
+    const target = e.medal === 'gold' ? '' : ` ${e.medal === 'silver' ? 'Gold' : 'Silver'} is ${clock(e.medal === 'silver' ? r.par.gold : r.par.silver)}.`;
+    s.pending = {
+      at: s.simTime + 0.9,
+      prompt: {
+        kind: 'daily_result',
+        title: `${MEDALS[e.medal].glyph} ${MEDALS[e.medal].name} · ${clock(e.time)}`,
+        text: `Eight parcels, ${shortDate(e.date)}${knocks}. ${e.improved ? 'Your best today.' : `Your best today is ${clock(e.best.time)}.`}${target}`,
+        choices: [
+          { id: 'daily_again', label: 'Go again' },
+          { id: 'share', label: 'Challenge a friend' },
+          { id: 'daily_done', label: 'Done' },
+        ],
+      },
+    };
+  });
+}
+
+/** Boost works in the van on the Daily Round, in the flood, and everywhere once Gaz has tuned it. */
+export const boostFitted = (s: Session): boolean =>
+  s.locomotion === 'van' && (s.daily !== null || s.tide !== null || hasFlag(s.progress, 'van_tuned'));
+
+/** 0 dry, 1 steady rain, 2 a downpour. */
+export function rainLevel(s: Session): number {
+  if (s.tide) return 1.2 + s.tide.level * 0.8;
+  if (s.daily) return 1;
+  return hasFlag(s.progress, 'riverside_complete') ? 0.25 : 1;
 }
 
 function puzzlePrompt(s: Session, text: string): void {
@@ -664,7 +1036,11 @@ export function horn(s: Session): void {
 
 function handleAmbient(s: Session, e: AmbientEvent): void {
   s.outbox.push(e);
-  if (e.type === 'pigeons') note(s, { pigeons: e.count });
+  if (e.type === 'pigeons') {
+    note(s, { pigeons: e.count });
+    // Scattering a flock puts a bit back in the tank. Nobody knows why. Gaz has theories.
+    s.boost.charge = Math.min(1, s.boost.charge + BOOST.pigeons);
+  }
   if (e.type === 'ped_bump') note(s, { pedBumps: 1 });
   if (e.type === 'ped_bump' || e.type === 'ped_brush' || e.type === 'ped_horn') {
     if (!s.caption || !s.caption.speaker || s.caption.speaker === 'Passer-by' || s.caption.until < s.simTime + 2) {
@@ -783,6 +1159,10 @@ export async function interact(s: Session): Promise<void> {
       flushStats(s);
       return;
     }
+    case 'ada':
+      if (s.progress.contests.ada) beginContest(s, true);
+      else prompt(s, { kind: 'line', line: ADA_LINES.before, choices: [{ id: 'ok', label: 'OK' }] });
+      return;
     case 'tailor':
     case 'paint':
       s.shop = a.kind;
@@ -876,6 +1256,16 @@ export async function choose(s: Session, choiceId: string): Promise<void> {
     if (retry) await retry();
     return;
   }
+  if (choiceId === 'share') return; // The page shares it; the card stays up.
+  if (choiceId === 'daily' || choiceId === 'daily_again') {
+    s.outbox.push({ type: 'daily_wanted' });
+    return;
+  }
+  if (choiceId === 'daily_done') {
+    closePrompt(s);
+    endDaily(s);
+    return;
+  }
   if (choiceId === 'park') {
     closePrompt(s);
     s.prompts = [];
@@ -951,9 +1341,10 @@ export async function choose(s: Session, choiceId: string): Promise<void> {
       prompt(s, {
         kind: 'beat_done',
         title: 'Shift one complete',
-        text: 'The sighting is logged and the line is ringing again. Shift two arrives in a later build; quick jobs are on the dispatch board.',
+        text: 'The sighting is logged and the line is ringing again. Nell’s on the radio, and she sounds rattled.',
         choices: [
           { id: 'park', label: 'Park up' },
+          { id: 'take', label: `Take the next call · ${BEATS.Q05.minutes} min` },
           { id: 'board', label: 'Dispatch board' },
         ],
       });
@@ -1018,10 +1409,80 @@ function capture(s: Session): void {
   });
 }
 
+function knockGlass(s: Session, at: Vec): void {
+  s.glassReadyAt = s.simTime + 0.8;
+  s.glass -= 1;
+  s.outbox.push({ type: 'glass', left: s.glass, at });
+  if (s.glass > 0) {
+    s.caption = { text: s.glass === 2 ? 'Something tinkles in the back. Two knocks left.' : 'That was a proper crunch. One more and it’s gone.', until: s.simTime + 4 };
+    return;
+  }
+  void transition(s, 'glass', breakCargo, () => {
+    s.glass = 3;
+    s.caption = { text: 'That’s all shards now. There’s another at the depot. Nobody need know.', until: s.simTime + 6 };
+  });
+}
+
+/** Whatever the current step needs doing every moment: rolling coins, hidden rings, a rising river. */
+function runMission(s: Session, step: ReturnType<typeof currentStep>, body: Vec, dt: number): void {
+  s.signal = step?.kind === 'listen' ? signalAt(body, step.at) : 0;
+  if (step?.kind !== 'tail') s.tail = null;
+  else if (!s.busy.has('tail')) {
+    s.tail ??= createTail(step.path!);
+    const r = stepTail(s.tail, body, dt);
+    if (r === 'lost') {
+      s.tail = createTail(step.path!);
+      s.outbox.push({ type: 'tail_lost' });
+      s.caption = { speaker: 'Nell Price', text: 'Lost it? Never mind. I’ve painted another. Back to my stall.', until: s.simTime + 6 };
+    } else if (r === 'arrived') {
+      void transition(s, 'tail', (p) => completeStep(p), (events) => {
+        s.tail = null;
+        afterStep(s, events);
+      });
+    }
+  }
+  if (step?.kind !== 'tide') s.tide = null;
+  else if (!s.busy.has('tide')) {
+    s.tide ??= createTide();
+    const d = driving(s);
+    const { lamp, flooded } = stepTide(s.tide, body, d ? d.state.speed : 0, dt);
+    if (lamp) {
+      const left = FLOOD_LAMPS.length - s.tide.lit.length;
+      const name = FLOOD_LAMPS.find((l) => l.id === lamp)!.name;
+      s.outbox.push({ type: 'lamp', id: lamp, left });
+      s.caption = { text: left ? `You’ve lit ${name}. ${left} to go.` : `You’ve lit ${name}. That’s all four!`, until: s.simTime + 3 };
+      if (!left) {
+        void transition(s, 'tide', (p) => completeStep(p), (events) => afterStep(s, events));
+        return;
+      }
+    }
+    if (flooded) {
+      // Nobody is hurt, and lit lamps stay lit.
+      const lit = s.tide.lit;
+      s.tide = createTide(lit, TIDE.retryLevel);
+      s.pursuit = null;
+      s.locomotion = 'van';
+      Object.assign(s.van, s.map.vanStart, { speed: 0, steer: 0, contact: false });
+      s.boost = { charge: 1, on: false };
+      s.outbox.push({ type: 'flooded' });
+      prompt(s, {
+        kind: 'caught',
+        title: 'Too much river',
+        text: `The water’s over the quay. Mo fishes you out and tows you back to the depot. ${lit.length ? `${lit.length === 1 ? 'The lamp' : `The ${lit.length} lamps`} you lit ${lit.length === 1 ? 'is' : 'are'} still burning, and it bought some time.` : 'Go again, and use the boost.'}`,
+        choices: [{ id: 'ok', label: 'Back out there' }],
+      });
+    }
+  }
+}
+
 /** Advance the world by one fixed step. */
 export function stepSession(s: Session, raw: RawInput, dt: number): void {
   if (s.mode !== 'world') return;
   s.simTime += dt;
+  if (s.daily) {
+    stepDaily(s, s.daily, dt);
+    if (s.daily.count > 0 || s.daily.finished) raw = s.daily.finished ? { ...NO_INPUT, brake: s.van.speed > 4 } : NO_INPUT;
+  }
   if (s.caption && s.simTime > s.caption.until) s.caption = null;
   if (s.pending && s.simTime >= s.pending.at) {
     const pr = s.pending.prompt;
@@ -1035,7 +1496,14 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
     const which = s.locomotion as 'van' | 'express';
     const controls = vehicleControls(raw, s.preset, d.state.heading, d.state.speed);
     const speedBefore = d.state.speed;
-    const result = stepVehicle(d.spec, d.state, controls, dt, {
+    const boosting = s.boost.on;
+    stepBoost(s.boost, raw.boost === true, boostFitted(s) && d.state.speed > 8, dt);
+    if (s.boost.on && !boosting) s.outbox.push({ type: 'boost' });
+    const wading = s.tide !== null && d.state.y < waterEdge(s.tide.level);
+    let spec = s.boost.on ? { ...d.spec, maxForward: BOOST.top, accel: BOOST.accel } : d.spec;
+    if (wading) spec = { ...spec, maxForward: Math.min(spec.maxForward, 74) };
+    if (s.boost.on) controls.throttle = Math.max(controls.throttle, 1);
+    const result = stepVehicle(spec, d.state, controls, dt, {
       blocked: (p) => blockedForVehicle(s, p, which),
       onPavement: (p) => surfaceAt(s.map, p.x, p.y) === Surface.Pavement,
       nearPoi: false,
@@ -1043,11 +1511,11 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
     if (result.bump > 0) {
       const f = forward(d.state.heading);
       const end = speedBefore >= 0 ? 1 : -1;
-      s.outbox.push({
-        type: 'bump',
-        strength: result.bump,
-        at: { x: d.state.x + f.x * d.spec.halfLength * end, y: d.state.y + f.y * d.spec.halfLength * end },
-      });
+      const at = { x: d.state.x + f.x * d.spec.halfLength * end, y: d.state.y + f.y * d.spec.halfLength * end };
+      s.outbox.push({ type: 'bump', strength: result.bump, at });
+      if (s.daily && s.daily.count <= 0 && !s.daily.finished && result.bump > 30) s.daily.knocks += 1;
+      const load = currentStep(s);
+      if (load?.kind === 'fragile' && result.bump > 26 && s.simTime >= s.glassReadyAt) knockGlass(s, at);
     }
   } else {
     stepWalker(s.player, walkVector(raw), dt, (p) => blockedForWalker(s, p));
@@ -1062,6 +1530,7 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
     if (s.pursuit) s.quickPursuit = true;
   }
   const step = currentStep(s);
+  runMission(s, step, body, dt);
   if (step?.near && !s.nearShown.has(step.id) && Math.hypot(body.x - step.at.x, body.y - step.at.y) < 120) {
     s.nearShown.add(step.id);
     s.caption = { text: step.near, until: s.simTime + 6 };
@@ -1115,7 +1584,7 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
       { pos: body, speed: dv ? dv.state.speed : 0, box: dv, walkerRadius: WALKER.radius },
       dt,
       (p) => blockedForVehicle(s, p, 'patrol'),
-      gates(prog),
+      openGates(s),
     );
     if (outcome === 'escaped') {
       s.pursuit = null;
@@ -1143,8 +1612,15 @@ export function destinations(s: Session): PersonId[] {
 export function objective(s: Session): Objective {
   const map = s.map;
   const body = bodyPos(s);
-  const open = gates(s.progress);
+  const open = openGates(s);
   if (s.pursuit) return { text: 'Lose the patrol', target: null };
+  if (s.daily) {
+    const left = dailyLeft(s.daily);
+    if (s.daily.count > 0) return { text: `Daily Round · ${Math.max(1, Math.ceil(s.daily.count - 0.4))}…`, target: null };
+    if (!left.length) return { text: `Daily Round · ${clock(s.daily.time)}`, target: null };
+    const near = nearestByRoad(s, left);
+    return { text: `${DROPS - left.length}/${DROPS} · ${clock(s.daily.time)} · ${near.name}`, target: nextWaypoint(map, body, near.at, open) };
+  }
   const stage = s.progress.story.stage;
   if (stage === 'offered') {
     const phone = { x: map.phone.x, y: map.phone.y };
@@ -1161,19 +1637,39 @@ export function objective(s: Session): Objective {
   const qs = quickStep(s.progress);
   if (qs) return { text: qs.objective, target: nextWaypoint(map, body, qs.at, open) };
   const step = currentStep(s);
+  if (step?.kind === 'listen') return { text: `${step.objective} · ${signalBars(s.signal)}`, target: null };
+  if (step?.kind === 'tail') return { text: step.objective, target: s.tail ? { x: s.tail.x, y: s.tail.y } : null };
+  if (step?.kind === 'tide' && s.tide) {
+    const dark = FLOOD_LAMPS.filter((l) => !s.tide!.lit.includes(l.id));
+    if (!dark.length) return { text: 'All four lamps are burning', target: null };
+    const near = nearestByRoad(s, dark);
+    const water = Math.round(s.tide.level * 100);
+    return { text: `Lamps ${s.tide.lit.length}/${FLOOD_LAMPS.length} · water ${water}% · ${near.name}`, target: nextWaypoint(map, body, near.at, open) };
+  }
   if (step) return { text: step.objective, target: nextWaypoint(map, body, step.at, open) };
   const sh = s.progress.shift;
   if (sh.lead) {
     const b = BEATS[sh.lead];
     return { text: `Next call: ${b.name} · about ${b.minutes} min · Pause → Dispatch`, target: null };
   }
-  if (sh.complete) return { text: 'Shift one complete · quick jobs on the dispatch board', target: null };
   return { text: 'Free roam', target: null };
 }
 
 /** Where the current story or quick-job step happens, for a street pin. */
 export function stepPin(s: Session): Vec | null {
-  return quickStep(s.progress)?.at ?? currentStep(s)?.at ?? null;
+  if (s.daily) return null;
+  const quick = quickStep(s.progress);
+  if (quick) return quick.at;
+  const step = currentStep(s);
+  // Some things you have to find, or follow.
+  return !step || step.kind === 'listen' || step.kind === 'tail' || step.kind === 'tide' ? null : step.at;
+}
+
+/** Everywhere worth a marker at once: doors on the Daily Round, dark lamps in the flood. */
+export function manyPins(s: Session): Vec[] {
+  if (s.daily) return s.daily.count > 0 || !s.daily.finished ? dailyLeft(s.daily).map((d) => d.at) : [];
+  if (s.tide) return FLOOD_LAMPS.filter((l) => !s.tide!.lit.includes(l.id)).map((l) => l.at);
+  return [];
 }
 
 export function teamNames(p: Progress): string[] {
@@ -1210,8 +1706,8 @@ export function snapshot(s: Session) {
     pin: stepPin(s),
     /** The arrow's next waypoint towards each recipient, for choosing one deliberately. */
     routes: Object.fromEntries([
-      ...(['mo_vale', 'nell_price'] as const).map((who) => [who, nextWaypoint(s.map, bodyPos(s), s.map.people[who], gates(s.progress))]),
-      ...(['tailor', 'paint', 'chips'] as const).map((shop) => [shop, nextWaypoint(s.map, bodyPos(s), SHOPS[shop].at, gates(s.progress))]),
+      ...(['mo_vale', 'nell_price'] as const).map((who) => [who, nextWaypoint(s.map, bodyPos(s), s.map.people[who], openGates(s))]),
+      ...(['tailor', 'paint', 'chips'] as const).map((shop) => [shop, nextWaypoint(s.map, bodyPos(s), SHOPS[shop].at, openGates(s))]),
     ]),
     prompt: s.prompts[0] ? { kind: s.prompts[0].kind, title: s.prompts[0].title, choices: s.prompts[0].choices } : null,
     encounter: s.encounter,
@@ -1220,6 +1716,17 @@ export function snapshot(s: Session) {
     parked: s.parked,
     handoverAt: s.handoverAt,
     shop: s.shop,
+    contest: s.contest ? { ...structuredClone(s.contest.state), text: s.contest.text, practice: s.contest.practice } : null,
+    echo: s.echo ? { ...s.echo } : null,
+    tail: s.tail ? { x: s.tail.x, y: s.tail.y, lost: s.tail.lost } : null,
+    tide: s.tide ? { level: s.tide.level, lit: [...s.tide.lit] } : null,
+    signal: Number(s.signal.toFixed(3)),
+    glass: s.glass,
+    boost: { charge: Number(s.boost.charge.toFixed(2)), on: s.boost.on, fitted: boostFitted(s) },
+    daily: s.daily
+      ? { date: s.daily.date, left: dailyLeft(s.daily).map((d) => d.id), time: Number(s.daily.time.toFixed(2)), knocks: s.daily.knocks, count: s.daily.count, par: s.daily.par, finished: s.daily.finished }
+      : null,
+    pins: manyPins(s),
     phoneRinging: phoneRinging(s),
     people: s.ambient.peds.map((p) => ({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y), state: p.state })),
     pigeons: s.ambient.flocks.map((f) => ({ id: f.id, x: f.home.x, y: f.home.y, onGround: f.birds.filter((b) => b.state === 'ground').length })),

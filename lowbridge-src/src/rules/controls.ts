@@ -46,6 +46,8 @@ export interface RawInput {
   goButton: number;
   /** Brake/Reverse button or Space. */
   brake: boolean;
+  /** Boost button, or B. Does nothing where the van has no boost. */
+  boost?: boolean;
 }
 
 export const NO_INPUT: RawInput = { padX: 0, padY: 0, goButton: 0, brake: false };

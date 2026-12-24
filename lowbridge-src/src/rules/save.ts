@@ -4,10 +4,14 @@
 // snapshot is kept as a backup in the same transaction.
 
 import type { Progress } from './progress.ts';
-import { STYLE_CATALOGUE, initialProgress, migrateProgressV1, migrateProgressV2 } from './progress.ts';
+import { STYLE_CATALOGUE, initialProgress, migrateProgressV1, migrateProgressV2, migrateProgressV3 } from './progress.ts';
+import { BEATS, CREATURES } from './content.ts';
 
-/** 1: M1 (Q01). 2: M2 adds shift beats, quick jobs, journal and sightings. 3: free-play style and stats. */
-export const SCHEMA_VERSION = 3;
+/**
+ * 1: M1 (Q01). 2: M2 adds shift beats, quick jobs, journal and sightings. 3: free-play style and
+ * stats. 4: shifts two and three, contests, the Daily Round.
+ */
+export const SCHEMA_VERSION = 4;
 export const EXPORT_FORMAT = 'lowbridge-save';
 export const DB_NAME = 'lowbridge';
 const STORE = 'saves';
@@ -92,16 +96,20 @@ export function validateEnvelope(raw: unknown): Validation {
     p = migrateProgressV2(p);
     migratedFrom ??= 2;
   }
+  if ((e.schemaVersion as number) <= 3) {
+    p = migrateProgressV3(p);
+    migratedFrom ??= 3;
+  }
   if (!['offered', 'carrying', 'delivered'].includes(p.story?.stage)) return bad('story.stage');
   if (!Array.isArray(p.cargo) || !Array.isArray(p.flags) || !Array.isArray(p.completed)) return bad('lists');
   for (const c of ['ferry', 'market'] as const) {
     if (!isInt(p.crews?.[c]) || p.crews[c] < -2 || p.crews[c] > 3) return bad(`crews.${c}`);
   }
-  const creatures = ['wickwing', 'clatterjack'];
+  const creatures = Object.keys(CREATURES);
   if (!Array.isArray(p.roster) || !p.roster.every((c) => creatures.includes(c))) return bad('roster');
   if (!Array.isArray(p.team) || p.team.length > 2 || !p.team.every((c) => p.roster.includes(c))) return bad('team');
   if (p.recipient !== null && !['mo_vale', 'nell_price'].includes(p.recipient)) return bad('recipient');
-  const beats = ['Q02F', 'Q02M', 'Q03', 'Q04', 'SHIFT_01_CLOSE'];
+  const beats = Object.keys(BEATS);
   const sh = p.shift;
   if (!sh || typeof sh !== 'object') return bad('shift');
   if (sh.lead !== null && !beats.includes(sh.lead)) return bad('shift.lead');
@@ -122,6 +130,11 @@ export function validateEnvelope(raw: unknown): Validation {
     if (!isInt(p.stats?.[k]) || p.stats[k] < 0) return bad(`stats.${k}`);
   }
   if (!Array.isArray(p.chatted)) return bad('chatted');
+  if (!p.contests || typeof p.contests !== 'object') return bad('contests');
+  if (!isInt(p.daily?.runs) || !isInt(p.daily.golds) || typeof p.daily.best !== 'object') return bad('daily');
+  for (const [d, b] of Object.entries(p.daily.best)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !isNum(b?.time) || b.time < 0 || !['gold', 'silver', 'bronze'].includes(b.medal)) return bad('daily.best');
+  }
   const cp = e.checkpoint;
   if (cp) {
     const poses = [cp.player, cp.van, cp.express];

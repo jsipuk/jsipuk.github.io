@@ -3,6 +3,8 @@
 // commit it in one storage transaction before any effect plays.
 
 import type { BeatId, CreatureId, Line, LostSiteId, NextJobId, PersonId, QuickId, StyleItem, SymbolId, UnlockId } from './content.ts';
+import type { CaptainId } from './contest.ts';
+import type { Medal } from './daily.ts';
 import {
   BEATS,
   HAT_STYLES,
@@ -35,7 +37,13 @@ export type Flag =
   | 'footprints_seen'
   | 'maintenance_route'
   | 'warning_lamp_lit'
-  | 'shift_1_complete';
+  | 'shift_1_complete'
+  | 'shift_2_complete'
+  /** Gaz has tuned the van: Boost works anywhere. */
+  | 'van_tuned'
+  | 'riverside_mark'
+  | 'warning_circuit_lit'
+  | 'riverside_complete';
 
 export interface ShiftState {
   /** The next story call, waiting until the courier takes it. */
@@ -85,6 +93,22 @@ export interface Progress {
   stats: Stats;
   /** People the courier has chatted with at least once. */
   chatted: string[];
+  /** Wins against each captain. The first is the story's; the rest are for the fun of it. */
+  contests: Partial<Record<CaptainId, number>>;
+  daily: DailyState;
+}
+
+export interface DailyBest {
+  time: number;
+  knocks: number;
+  medal: Medal;
+}
+
+export interface DailyState {
+  runs: number;
+  golds: number;
+  /** Your best for each date played, newest kept. */
+  best: Record<string, DailyBest>;
 }
 
 export interface Style {
@@ -128,6 +152,10 @@ export type GameEvent =
   | { type: 'beat_done'; beat: BeatId }
   | { type: 'sighting'; creature: string }
   | { type: 'shift_complete'; first: PersonId }
+  | { type: 'riverside_complete' }
+  | { type: 'contest_won'; captain: CaptainId; first: boolean }
+  | { type: 'cargo_broken'; cargo: string }
+  | { type: 'daily_done'; date: string; time: number; knocks: number; medal: Medal; improved: boolean; best: DailyBest }
   | { type: 'quick_started'; job: QuickId }
   | { type: 'quick_step'; job: QuickId; caption: string }
   | {
@@ -171,6 +199,8 @@ export function initialProgress(instance = 'q01-1'): Progress {
     style: { ...DEFAULT_STYLE },
     stats: { ...ZERO_STATS },
     chatted: [],
+    contests: {},
+    daily: { runs: 0, golds: 0, best: {} },
   };
 }
 
@@ -291,11 +321,10 @@ export function handoverConsequence(recipient: PersonId): string {
 export function returnSummary(p: Progress): { recall: string; next: string } {
   const sh = p.shift;
   const who = p.recipient ? PEOPLE[p.recipient].short : '';
-  if (sh.complete) {
-    const first = sh.closeChoice ? PEOPLE[sh.closeChoice].short : '';
+  if (has(p, 'riverside_complete')) {
     return {
-      recall: `Shift one is done. The Reedlings ring the old alarm along the mud, and ${first} heard your recording first.`,
-      next: 'Next: Shift two arrives in a later build · quick jobs are on the dispatch board',
+      recall: 'Riverside’s dry, lit and running, and you’re wearing the porter’s badge. The river rings before it rises, and now the town knows it.',
+      next: 'Chapter one complete · Daily Round, quick jobs and Ada’s rematch are on the board',
     };
   }
   if (p.quick.active) {
@@ -309,8 +338,14 @@ export function returnSummary(p: Progress): { recall: string; next: string } {
   }
   if (sh.lead) {
     const beat = BEATS[sh.lead];
-    const recall =
-      p.recipient === 'mo_vale' && sh.done.length === 0
+    const first = sh.closeChoice ? PEOPLE[sh.closeChoice].short : '';
+    const recall = has(p, 'riverside_mark')
+      ? 'You beat Ada. The goods tunnel’s open, and something under it is still ringing.'
+      : has(p, 'shift_2_complete')
+        ? 'Shift two is done. A Reedling rides up your sleeve, listening to the line.'
+        : sh.done[sh.done.length - 1] === 'SHIFT_01_CLOSE'
+          ? `Shift one is done. The Reedlings ring the old alarm along the mud, and ${first} heard your recording first.`
+      : p.recipient === 'mo_vale' && sh.done.length === 0
         ? 'You gave Mo the battery. The ferry’s running. He heard a disconnected phone ring on the slipway.'
         : p.recipient === 'nell_price' && sh.done.length === 0
           ? 'You gave Nell the battery. The market’s lit. She heard a bell under the floor where no phone should be.'
@@ -356,6 +391,20 @@ export function cabinetAnswer(p: Progress): SymbolId[] {
   return [p.shift.branchSymbol ?? 'waves', 'three_rings'];
 }
 
+/** What follows a beat. After "Empty till" the call comes from whichever crew went without the battery. */
+export function nextBeat(p: Progress, beat: BeatId): BeatId | null {
+  if (beat === 'Q05') return p.recipient === 'mo_vale' ? 'Q06M' : 'Q06F';
+  return BEATS[beat].done.next;
+}
+
+/** What the button says for a step, where it depends on who's with you. */
+export function stepVerb(p: Progress, step: { id: string; verb: string }): string {
+  if (step.id === 'service_door' && !p.team.includes('clatterjack')) {
+    return p.team.includes('wickwing') ? 'Read the key safe · Wickwing' : 'Try the key safe';
+  }
+  return step.verb;
+}
+
 /** Finish the active beat's current step. The cabinet needs the right two symbols. */
 export function completeStep(p: Progress, answer: SymbolId[] = []): Result {
   const a = p.shift.active;
@@ -369,7 +418,7 @@ export function completeStep(p: Progress, answer: SymbolId[] = []): Result {
     const ok = answer.length === 2 && want.every((w) => answer.includes(w));
     if (!ok) return refuse('The relay buzzes. Not those two.');
   }
-  if (step.kind === 'reveal' && !p.team.includes('wickwing')) return refuse('Wickwing is not with you.');
+  if (step.kind === 'reveal' && !p.roster.includes('wickwing')) return refuse('Wickwing is not with you.');
   const next = clone(p);
   if (step.cargoAdd && !next.cargo.includes(step.cargoAdd)) next.cargo.push(step.cargoAdd);
   if (step.cargoRemove) next.cargo = next.cargo.filter((c) => c !== step.cargoRemove);
@@ -378,16 +427,84 @@ export function completeStep(p: Progress, answer: SymbolId[] = []): Result {
   const events: GameEvent[] = [{ type: 'step_done', beat: a.beat, step: step.id, caption: step.caption, line: step.line }];
   if (step.kind === 'watch') addUnique(next.sightings, ['reedling']);
   if (step.kind === 'watch') events.push({ type: 'sighting', creature: 'reedling' });
+  if (step.kind === 'fragile') {
+    // The crew that missed the battery comes round. Once only: the step can't be done twice.
+    const crew = a.beat === 'Q06F' ? 'ferry' : 'market';
+    next.crews[crew] = clampTrust(next.crews[crew] + 1);
+  }
+  if (step.kind === 'echo') {
+    addUnique(next.roster, ['reedling']);
+    if (!next.team.includes('reedling') && next.team.length < 2) next.team.push('reedling');
+    next.guide.reedling = Array.from(new Set([...(next.guide.reedling ?? []), 'recruited']));
+    events.push({ type: 'recruited', creature: 'reedling' });
+  }
+  if (step.kind === 'contest') {
+    next.contests.ada = (next.contests.ada ?? 0) + 1;
+    for (const c of next.team) next.guide[c] = Array.from(new Set([...(next.guide[c] ?? []), 'contest_cue']));
+    events.push({ type: 'contest_won', captain: 'ada', first: true });
+  }
+  if (step.kind === 'listen' && next.roster.includes('reedling')) {
+    next.guide.reedling = Array.from(new Set([...(next.guide.reedling ?? []), 'field_use']));
+  }
   next.shift.active!.step += 1;
   if (next.shift.active!.step >= beat.steps.length && a.beat !== 'SHIFT_01_CLOSE') {
     next.shift.active = null;
     next.shift.done.push(a.beat);
     addUnique(next.flags, beat.done.flags as Flag[] | undefined);
     if (a.beat === 'Q02F' || a.beat === 'Q02M') next.shift.branchSymbol = BRANCH_SYMBOL[a.beat];
-    next.shift.lead = beat.done.next === 'SHIFT_02' ? null : beat.done.next;
+    next.shift.lead = nextBeat(p, a.beat);
     events.push({ type: 'beat_done', beat: a.beat });
+    if (a.beat === 'Q10') events.push({ type: 'riverside_complete' });
   }
   return { ok: true, progress: next, events };
+}
+
+/** A breakable load took one knock too many: back to the depot for another. */
+export function breakCargo(p: Progress): Result {
+  const a = p.shift.active;
+  const step = a ? BEATS[a.beat].steps[a.step] : null;
+  if (!a || step?.kind !== 'fragile' || !step.requiresCargo) return refuse('Nothing to break.');
+  const next = clone(p);
+  next.cargo = next.cargo.filter((c) => c !== step.requiresCargo);
+  next.shift.active!.step = a.step - 1;
+  return { ok: true, progress: next, events: [{ type: 'cargo_broken', cargo: step.requiresCargo }] };
+}
+
+/** A friendly rematch with a captain already beaten. */
+export function winPractice(p: Progress, captain: CaptainId): Result {
+  if (!p.contests[captain]) return refuse('Not beaten yet.');
+  const next = clone(p);
+  next.contests[captain] = (next.contests[captain] ?? 0) + 1;
+  for (const c of next.team) next.guide[c] = Array.from(new Set([...(next.guide[c] ?? []), 'contest_cue']));
+  return { ok: true, progress: next, events: [{ type: 'contest_won', captain, first: false }] };
+}
+
+/** Choose who rides along: one or two of the creatures you've met. */
+export function setTeam(p: Progress, team: CreatureId[]): Result {
+  const pick = Array.from(new Set(team));
+  if (pick.length < 1 || pick.length > 2) return refuse('One or two can ride along.');
+  if (!pick.every((c) => p.roster.includes(c))) return refuse('You haven’t met.');
+  if (pick.length === p.team.length && pick.every((c, i) => p.team[i] === c)) return refuse('Already with you.');
+  const next = clone(p);
+  next.team = pick;
+  return { ok: true, progress: next, events: [] };
+}
+
+/** File a finished Daily Round. Only a better time replaces the day's best. */
+export function finishDaily(p: Progress, date: string, r: DailyBest): Result {
+  const next = clone(p);
+  const old = next.daily.best[date];
+  const improved = !old || r.time < old.time;
+  next.daily.runs += 1;
+  if (r.medal === 'gold' && old?.medal !== 'gold') next.daily.golds += 1;
+  if (improved) next.daily.best[date] = { ...r, time: Number(r.time.toFixed(2)) };
+  const dates = Object.keys(next.daily.best).sort();
+  for (const d of dates.slice(0, Math.max(0, dates.length - 60))) delete next.daily.best[d];
+  return {
+    ok: true,
+    progress: next,
+    events: [{ type: 'daily_done', date, time: r.time, knocks: r.knocks, medal: r.medal, improved, best: next.daily.best[date] }],
+  };
 }
 
 /** Shift close: choose which crew hears the recording first. */
@@ -399,6 +516,7 @@ export function chooseCloseCrew(p: Progress, first: PersonId): Result {
   next.shift.active = null;
   next.shift.done.push('SHIFT_01_CLOSE');
   next.shift.complete = true;
+  next.shift.lead = nextBeat(p, 'SHIFT_01_CLOSE');
   addUnique(next.journal, [first === 'mo_vale' ? 'close_mo' : 'close_nell']);
   addUnique(next.flags, ['shift_1_complete']);
   return {
@@ -516,6 +634,16 @@ export function unlockMet(p: Progress, id: UnlockId): boolean {
       return p.quick.bests.quiet !== null && p.quick.bests.quiet <= 35;
     case 'lost_all':
       return p.quick.lostFound.length >= 3;
+    case 'reedling_friend':
+      return p.roster.includes('reedling');
+    case 'riverside_mark':
+      return has(p, 'riverside_mark');
+    case 'high_water':
+      return has(p, 'riverside_complete');
+    case 'daily_one':
+      return p.daily.runs >= 1;
+    case 'daily_gold':
+      return p.daily.golds >= 1;
   }
 }
 
@@ -557,6 +685,15 @@ export function newlyUnlocked(before: Progress, after: Progress): string[] {
 }
 
 // ---------------------------------------------------------------- migration
+
+/** Bring a schema 3 progress up to schema 4: contests, the Daily Round, and shift two's call for anyone who had finished shift one. */
+export function migrateProgressV3(old: Progress): Progress {
+  const p = structuredClone(old) as Progress;
+  p.contests ??= {};
+  p.daily ??= { runs: 0, golds: 0, best: {} };
+  if (p.shift?.complete && !p.shift.lead && !p.shift.active && !p.shift.done.includes('Q05')) p.shift.lead = 'Q05';
+  return p;
+}
 
 /** Bring a schema 2 progress up to schema 3 (free-play style and stats). */
 export function migrateProgressV2(old: Progress, jacket = 'amber'): Progress {
