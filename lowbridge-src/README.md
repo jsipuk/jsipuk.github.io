@@ -17,7 +17,7 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 | Preview the build | `npm run preview` | http://localhost:4173/lowbridge/ |
 | Phone on the same Wi-Fi | `npm run preview:lan` | the `Network:` address it prints, plus `/lowbridge/` |
 | Browser play-through | `node scripts/smoke.mjs` while the preview runs | needs Playwright and Chromium; `SMOKE_ONLY=shift,offline` runs a subset, `SMOKE_JOBS=2` sets how many run side by side |
-| claude.ai test page | `node scripts/test-page/build.mjs <out-dir>` after a build | publish `lowbridge.html` with its `assets/` bundle, capabilities `{db: {}, user: {}}` |
+| claude.ai test page | `node scripts/test-page/build.mjs <out-dir>` after a build | publish `index.html` with its `assets/` bundle, capabilities `{db: {}, user: {}}` |
 | Storage failure test | open the preview with `?failsave=1` | saving is switched off for that tab |
 
 `npm run build` does not touch the live site. Releasing is a separate step that needs the owner's say-so:

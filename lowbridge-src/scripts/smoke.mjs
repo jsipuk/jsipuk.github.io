@@ -68,6 +68,12 @@ function player(page) {
       await hold(new Set());
       await page.keyboard.press(key);
       await page.waitForTimeout(120);
+      // On a busy machine 120 ms can be less than one frame; wait for the game to have drawn a few.
+      await page.evaluate(() => new Promise((done) => {
+        let n = 5;
+        const tick = () => (--n ? requestAnimationFrame(tick) : done());
+        requestAnimationFrame(tick);
+      }));
     },
     async walkTo(target, done = () => false, maxMs = 40_000) {
       const t0 = Date.now();

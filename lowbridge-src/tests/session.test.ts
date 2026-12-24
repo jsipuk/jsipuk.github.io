@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_INPUT } from '../src/rules/controls.ts';
 import { TILE, buildRiverside } from '../src/rules/map.ts';
+import { acceptQ01 } from '../src/rules/progress.ts';
 import { SaveController, createMemoryStore } from '../src/rules/save.ts';
 import type { Session } from '../src/rules/session.ts';
 import { availableAction, checkpoint, choose, encounterChoose, objective, pause, restoreCheckpoint, resume, settled } from '../src/rules/session.ts';
@@ -290,4 +291,16 @@ test('A07: a damaged current save falls back to the previous good one', async ()
   assert.equal(v!.ok, false);
   const prev = await fresh.loadPrevious();
   assert.equal(prev!.progress.story.stage, 'carrying');
+});
+
+test('parked right beside the person you came to see: the handover gets the button, not the van', async () => {
+  const { s } = harness();
+  const got = acceptQ01(s.progress);
+  assert.ok(got.ok);
+  s.progress = got.progress;
+  const nell = s.map.people.nell_price;
+  s.progress = { ...s.progress, flags: [...s.progress.flags, 'counteroffer_heard'] };
+  Object.assign(s.van, { x: nell.x + 27, y: nell.y + 32, heading: -1.88, speed: 0 });
+  Object.assign(s.player, { x: nell.x + 8, y: nell.y + 22 });
+  assert.equal(availableAction(s).kind, 'give');
 });

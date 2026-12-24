@@ -509,6 +509,9 @@ export function availableAction(s: Session): Action {
     if (gap <= 0) options.push({ gap: gap + bias, action });
   };
 
+  /** What you came to do beats getting back in a van parked beside it. */
+  const JOB = -60;
+
   const phone = s.map.phone;
   if (prog.story.stage === 'offered') {
     add(Math.hypot(p.x - phone.x, p.y - phone.y) - phone.reach, { kind: 'answer', verb: 'Answer', enabled: true });
@@ -562,11 +565,11 @@ export function availableAction(s: Session): Action {
       verb: stepVerb(prog, step),
       enabled: !heat,
       reason: heat ? 'Lose the patrol first' : undefined,
-    });
+    }, heat ? 0 : JOB);
   }
   const qs = quickStep(prog);
   if (qs) {
-    add(Math.hypot(p.x - qs.at.x, p.y - qs.at.y) - 24 - 0.5, { kind: 'quick', verb: qs.verb, enabled: true });
+    add(Math.hypot(p.x - qs.at.x, p.y - qs.at.y) - 24 - 0.5, { kind: 'quick', verb: qs.verb, enabled: true }, JOB);
   }
 
   const porter = s.map.porter;
@@ -583,7 +586,7 @@ export function availableAction(s: Session): Action {
     const canOffer = person === 'mo_vale' || hasFlag(prog, 'counteroffer_heard');
     if (carryingBattery(prog) && canOffer) {
       const blocked = heat ? 'Lose the patrol first' : s.saveFailed ? 'Progress hasn’t saved' : undefined;
-      add(gap, { kind: 'give', verb: `Give battery to ${short}`, enabled: !blocked, reason: blocked, person });
+      add(gap, { kind: 'give', verb: `Give battery to ${short}`, enabled: !blocked, reason: blocked, person }, blocked ? 0 : JOB);
     } else {
       add(gap, { kind: 'talk', verb: `Talk to ${short}`, enabled: true, person }, 12);
     }
