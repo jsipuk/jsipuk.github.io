@@ -389,7 +389,15 @@ The log can't say which one the owner met. Storage on that phone didn't last fro
 
 Fixes: the card goes up at the last door whether or not the save has landed; each database call gets 2 seconds and one new connection; after that saves go to a spare (the host page's copy, or `localStorage`) for the rest of the visit; a vanished or older copy of the same game is written again; the next visit picks whichever copy is furthest on. The test page now logs `save_moved` or `save_repaired`, and each `drop`. New checks: six unit tests, and the `silent` and `wiped` browser scenarios.
 
-Also fixed: the yard machine's story caption could appear in the middle of a Daily Round.
+Also fixed: the yard machine's story caption could appear in the middle of a Daily Round, and a notice could sit half under the result card on a phone.
+
+| Check, build ch1-2026-12-24-b099365 | Result |
+| --- | --- |
+| `npm test` | 122 pass, 0 fail |
+| `node scripts/smoke.mjs` | 21 of 21 scenarios |
+| Test page, emulated 750 × 324 touch screen, storage silent from the title | Card 0.9 s after the last drop; Done by tap; the medal is there next visit, and again after the browser's storage is emptied |
+
+The later style fix was checked by screenshot, with the `daily`, `silent` and `wiped` scenarios. All simulated; the owner's phone hasn't run the fix yet.
 
 ### Pending
 

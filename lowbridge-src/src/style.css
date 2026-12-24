@@ -137,6 +137,11 @@ kbd {
   text-align: center;
 }
 
+/* A card fills the lower part of a small screen: notices move up, clear of it. */
+body:has(#prompt:not([hidden])) .toast {
+  top: calc(var(--sa-top) + 54px);
+}
+
 /* Captions sit under the job line, clear of both thumbs. */
 .caption {
   position: absolute;
