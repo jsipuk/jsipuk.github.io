@@ -104,14 +104,24 @@ test('driving straight at a wall still just stops there, and Reverse always wins
   assert.ok(s.van.x > x + 10);
 });
 
-test('a shoulder clipped on a lamp post slides past; a square hit still stops the van', () => {
+test('a shoulder clipped on a lamp post slides past; a square hit stops the van, then it edges round', () => {
   const { s } = harness();
   s.locomotion = 'van';
   // The lamp at (200, 422) just catches the van's left shoulder.
   Object.assign(s.van, { x: 160, y: 432, heading: 0, speed: 50 });
   runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 2);
   assert.ok(s.van.x > 235, `ended at ${s.van.x.toFixed(0)}`);
-  Object.assign(s.van, { x: 160, y: 422, heading: 0, speed: 50 });
-  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 1);
+  Object.assign(s.van, { x: 160, y: 423.5, heading: 0, speed: 50 });
+  let bumps = 0;
+  s.outbox.length = 0;
+  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 0.7);
+  bumps += s.outbox.filter((e) => e.type === 'bump').length;
   assert.ok(s.van.x < 200, 'head on is head on');
+  assert.equal(bumps, 1, 'and it counts as a bump');
+  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 2);
+  assert.ok(s.van.x > 235, `still behind the lamp at ${s.van.x.toFixed(0)}`);
+  // The end of the quay terrace: ten pixels from clear.
+  Object.assign(s.van, { x: 272, y: 32, heading: 0, speed: 0 });
+  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 3);
+  assert.ok(s.van.x > 330, `still behind the terrace at ${s.van.x.toFixed(0)},${s.van.y.toFixed(0)}`);
 });

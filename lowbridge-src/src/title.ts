@@ -48,9 +48,16 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     canvas.height = Math.round(H * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     // One unit is a door's width; the picture is composed in units from the waterline.
-    U = Math.max(5, Math.min(H / 58, W / 90));
-    water = H * 0.74;
-    deck = water - U * 7.4;
+    if (scene === 'finale') {
+      // Higher and closer, so the crowd stands clear of the card underneath.
+      U = Math.max(6, Math.min(H / 46, W / 64));
+      deck = H * (W > H ? 0.37 : 0.4);
+      water = deck + U * 7.4;
+    } else {
+      U = Math.max(5, Math.min(H / 58, W / 90));
+      water = H * 0.74;
+      deck = water - U * 7.4;
+    }
     paint(dpr);
   }
 
@@ -470,14 +477,18 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     }
   }
 
-  /** Along the near bank, ringing the all-clear one after another. */
+  /** Out on the flood, ringing the all-clear one after another. */
   function reedlings(t: number, calm: boolean): void {
     const n = Math.max(5, Math.floor(W / (U * 9)));
     for (let i = 0; i < n; i++) {
       const x = ((i + 0.5) / n) * W;
-      const y = H - U * (1.6 + (i % 2) * 0.9);
+      const y = water + U * (2.2 + (i % 2) * 0.9) + (calm ? 0 : Math.sin(t * 1.6 + i) * U * 0.12);
       const mine = !calm && Math.floor(t * 3.2) % (n + 3) === i;
       const hop = mine ? U * 0.4 : 0;
+      g.fillStyle = 'rgba(160, 205, 205, 0.28)';
+      g.beginPath();
+      g.ellipse(x, y + U * 0.6, U * 1.9, U * 0.28, 0, 0, TAU);
+      g.fill();
       g.fillStyle = '#86a563';
       g.beginPath();
       g.ellipse(x, y - hop, U * 1.05, U * 0.78, 0, 0, TAU);
@@ -537,7 +548,9 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
       van = { body, stripe };
     },
     setScene(s) {
+      if (scene === s) return;
       scene = s;
+      if (W) layout();
     },
   };
 }

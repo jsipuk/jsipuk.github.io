@@ -111,3 +111,12 @@ test('the service stair is for people on foot', () => {
   });
   assert.equal(van, false);
 });
+
+test('from the quay pavement the arrow leads back to the road, not through the terrace', () => {
+  const start = { x: 272, y: 24 };
+  const wp = nextWaypoint(map, start, map.nodes.merge);
+  assert.ok(wp.y > 64, `points at ${wp.x.toFixed(0)},${wp.y.toFixed(0)}`);
+  assert.ok(Math.abs(wp.x - start.x) < 60);
+  // Out in the road again it carries on as before.
+  assert.ok(nextWaypoint(map, { x: 272, y: 100 }, map.nodes.merge).x > 500);
+});

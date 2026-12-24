@@ -1799,6 +1799,53 @@ summary:focus-visible {
   line-height: 1.4;
 }
 
+/* The picture gets two seconds to itself before the words arrive. */
+.dialogue[data-kind='finale'] {
+  width: min(94vw, 700px);
+  animation: finale-card 0.7s ease 2.2s backwards;
+}
+
+@keyframes finale-card {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, 14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finale-art,
+  .dialogue[data-kind='finale'] { animation: none; }
+}
+
+@media (orientation: landscape) {
+  .dialogue[data-kind='finale']:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 18px;
+  }
+
+  .dialogue[data-kind='finale'] > * { grid-column: 1; }
+
+  .dialogue[data-kind='finale'] .prompt-text { margin-bottom: 0; }
+
+  .dialogue[data-kind='finale'] .choices {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+
+  .dialogue[data-kind='finale'] .choices button { flex: 0 0 116px; }
+}
+
+@media (orientation: landscape) and (max-height: 350px) {
+  .dialogue[data-kind='finale'] .prompt-text { font-size: 14px; line-height: 1.32; }
+
+  .chapter-card { flex-wrap: nowrap; }
+
+  .chapter-faces .portrait { width: 58px !important; }
+}
+
 #hud[data-mode='prompt'] .keys,
 #hud[data-mode='contest'] .keys,
 #hud[data-mode='echo'] .keys {

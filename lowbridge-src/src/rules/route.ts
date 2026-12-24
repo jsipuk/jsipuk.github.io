@@ -5,7 +5,7 @@
 import type { Rect, Vec } from './math.ts';
 import { pointInRect } from './math.ts';
 import type { StreetMap } from './map.ts';
-import { TILE } from './map.ts';
+import { TILE, isBlocked } from './map.ts';
 
 interface Junction {
   id: string;
@@ -93,7 +93,33 @@ function roadsAt(graph: RouteGraph, p: Vec): string[] {
  * shortest road route. A junction the driver is already in is skipped.
  */
 export function nextWaypoint(map: StreetMap, from: Vec, to: Vec, open: OpenGates = NONE, arrivedPx = 32): Vec {
-  return routeFrom(map, from, to, open, arrivedPx).next;
+  const { next } = routeFrom(map, from, to, open, arrivedPx);
+  if (dist(from, next) < 70) return next;
+  // Up on a pavement with a building in the way: back to the road first.
+  const graph = graphFor(map, open);
+  if ([...graph.rects.values()].some((r) => pointInRect(from, r)) || clearRun(map, from, next, open)) return next;
+  const road = graph.rects.get(roadsAt(graph, from)[0])!;
+  const ahead = { x: from.x + Math.sign(next.x - from.x) * 40, y: from.y + Math.sign(next.y - from.y) * 40 };
+  const into = (v: number, start: number, size: number) => Math.max(start + 24, Math.min(start + size - 24, v));
+  for (const p of [ahead, from]) {
+    const back = { x: into(p.x, road.x, road.w), y: into(p.y, road.y, road.h) };
+    if (clearRun(map, from, back, open)) return back;
+  }
+  return next;
+}
+
+/** Whether a van could go straight from one point to another. */
+function clearRun(map: StreetMap, from: Vec, to: Vec, open: OpenGates): boolean {
+  const d = dist(from, to);
+  const x = (to.x - from.x) / (d || 1);
+  const y = (to.y - from.y) / (d || 1);
+  // The far end may be a doorstep, so the last few steps don't count.
+  for (let along = 16; along < d - 24; along += 6) {
+    for (const side of [-8, 0, 8]) {
+      if (isBlocked(map, { x: from.x + x * along - y * side, y: from.y + y * along + x * side }, open)) return false;
+    }
+  }
+  return true;
 }
 
 /** Shortest road distance in px from `from` to `to`, or Infinity if unreachable. */

@@ -219,7 +219,8 @@ async function answerAndBoard(p) {
 
 async function deliver(page, p, who) {
   const at = who === 'mo_vale' ? MO : NELL;
-  await p.followArrow((s) => s.vehicle && Math.hypot(s.vehicle.x - at.x, s.vehicle.y - (at.y + 60)) < 45, 120_000, who);
+  // Pulled up in the road outside, or right beside them: either will do for a person.
+  await p.followArrow((s) => s.vehicle && (Math.hypot(s.vehicle.x - at.x, s.vehicle.y - (at.y + 60)) < 45 || Math.hypot(s.vehicle.x - at.x, s.vehicle.y - at.y) < 62), 120_000, who);
   await p.press('KeyE'); // get out
   let s = await p.snap();
   if (s.locomotion !== 'foot') throw new Error(`could not get out near ${who}: ${s.action.reason}`);

@@ -88,6 +88,8 @@ export interface VehicleState {
   steer: number;
   /** True while touching an obstacle; used so one hit counts as one bump. */
   contact: boolean;
+  /** Seconds spent pushing at something that won't move. */
+  pinned?: number;
 }
 
 export interface VehicleControls {
@@ -112,6 +114,11 @@ export interface VehicleStepResult {
 const STOP_EPS = 4;
 /** px per second sideways when a shoulder slips past something it only just caught. */
 const SLIP_SPEED = 80;
+const SLIP = [0.8, 1.6, 2.6, 3.6, 4.6, 5.5];
+/** Keep pushing at a post or a corner this long and the van edges round it, more slowly. Walls are too wide for this. */
+const SQUEEZE_AFTER = 0.25;
+const SQUEEZE_SPEED = 45;
+const SQUEEZE = [6.5, 7.5, 8.5, 9.5, 10.5, 11.5, 13];
 
 export function stepVehicle(
   spec: VehicleSpec,
@@ -162,18 +169,31 @@ export function stepVehicle(
     v.heading = nh;
     v.speed = speed;
     v.contact = false;
+    // Giving ground for a moment isn't getting free.
+    if (Math.abs(speed) > 20 || throttle <= 0.01 || c.brake) v.pinned = 0;
     return { bump };
   }
 
   // A shoulder caught on a lamp post or the corner of a wall: ease sideways past it, over a few steps.
   const side = { x: -Math.sin(nh), y: Math.cos(nh) };
-  for (const off of [0.8, -0.8, 1.6, -1.6, 2.6, -2.6, 3.6, -3.6, 4.6, -4.6, 5.5, -5.5]) {
+  const pushing = throttle > 0.01 && !c.brake;
+  v.pinned = pushing ? (v.pinned ?? 0) + dt : 0;
+  const squeeze = v.pinned > SQUEEZE_AFTER;
+  const ahead = speed < 0 ? -3 : 3;
+  for (const off of (squeeze ? [...SLIP, ...SQUEEZE] : SLIP).flatMap((o) => [o, -o])) {
     if (hits(nx + side.x * off, ny + side.y * off, nh)) continue;
-    const step = clamp(off, -SLIP_SPEED * dt, SLIP_SPEED * dt);
-    const clear = step === off;
-    const x = (clear ? nx : v.x) + side.x * step;
-    const y = (clear ? ny : v.y) + side.y * step;
-    if (hits(x, y, nh)) continue;
+    // Clear a little further on too, or this is only the curve of the post.
+    if (hits(nx + side.x * off + ahead * Math.cos(nh), ny + side.y * off + ahead * Math.sin(nh), nh)) continue;
+    const most = (squeeze ? SQUEEZE_SPEED : SLIP_SPEED) * dt;
+    const step = clamp(off, -most, most);
+    const from = step === off ? { x: nx, y: ny } : { x: v.x, y: v.y };
+    // Posts are round, so moving across one while touching it means giving a little ground.
+    const back = (squeeze && step !== off ? [0, 0.4, 1, 2] : [0]).find(
+      (b) => !hits(from.x + side.x * step - Math.cos(nh) * b, from.y + side.y * step - Math.sin(nh) * b, nh),
+    );
+    if (back === undefined) continue;
+    const x = from.x + side.x * step - Math.cos(nh) * back;
+    const y = from.y + side.y * step - Math.sin(nh) * back;
     v.x = x;
     v.y = y;
     v.heading = nh;
