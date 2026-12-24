@@ -15,11 +15,13 @@ export interface Settings {
   /** null follows the system setting. */
   reduceMotion: boolean | null;
   jacket: string;
+  /** First-time control hints still to show: 0 walking, 1 driving, 2 done. */
+  tips: number;
   /** The last game put away with "New game". Its backup copy stays put away. */
   forgetSlot: string;
 }
 
-const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, music: true, reduceMotion: null, jacket: DEFAULT_JACKET, forgetSlot: '' };
+const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, music: true, reduceMotion: null, jacket: DEFAULT_JACKET, tips: 0, forgetSlot: '' };
 
 function read<T>(key: string): T | null {
   try {
@@ -47,6 +49,7 @@ export function loadSettings(): Settings {
     music: s.music !== false,
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : null,
     jacket: JACKETS.some((j) => j.id === s.jacket) ? (s.jacket as string) : DEFAULTS.jacket,
+    tips: typeof s.tips === 'number' ? s.tips : 0,
     forgetSlot: typeof s.forgetSlot === 'string' ? s.forgetSlot : '',
   };
 }

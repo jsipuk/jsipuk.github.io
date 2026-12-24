@@ -18,6 +18,18 @@ export interface Sfx {
   /** Wings: busier for a bigger flock. */
   flutter(count: number): void;
   shopBell(): void;
+  /** One of the Reedling's three rings: 0 low, 1 middle, 2 high. */
+  ring(pad: number): void;
+  count(last: boolean): void;
+  drop(): void;
+  glass(left: number): void;
+  lamp(): void;
+  boost(): void;
+  /** A contest blow: landed, or stopped. */
+  blow(landed: boolean): void;
+  fanfare(): void;
+  /** A faint ring from somewhere hidden: nearer is quicker and louder. */
+  updateSignal(level: number): void;
   radio(): void;
   rumble(): void;
   /** Three short rings, as the Reedlings answer the lamp. */
@@ -31,6 +43,7 @@ export function createSfx(): Sfx {
   let muted = false;
   let nextRing = 0;
   let nextSiren = 0;
+  let nextSignal = 0;
 
   const ready = () => (ctx && master && !muted && ctx.state === 'running' ? { ctx, master } : null);
 
@@ -147,6 +160,80 @@ export function createSfx(): Sfx {
       const now = a.ctx.currentTime;
       tone(1568, now, 0.5, 0.05);
       tone(2093, now + 0.12, 0.6, 0.04);
+    },
+    ring(pad) {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      const f = [392, 523.25, 698.46][pad] ?? 392;
+      tone(f, now, 0.42, 0.13);
+      tone(f * 2.01, now, 0.3, 0.05);
+      tone(f * 3.02, now, 0.14, 0.02);
+    },
+    count(last) {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      tone(last ? 880 : 440, now, last ? 0.45 : 0.14, 0.1, 'triangle');
+    },
+    drop() {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      tone(150, now + 0.3, 0.09, 0.2, 'triangle');
+      tone(784, now + 0.34, 0.1, 0.07, 'triangle');
+      tone(1175, now + 0.42, 0.18, 0.07, 'triangle');
+    },
+    glass(left) {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      const n = left > 0 ? 5 : 16;
+      for (let i = 0; i < n; i++) tone(2100 + ((i * 577) % 2600), now + i * 0.028, 0.07, 0.04);
+    },
+    lamp() {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, now + i * 0.07, 0.5, 0.06, 'triangle'));
+    },
+    boost() {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      for (let i = 0; i < 9; i++) tone(120 + i * 38, now + i * 0.028, 0.07, 0.06, 'sawtooth');
+    },
+    blow(landed) {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime + 0.13;
+      if (landed) {
+        tone(170, now, 0.1, 0.24, 'square');
+        tone(90, now + 0.02, 0.16, 0.22, 'triangle');
+      } else {
+        tone(620, now, 0.05, 0.1, 'square');
+        tone(410, now + 0.04, 0.07, 0.08, 'square');
+      }
+    },
+    fanfare() {
+      const a = ready();
+      if (!a) return;
+      const now = a.ctx.currentTime;
+      const line: [number, number, number][] = [[392, 0, 0.16], [523.25, 0.16, 0.16], [659.25, 0.32, 0.16], [783.99, 0.48, 0.5], [659.25, 0.98, 0.14], [783.99, 1.12, 0.9]];
+      for (const [f, at, len] of line) {
+        tone(f, now + at, len, 0.09, 'triangle');
+        tone(f / 2, now + at, len, 0.05, 'square');
+      }
+    },
+    updateSignal(level) {
+      const a = ready();
+      if (!a || level <= 0.02) return;
+      const now = a.ctx.currentTime;
+      if (now < nextSignal) return;
+      nextSignal = now + 1.5 - level * 1.18;
+      const v = 0.012 + level * 0.075;
+      tone(698.46, now, 0.2, v);
+      tone(1396.9, now, 0.12, v * 0.4);
     },
     radio() {
       const a = ready();

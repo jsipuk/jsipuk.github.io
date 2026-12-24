@@ -2,14 +2,20 @@
 // captions, prompts with choices, the encounter, the patrol chip, the save
 // warning and the pause/return sheet with the journal.
 
-import { drawCourier, drawCrabPortrait, drawVan } from './art.ts';
+import { drawCourier, drawVan } from './art.ts';
+import type { Pose, Subject } from './portraits.ts';
+import { drawPortrait } from './portraits.ts';
+import type { ContestEvent, Intent, Move } from './rules/contest.ts';
+import { FIGHTERS, FULL, INTENTS, RIVALS, canSwap, intentOf, rivalId } from './rules/contest.ts';
+import { MEDALS, clock, shortDate } from './rules/daily.ts';
+import type { CreatureId } from './rules/content.ts';
 import { BEATS, CREATURES, CREWS, JOURNAL, LOST_SITES, PEOPLE, SHOPS, UNLOCKS } from './rules/content.ts';
 import type { Vec } from './rules/math.ts';
 import type { Progress, StylePart } from './rules/progress.ts';
 import { STYLE_CATALOGUE, isUnlocked } from './rules/progress.ts';
 import { CAUGHT_SECONDS, ESCAPE_SECONDS } from './rules/pursuit.ts';
 import type { Session } from './rules/session.ts';
-import { availableAction, formatTime, objective } from './rules/session.ts';
+import { availableAction, boostFitted, formatTime, objective } from './rules/session.ts';
 import type { Settings } from './settings.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -20,6 +26,18 @@ export interface HudHandlers {
   onRetrySave(): void;
   onShop(part: StylePart, id: string): void;
   onShopClose(): void;
+  onContest(move: Move): void;
+  onContestEnd(again: boolean): void;
+  onEcho(pad: number): void;
+  /** The rings have finished playing. */
+  onEchoHeard(): void;
+  onEchoAgain(): void;
+  onEchoLeave(): void;
+  /** Sound one ring of the echo game. */
+  ring(pad: number): void;
+  onTeam(team: CreatureId[]): void;
+  /** The end-of-chapter picture comes and goes behind the cards. */
+  onFinale(showing: boolean): void;
 }
 
 const SHOP_PARTS: Record<'tailor' | 'paint', { part: StylePart; label: string }[]> = {
@@ -63,7 +81,8 @@ export interface SheetInfo {
 export interface Hud {
   render(s: Session, focus: Vec, touch: boolean): void;
   toast(text: string, seconds?: number): void;
-  showSheet(info: SheetInfo, progress: Progress): void;
+  /** `keep` leaves the menu scrolled where it was. */
+  showSheet(info: SheetInfo, progress: Progress, keep?: boolean): void;
   hideSheet(): void;
   sheetOpen(): boolean;
   syncSettings(settings: Settings): void;
@@ -86,19 +105,25 @@ function journal(p: Progress): [string, string][] {
   const sh = p.shift;
   if (sh.active) rows.push(['Story', `${BEATS[sh.active.beat].name} in progress`]);
   else if (sh.lead) rows.push(['Next call', `${BEATS[sh.lead].name} · about ${BEATS[sh.lead].minutes} min · on the dispatch board`]);
-  else if (sh.complete) rows.push(['Shift one', 'Complete. Shift two arrives in a later build.']);
+  else if (p.flags.includes('riverside_complete')) rows.push(['Story', 'Chapter one, Riverside: complete.']);
+  if (p.flags.includes('riverside_mark')) rows.push(['Mark', 'The Riverside mark: a porter’s brass badge, off Ada Marsh’s own coat.']);
   if (sh.done.length) rows.push(['Done', sh.done.map((b) => BEATS[b].name).join(' · ')]);
   for (const crew of ['ferry', 'market'] as const) {
     rows.push([CREWS[crew].name, `${PEOPLE[CREWS[crew].person].name} · trust ${signed(p.crews[crew])}`]);
   }
-  rows.push(['Team', p.team.map((c) => `${CREATURES[c].name} (${CREATURES[c].kind})`).join(' · ')]);
-  for (const c of p.roster) {
-    const info = CREATURES[c];
-    const marks = p.guide[c] ?? [];
-    rows.push([`Guide: ${info.name}`, `${info.guide} ${info.field}. Habitat: ${info.habitat}. Noted: ${marks.join(', ') || 'seen'}.`]);
+  if (p.sightings.includes('reedling') && !p.roster.includes('reedling')) rows.push(['Sighted', 'Reedling, reed-bed mimic. Seen ringing along the mud; not yet befriended.']);
+  const ways = [
+    p.flags.includes('yard_shutter_open') && 'the builders’ yard shutter',
+    p.flags.includes('service_stair_open') && 'the service stair (on foot)',
+    p.flags.includes('goods_tunnel_open') && 'the goods tunnel',
+  ].filter(Boolean);
+  if (ways.length) rows.push(['Shortcuts', `Open for good: ${ways.join(', ')}.`]);
+  const days = Object.keys(p.daily.best).sort();
+  if (days.length) {
+    const d = days[days.length - 1];
+    const b = p.daily.best[d];
+    rows.push(['Daily Round', `${shortDate(d)}: ${MEDALS[b.medal].name}, ${clock(b.time)} · ${p.daily.runs} runs · ${p.daily.golds} gold${p.daily.golds === 1 ? '' : 's'}`]);
   }
-  if (p.sightings.includes('reedling')) rows.push(['Sighted', 'Reedling, reed-bed mimic. Seen ringing along the mud; not yet befriended.']);
-  if (p.flags.includes('yard_shutter_open')) rows.push(['Route', 'The builders’ yard shutter is open for good.']);
   for (const key of p.journal) if (JOURNAL[key]) rows.push(['Notebook', JOURNAL[key]]);
   const st = p.stats;
   const town: string[] = [];
@@ -115,6 +140,80 @@ function journal(p: Progress): [string, string][] {
     rows.push(['Lost property', `${p.quick.lostFound.length} of ${LOST_SITES.length} found`]);
   }
   return rows;
+}
+
+const FIELD_MARKS: [string, string][] = [
+  ['recruited', 'Met'],
+  ['field_use', 'Used on the job'],
+  ['contest_cue', 'Won a contest'],
+];
+
+/** A card for each creature you've met, and a gap for each you haven't. */
+function crewCards(p: Progress, onTeam: (team: CreatureId[]) => void): HTMLElement[] {
+  return (Object.keys(CREATURES) as CreatureId[]).map((id) => {
+    const info = CREATURES[id];
+    const met = p.roster.includes(id);
+    const riding = p.team.includes(id);
+    const card = document.createElement(met ? 'button' : 'div');
+    card.className = `crew-card${riding ? ' riding' : ''}${met ? '' : ' unmet'}`;
+    if (met) {
+      (card as HTMLButtonElement).type = 'button';
+      card.setAttribute('aria-pressed', String(riding));
+      card.append(drawPortrait(id, 'ready', 96));
+    }
+    const words = document.createElement('span');
+    const name = document.createElement('b');
+    name.textContent = met ? info.name : 'Not met yet';
+    const kind = document.createElement('small');
+    kind.textContent = met ? `${info.kind} · ${riding ? 'riding along' : 'at the depot'}` : info.habitat;
+    words.append(name, kind);
+    if (met) {
+      const text = document.createElement('span');
+      text.className = 'crew-text';
+      text.textContent = `${info.guide} ${info.field}.`;
+      const marks = document.createElement('small');
+      marks.textContent = FIELD_MARKS.map(([k, label]) => `${(p.guide[id] ?? []).includes(k) ? '★' : '☆'} ${label}`).join('  ');
+      words.append(text, marks);
+      card.addEventListener('click', () => {
+        // Tapping someone at the depot brings them along in place of whoever has ridden longest.
+        const next = riding ? p.team.filter((c) => c !== id) : [...p.team.slice(p.team.length > 1 ? 1 : 0), id];
+        if (next.length) onTeam(next);
+      });
+    }
+    card.append(words);
+    return card;
+  });
+}
+
+/** The end of a chapter: who came with you, and what you got up to. */
+function chapterCard(p: Progress): HTMLElement[] {
+  const row = document.createElement('div');
+  row.className = 'chapter-faces';
+  for (const c of p.roster) row.append(drawPortrait(c, 'ready', 84));
+  const dl = document.createElement('dl');
+  dl.className = 'chapter-stats';
+  const u = unlockCount(p);
+  const items: [string, string][] = [
+    ['Companions', `${p.roster.length} of 3`],
+    ['Pigeons scattered', String(p.stats.pigeons)],
+    ['People met', String(p.chatted.length)],
+    ['Chips', String(p.stats.chips)],
+    ['Lost things found', `${p.quick.lostFound.length} of ${LOST_SITES.length}`],
+    ['Looks unlocked', `${u.have} of ${u.all}`],
+  ];
+  for (const [k, v] of items) {
+    const box = document.createElement('div');
+    const dt = document.createElement('dt');
+    dt.textContent = k;
+    const dd = document.createElement('dd');
+    dd.textContent = v;
+    box.append(dd, dt);
+    dl.append(box);
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'chapter-card';
+  wrap.append(row, dl);
+  return [wrap];
 }
 
 export function createHud(h: HudHandlers): Hud {
@@ -150,6 +249,73 @@ export function createHud(h: HudHandlers): Hud {
   const shopPreview = $('shop-preview');
   const shopStatus = $('shop-status');
   $('shop-done').addEventListener('click', () => h.onShopClose());
+
+  // Contest.
+  const ct = $('contest');
+  const ctMoves = $('ct-moves');
+  const moveButtons = Array.from(ctMoves.querySelectorAll<HTMLButtonElement>('button[data-move]'));
+  for (const b of moveButtons) b.addEventListener('click', () => h.onContest(b.dataset.move as Move));
+  $('ct-leave').addEventListener('click', () => h.onContestEnd(false));
+  $('ct-done').addEventListener('click', () => h.onContestEnd(false));
+  $('ct-again').addEventListener('click', () => h.onContestEnd(true));
+  const RIVAL_POSE: Record<Intent, Pose> = { strike: 'ready', brace: 'brace', windup: 'windup', slam: 'windup', open: 'open' };
+  const pips = (el: HTMLElement, left: number) => {
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', `${left} of ${FULL} resolve left`);
+    el.textContent = '●'.repeat(left) + '○'.repeat(FULL - left);
+  };
+  /** Play a turn's knocks: a lunge from whoever acts, a shudder from whoever is hit. */
+  const animate = (events: ContestEvent[]) => {
+    const you = $('ct-you-pic');
+    const them = $('ct-them-pic');
+    const go = (el: HTMLElement, name: string, delay = 0) =>
+      window.setTimeout(() => {
+        el.classList.remove('hit', 'lunge', 'block', 'enter');
+        void el.offsetWidth;
+        el.classList.add(name);
+      }, delay);
+    let at = 0;
+    for (const e of events) {
+      if (e.type === 'hit') {
+        go(e.side === 'rival' ? you : them, 'lunge', at);
+        go(e.side === 'rival' ? them : you, 'hit', at + 130);
+        at += 420;
+      } else if (e.type === 'blocked') {
+        go(e.side === 'rival' ? you : them, 'lunge', at);
+        go(e.side === 'rival' ? them : you, 'block', at + 130);
+        at += 420;
+      } else if (e.type === 'swap' || e.type === 'enter') {
+        go(e.type === 'enter' && e.side === 'rival' ? them : you, 'enter', at);
+        at += 200;
+      } else if (e.type === 'broken' || e.type === 'lured' || e.type === 'calm') go(them, 'block', at);
+    }
+  };
+  let ctBeat = -1;
+  let ctPics = '';
+
+  // Echo.
+  const echoEl = $('echo');
+  const padButtons = Array.from($('echo-pads').querySelectorAll<HTMLButtonElement>('button[data-pad]'));
+  const flash = (pad: number, ms = 300) => {
+    const b = padButtons[pad];
+    b.classList.add('ringing');
+    window.setTimeout(() => b.classList.remove('ringing'), ms);
+  };
+  for (const b of padButtons) {
+    b.addEventListener('click', () => {
+      const pad = Number(b.dataset.pad);
+      flash(pad, 180);
+      h.ring(pad);
+      h.onEcho(pad);
+    });
+  }
+  $('echo-again').addEventListener('click', () => h.onEchoAgain());
+  $('echo-leave').addEventListener('click', () => h.onEchoLeave());
+  let echoPlayed = -1;
+  let echoRun = 0;
+
+  const boostBtn = $('boost-btn');
+  const portraitInto = (el: HTMLElement, who: Subject, pose: Pose, width: number, flip = false) => el.replaceChildren(drawPortrait(who, pose, width, flip));
 
   for (const b of encButtons) b.addEventListener('click', () => h.onEncounter(b.dataset.act as never));
   $('save-retry').addEventListener('click', () => h.onRetrySave());
@@ -222,6 +388,7 @@ export function createHud(h: HudHandlers): Hud {
       // Prompts: one at a time, with their choices as buttons.
       const pr = s.mode === 'prompt' ? s.prompts[0] : null;
       const key = pr ? `${pr.kind}|${pr.title ?? ''}|${pr.text ?? ''}|${pr.line?.text ?? ''}|${pr.choices.map((c) => c.id).join()}` : '';
+      set('finale', String(pr?.kind === 'finale' || pr?.kind === 'chapter_end' || (last.finale === 'true' && pr?.kind === 'line')), (v) => h.onFinale(v === 'true'));
       set('prompt', key, () => {
         promptEl.hidden = !pr;
         if (!pr) return;
@@ -237,6 +404,9 @@ export function createHud(h: HudHandlers): Hud {
         }
         promptText.textContent = pr.text ?? '';
         promptText.hidden = !pr.text;
+        const extra = $('prompt-extra');
+        extra.replaceChildren(...(pr.kind === 'chapter_end' ? chapterCard(s.progress) : []));
+        extra.hidden = !extra.childElementCount;
         promptChoices.replaceChildren(
           ...pr.choices.map((c, i) => {
             const b = document.createElement('button');
@@ -261,13 +431,121 @@ export function createHud(h: HudHandlers): Hud {
       set('enc', encKey, () => {
         enc.hidden = !e;
         if (!e) return;
-        encPortrait.replaceChildren(drawCrabPortrait(pose));
+        portraitInto(encPortrait, 'clatterjack', pose === 'raised_claws' ? 'ready' : 'open', 230);
         encPortrait.dataset.pose = pose;
         encTurn.textContent = e.done ? 'Recruited' : `Turn ${(s.progress.encounter?.turn ?? 0) + 1}`;
         encTitle.textContent = e.done ? 'Clatterjack, bottle-cap crab' : 'A crab in the coin return';
         encCue.textContent = e.text;
         for (const b of encButtons) b.hidden = e.done ? b.dataset.act !== 'continue' : b.dataset.act === 'continue';
         encButtons.find((b) => !b.hidden)?.focus({ preventScroll: true });
+      });
+
+      // Boost: shown wherever the van has it, its edge draining and refilling.
+      const fitted = boostFitted(s);
+      set('boost', String(fitted), (v) => {
+        boostBtn.hidden = v !== 'true';
+        $('boost-key').hidden = v !== 'true';
+      });
+      if (fitted) {
+        set('charge', s.boost.charge.toFixed(2), (v) => boostBtn.style.setProperty('--charge', `${Number(v) * 360}deg`));
+        set('boosting', String(s.boost.on), (v) => boostBtn.classList.toggle('on', v === 'true'));
+      }
+
+      // Contest.
+      const run = s.mode === 'contest' ? s.contest : null;
+      const ctKey = run ? `${run.beat}|${run.practice}|${run.state.over}|${run.state.turn}` : '';
+      set('contest', ctKey, () => {
+        ct.hidden = !run;
+        if (!run) {
+          ctBeat = -1;
+          ctPics = '';
+          return;
+        }
+        const c = run.state;
+        const me = c.team[c.active];
+        const rival = rivalId(c);
+        const intent = intentOf(c);
+        const over = c.over !== null;
+        const pics = `${me.id}|${rival}|${over ? c.over : intent}`;
+        if (pics !== ctPics) {
+          ctPics = pics;
+          portraitInto($('ct-you-pic'), me.id, c.over === 'lost' ? 'open' : 'ready', 240);
+          portraitInto($('ct-them-pic'), rival, c.over === 'won' ? 'open' : RIVAL_POSE[intent], 240, true);
+        }
+        $('ct-you-name').textContent = CREATURES[me.id].name;
+        $('ct-them-name').textContent = RIVALS[rival].name;
+        pips($('ct-you-pips'), me.resolve);
+        pips($('ct-them-pips'), c.over === 'won' ? 0 : c.rivalResolve);
+        const info = INTENTS[intent];
+        $('ct-intent').hidden = over;
+        $('ct-intent').dataset.intent = intent;
+        $('ct-glyph').textContent = info.glyph;
+        $('ct-intent-name').textContent = info.name;
+        $('ct-intent-tip').textContent = info.tip;
+        const cue = over ? (c.over === 'won' ? 'Ada takes her cap off to you.' : 'Ada holds up a hand. “That’ll do. Get your breath, and go again.”') : RIVALS[rival].cues[intent];
+        $('ct-text').textContent = run.beat === 0 ? cue : `${run.text} ${cue}`;
+        const kit = FIGHTERS[me.id];
+        for (const b of moveButtons) {
+          const [name, hint] = [b.querySelector('b')!, b.querySelector('small')!];
+          if (b.dataset.move === 'strike') name.textContent = kit.strike;
+          if (b.dataset.move === 'special') {
+            name.textContent = kit.special.name;
+            hint.textContent = kit.special.hint;
+          }
+          if (b.dataset.move === 'swap') {
+            const other = c.team.find((_, i) => i !== c.active);
+            b.hidden = !other;
+            b.disabled = !canSwap(c);
+            hint.textContent = other ? `${CREATURES[other.id].name} ${'●'.repeat(other.resolve)}` : '';
+          }
+        }
+        ctMoves.hidden = over;
+        $('ct-end').hidden = !over;
+        $('ct-again').hidden = c.over === 'won' && !run.practice;
+        $('ct-again').querySelector('b')!.textContent = c.over === 'won' ? 'Best of three?' : 'Go again';
+        $('ct-done').querySelector('b')!.textContent = c.over === 'won' && !run.practice ? 'Take the badge' : 'Leave';
+        if (run.beat !== ctBeat) {
+          if (run.beat > 0) animate(run.events);
+          else (over ? $('ct-done') : moveButtons[0]).focus({ preventScroll: true });
+          ctBeat = run.beat;
+        }
+      });
+
+      // Echo: play the rings when asked, then wait.
+      const ec = s.mode === 'echo' ? s.echo : null;
+      const ecKey = ec ? `${ec.play}|${ec.state}|${ec.given.length}|${ec.round}` : '';
+      set('echo', ecKey, () => {
+        echoEl.hidden = !ec;
+        if (!ec) {
+          echoPlayed = -1;
+          echoRun += 1;
+          return;
+        }
+        if (!$('echo-pic').childElementCount) portraitInto($('echo-pic'), 'reedling', 'ready', 240);
+        $('echo-round').textContent = ec.state === 'done' ? 'Reedling joins you' : `Round ${ec.round + 1} of 3`;
+        $('echo-text').textContent = ec.text;
+        $('echo-given').textContent = ec.state === 'done' ? '' : ec.rings.map((_, i) => (i < ec.given.length ? ['●', '◆', '▲'][ec.given[i]] : '·')).join(' ');
+        for (const b of padButtons) b.disabled = ec.state !== 'reply';
+        $('echo-pads').hidden = ec.state === 'done';
+        $<HTMLButtonElement>('echo-again').hidden = ec.state === 'done';
+        $<HTMLButtonElement>('echo-again').disabled = ec.state !== 'reply';
+        $('echo-leave').textContent = ec.state === 'done' ? 'Hello, you' : 'Not now';
+        $('echo-leave').classList.toggle('primary', ec.state === 'done');
+        if (ec.state === 'listen' && ec.play !== echoPlayed) {
+          echoPlayed = ec.play;
+          const run = ++echoRun;
+          // It slows down for anyone finding it hard.
+          const gap = ec.misses > 2 ? 760 : 520;
+          ec.rings.forEach((pad, i) =>
+            window.setTimeout(() => {
+              if (run !== echoRun) return;
+              flash(pad, gap * 0.7);
+              h.ring(pad);
+            }, 650 + i * gap),
+          );
+          window.setTimeout(() => run === echoRun && h.onEchoHeard(), 650 + ec.rings.length * gap);
+        }
+        if (ec.state === 'done') $('echo-leave').focus({ preventScroll: true });
       });
 
       // Shops: the tailor and Body & Paint.
@@ -344,7 +622,7 @@ export function createHud(h: HudHandlers): Hud {
       toastTimer = window.setTimeout(() => (toastEl.hidden = true), seconds * 1000);
     },
 
-    showSheet(info, progress) {
+    showSheet(info, progress, keep = false) {
       $('sheet-eyebrow').textContent = info.eyebrow;
       $('sheet-title').textContent = info.title;
       $('sheet-lede').textContent = info.lede;
@@ -361,10 +639,15 @@ export function createHud(h: HudHandlers): Hud {
           return [dt, dd];
         }),
       );
+      $('crew-cards').replaceChildren(...crewCards(progress, h.onTeam));
+      $('crew-note').textContent = progress.roster.length > 2 ? 'Two can ride along at a time. Tap to swap.' : progress.roster.length === 2 ? 'Two can ride along at a time.' : 'Just you and the moth, so far.';
       $('new-game-confirm').hidden = true;
       $('new-game-btn').hidden = false;
       sheet.hidden = false;
-      resumeBtn.focus({ preventScroll: true });
+      if (!keep) {
+        sheet.scrollTop = 0;
+        resumeBtn.focus({ preventScroll: true });
+      }
     },
 
     hideSheet() {

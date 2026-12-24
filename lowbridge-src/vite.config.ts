@@ -13,15 +13,16 @@ function buildId(): string {
     const dirty = execSync('git status --porcelain -- .', { stdio: ['ignore', 'pipe', 'ignore'] })
       .toString()
       .trim();
-    return `m2fp-${day}-${hash}${dirty ? '-dirty' : ''}`;
+    return `ch1-${day}-${hash}${dirty ? '-dirty' : ''}`;
   } catch {
-    return `m2fp-${day}-local`;
+    return `ch1-${day}-local`;
   }
 }
 
 const BUILD_ID = buildId();
 
 /** Public files the service worker caches alongside the bundle. */
+// share.jpg is only for link previews, so it isn't cached.
 const PUBLIC_FILES = ['./index.html', './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 
 /**

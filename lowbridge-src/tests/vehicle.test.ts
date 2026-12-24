@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { NO_INPUT } from '../src/rules/controls.ts';
+import { harness, run as runFor } from './helpers.ts';
 import type { VehicleState, VehicleWorld } from '../src/rules/vehicle.ts';
 import { NO_CONTROLS, VAN, stepVehicle } from '../src/rules/vehicle.ts';
 
@@ -68,4 +70,48 @@ test('the pavement slows the van to a crawl', () => {
   const v = van({ speed: VAN.maxForward });
   run(v, 1, { throttle: 1, steer: 0, brake: false }, kerb);
   assert.equal(v.speed, VAN.pavementMax);
+});
+
+// Steering A backs up when the pad is pulled behind the van, so this promise is steering C's.
+test('facing the wrong way, asked to go the other: the van turns itself round, on every wide road', () => {
+  const T = 16;
+  let tried = 0;
+  for (const road of harness().s.map.roads) {
+    const r = road.rect;
+    if (r.w * T < 260 || r.w < r.h) continue;
+    for (let x = r.x * T + 40; x < (r.x + r.w) * T - 190; x += 60) {
+      const { s } = harness();
+      s.locomotion = 'van';
+      Object.assign(s.van, { x, y: (r.y + r.h / 2) * T + 12, heading: Math.PI, speed: 0 });
+      runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 7);
+      const off = Math.abs(Math.atan2(Math.sin(s.van.heading), Math.cos(s.van.heading)));
+      assert.ok(off < 0.35, `${road.id} from ${x}: still ${off.toFixed(2)} rad off, at ${s.van.x.toFixed(0)},${s.van.y.toFixed(0)}`);
+      tried++;
+    }
+  }
+  assert.ok(tried > 25, `only ${tried} starts tried`);
+});
+
+test('driving straight at a wall still just stops there, and Reverse always wins', () => {
+  const { s } = harness();
+  s.locomotion = 'van';
+  Object.assign(s.van, { x: 150, y: 620, heading: Math.PI, speed: 0 });
+  runFor(s, { ...NO_INPUT, padX: -1, goButton: 1 }, 4);
+  const x = s.van.x;
+  runFor(s, { ...NO_INPUT, padX: -1, goButton: 1 }, 2);
+  assert.ok(Math.abs(s.van.x - x) < 1.5, 'no bouncing off the wall');
+  runFor(s, { ...NO_INPUT, brake: true }, 1);
+  assert.ok(s.van.x > x + 10);
+});
+
+test('a shoulder clipped on a lamp post slides past; a square hit still stops the van', () => {
+  const { s } = harness();
+  s.locomotion = 'van';
+  // The lamp at (200, 422) just catches the van's left shoulder.
+  Object.assign(s.van, { x: 160, y: 432, heading: 0, speed: 50 });
+  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 2);
+  assert.ok(s.van.x > 235, `ended at ${s.van.x.toFixed(0)}`);
+  Object.assign(s.van, { x: 160, y: 422, heading: 0, speed: 50 });
+  runFor(s, { ...NO_INPUT, padX: 1, goButton: 1 }, 1);
+  assert.ok(s.van.x < 200, 'head on is head on');
 });

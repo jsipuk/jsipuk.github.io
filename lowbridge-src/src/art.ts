@@ -531,90 +531,142 @@ export function drawCrab(): HTMLCanvasElement {
   return c;
 }
 
-/**
- * Large two-tone portrait for the encounter: the crab under its bottle cap,
- * claws raised (keep away) or lowered (calm). Drawn at display size in CSS px.
- */
-export function drawCrabPortrait(pose: 'raised_claws' | 'claws_lowered', size = 220): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  c.width = size * dpr;
-  c.height = size * dpr;
-  c.style.width = `${size}px`;
-  c.style.height = `${size}px`;
-  const g = c.getContext('2d')!;
-  g.scale(dpr, dpr);
-  const ink = '#11201f';
-  const tone = pose === 'raised_claws' ? '#e8a33c' : '#9fd3c7';
-  g.fillStyle = tone;
-  g.fillRect(0, 0, size, size);
-  g.fillStyle = ink;
-  const cx = size / 2;
-  const cy = size * 0.6;
-  const r = size * 0.26;
-  // Legs.
-  g.lineWidth = size * 0.03;
-  g.strokeStyle = ink;
-  g.lineCap = 'round';
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      g.beginPath();
-      g.moveTo(cx + side * r * 0.7, cy + r * 0.1 + i * r * 0.22);
-      g.lineTo(cx + side * r * 1.35, cy + r * 0.35 + i * r * 0.3);
-      g.stroke();
-    }
+/** Ada Marsh, market porter: brown coat, brass buttons, flat cap, seen from above facing south. */
+export function drawPorter(): HTMLCanvasElement {
+  const [c, g] = canvas(20, 18);
+  g.translate(10, 9);
+  g.fillStyle = 'rgba(0,0,0,0.4)';
+  g.beginPath();
+  g.ellipse(1, 1.4, 7, 5, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#7b5a3c';
+  g.beginPath();
+  g.ellipse(0, 0, 6.8, 4.6, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#5c4029';
+  g.fillRect(-0.6, -1, 1.2, 5.4);
+  g.fillStyle = '#e3b34a';
+  for (const y of [1, 2.8]) {
+    g.fillRect(-1.8, y, 1, 1);
+    g.fillRect(0.9, y, 1, 1);
   }
-  // Claws.
-  const claw = (side: number) => {
-    const raised = pose === 'raised_claws';
-    const ax = cx + side * r * 0.9;
-    const ay = cy - r * 0.2;
-    const bx = cx + side * r * (raised ? 1.25 : 1.45);
-    const by = raised ? cy - r * 1.35 : cy + r * 0.25;
-    g.lineWidth = size * 0.045;
+  g.fillStyle = '#d9b48c';
+  g.beginPath();
+  g.ellipse(0, 1.4, 1.9, 1.3, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#39444a';
+  g.beginPath();
+  g.ellipse(0, -0.8, 3, 2.7, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#262e33';
+  g.beginPath();
+  g.ellipse(0, 1.1, 2.4, 0.9, 0, 0, 7);
+  g.fill();
+  return c;
+}
+
+/** The small creatures as they look on the street. */
+export function drawSmall(who: 'reedling' | 'dolly' | 'barrowby'): HTMLCanvasElement {
+  const [c, g] = canvas(22, 16);
+  g.translate(11, 8);
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  g.beginPath();
+  g.ellipse(0.8, 1.4, who === 'reedling' ? 4 : 8, who === 'reedling' ? 2.6 : 4.4, 0, 0, 7);
+  g.fill();
+  const dot = (x: number, y: number, rx: number, ry: number, colour: string) => {
+    g.fillStyle = colour;
     g.beginPath();
-    g.moveTo(ax, ay);
-    g.lineTo(bx, by);
-    g.stroke();
-    g.beginPath();
-    g.ellipse(bx, by, r * 0.32, r * 0.22, raised ? side * -0.5 : side * 0.3, 0, Math.PI * 2);
+    g.ellipse(x, y, rx, ry, 0, 0, 7);
     g.fill();
-    g.fillStyle = tone;
-    g.beginPath();
-    g.moveTo(bx, by);
-    g.lineTo(bx + side * r * 0.35, by + (raised ? -r * 0.12 : r * 0.12));
-    g.lineTo(bx + side * r * 0.1, by + (raised ? -r * 0.28 : r * 0.28));
-    g.closePath();
-    g.fill();
-    g.fillStyle = ink;
   };
-  claw(-1);
-  claw(1);
-  // The bottle-cap shell with its crimped edge.
-  g.beginPath();
-  for (let i = 0; i <= 42; i++) {
-    const a = (i / 42) * Math.PI * 2;
-    const rr = i % 2 ? r : r * 1.08;
-    g.lineTo(cx + Math.cos(a) * rr, cy - r * 0.15 + Math.sin(a) * rr * 0.62);
+  if (who === 'reedling') {
+    dot(0, 0, 3.6, 2.4, '#8fae6a');
+    dot(3.2, -0.2, 2, 1.8, '#a9c57f');
+    g.fillStyle = '#e39b3d';
+    g.fillRect(4.8, -0.9, 2.2, 1.5);
+    g.fillStyle = '#7c4f2c';
+    g.fillRect(-6, -0.7, 3, 1.4);
+  } else if (who === 'dolly') {
+    g.fillStyle = '#3f6f8f';
+    g.fillRect(-9, -3.4, 10, 1.2);
+    g.fillRect(-9, 2.2, 10, 1.2);
+    for (const x of [-8, -5, -2]) g.fillRect(x, -3, 0.9, 6);
+    dot(1, 0, 6, 2.6, '#a85a30');
+    dot(7, 0, 2.6, 2.2, '#6b3a5e');
+    dot(9, 0, 1.4, 1.1, '#f2dfbd');
+  } else {
+    dot(0, 0, 8, 5, '#6f8056');
+    dot(8.6, 0, 2.4, 2, '#93a676');
+    g.fillStyle = '#c0935a';
+    g.fillRect(-6, -4, 6, 7.6);
+    g.fillStyle = '#b98650';
+    g.fillRect(0.4, -3.4, 5.4, 6.8);
+    g.fillStyle = '#cfa468';
+    g.fillRect(-3.2, -2.4, 6, 4.8);
+    dot(-1, 0, 1, 1, '#c8372d');
+    dot(1.2, 0.4, 1, 1, '#e0a63a');
   }
-  g.closePath();
-  g.fill();
-  g.fillStyle = tone;
+  return c;
+}
+
+/** An old warning lamp of the flood circuit, unlit. */
+export function drawFloodLamp(): HTMLCanvasElement {
+  const [c, g] = canvas(16, 18);
+  g.translate(8, 9);
+  g.fillStyle = 'rgba(0,0,0,0.45)';
+  g.fillRect(-4, -2, 11, 8);
+  g.fillStyle = '#e8c25a';
+  g.fillRect(-5, -4, 10, 8);
+  g.fillStyle = '#1b2022';
+  for (let i = -5; i < 5; i += 4) g.fillRect(i, -4, 2, 8);
+  g.fillStyle = '#30383b';
   g.beginPath();
-  g.ellipse(cx, cy - r * 0.25, r * 0.62, r * 0.32, 0, 0, Math.PI * 2);
+  g.arc(0, 0, 4.4, 0, 7);
   g.fill();
-  // Eyes on stalks.
-  g.fillStyle = ink;
-  for (const side of [-1, 1]) {
-    g.lineWidth = size * 0.02;
-    g.beginPath();
-    g.moveTo(cx + side * r * 0.25, cy - r * 0.55);
-    g.lineTo(cx + side * r * 0.32, cy - r * 0.95);
-    g.stroke();
-    g.beginPath();
-    g.arc(cx + side * r * 0.32, cy - r * 0.98, size * 0.028, 0, Math.PI * 2);
-    g.fill();
+  g.fillStyle = '#7a3128';
+  g.beginPath();
+  g.arc(0, 0, 3.1, 0, 7);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.beginPath();
+  g.arc(-1, -1.1, 0.9, 0, 7);
+  g.fill();
+  return c;
+}
+
+export function drawParcel(): HTMLCanvasElement {
+  const [c, g] = canvas(10, 9);
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  g.fillRect(1.6, 1.8, 8, 7);
+  g.fillStyle = '#c99a5e';
+  g.fillRect(0.6, 0.6, 8, 7);
+  g.fillStyle = '#e9d9b0';
+  g.fillRect(3.8, 0.6, 1.6, 7);
+  g.fillRect(0.6, 3.4, 8, 1.4);
+  return c;
+}
+
+/** Roof over the goods tunnel, drawn above the traffic. */
+export function drawTunnelRoof(w: number, h: number): HTMLCanvasElement {
+  const [c, g] = canvas(w, h);
+  g.fillStyle = '#33424a';
+  g.fillRect(0, 0, w, h);
+  for (let y = 2; y < h; y += 4) {
+    g.fillStyle = 'rgba(0,0,0,0.2)';
+    g.fillRect(0, y, w, 0.8);
   }
+  g.fillStyle = 'rgba(220,235,240,0.22)';
+  g.fillRect(0, h / 2 - 1, w, 2);
+  g.fillStyle = 'rgba(0,0,0,0.5)';
+  g.fillRect(0, h - 4, w, 4);
+  g.fillStyle = '#59686e';
+  g.fillRect(0, 0, w, 2.4);
+  g.fillStyle = 'rgba(244,236,212,0.6)';
+  g.font = '800 17px "Barlow Condensed", "Arial Narrow", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('GOODS', w / 2, h * 0.28);
+  g.fillText('TUNNEL', w / 2, h * 0.72);
   return c;
 }
 

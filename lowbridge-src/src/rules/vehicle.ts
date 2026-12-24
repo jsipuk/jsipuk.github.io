@@ -110,6 +110,8 @@ export interface VehicleStepResult {
 }
 
 const STOP_EPS = 4;
+/** px per second sideways when a shoulder slips past something it only just caught. */
+const SLIP_SPEED = 80;
 
 export function stepVehicle(
   spec: VehicleSpec,
@@ -160,6 +162,23 @@ export function stepVehicle(
     v.heading = nh;
     v.speed = speed;
     v.contact = false;
+    return { bump };
+  }
+
+  // A shoulder caught on a lamp post or the corner of a wall: ease sideways past it, over a few steps.
+  const side = { x: -Math.sin(nh), y: Math.cos(nh) };
+  for (const off of [0.8, -0.8, 1.6, -1.6, 2.6, -2.6, 3.6, -3.6, 4.6, -4.6, 5.5, -5.5]) {
+    if (hits(nx + side.x * off, ny + side.y * off, nh)) continue;
+    const step = clamp(off, -SLIP_SPEED * dt, SLIP_SPEED * dt);
+    const clear = step === off;
+    const x = (clear ? nx : v.x) + side.x * step;
+    const y = (clear ? ny : v.y) + side.y * step;
+    if (hits(x, y, nh)) continue;
+    v.x = x;
+    v.y = y;
+    v.heading = nh;
+    v.speed = speed * 0.94;
+    v.contact = true;
     return { bump };
   }
 

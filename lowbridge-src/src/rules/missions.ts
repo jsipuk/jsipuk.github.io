@@ -77,7 +77,7 @@ export interface Tide {
   time: number;
 }
 
-export const TIDE = { seconds: 130, perLamp: 0.1, reach: 50, slow: 45, retryLevel: 0.2 };
+export const TIDE = { seconds: 105, perLamp: 0.1, reach: 50, slow: 45, retryLevel: 0.2 };
 
 export const createTide = (lit: FloodLampId[] = [], level = 0): Tide => ({ level, lit: [...lit], time: 0 });
 
@@ -97,6 +97,42 @@ export function stepTide(t: Tide, you: Vec, speed: number, dt: number): { lamp: 
     }
   }
   return { lamp, flooded: t.level >= 1 };
+}
+
+// ------------------------------------------------------------ three-point turn
+
+/**
+ * Help for a van with its nose against something while the driver is asking to go another
+ * way: it backs off, swinging round, then carries on. Pushing straight at a wall gets no help,
+ * and Brake/Reverse always overrides it.
+ */
+export interface Unstick {
+  /** Seconds spent going nowhere. */
+  held: number;
+  /** Seconds of backing-off left. */
+  back: number;
+}
+
+export const UNSTICK = { after: 0.22, back: 0.8, angle: 0.35 };
+
+/** Returns the steering to back off with, or null to drive normally. `nose` is how far round the driver wants to be. */
+export function stepUnstick(u: Unstick, asking: boolean, nose: number, speed: number, contact: boolean, dt: number): number | null {
+  if (!asking || Math.abs(nose) < UNSTICK.angle) {
+    u.held = 0;
+    u.back = 0;
+    return null;
+  }
+  if (u.back > 0) {
+    u.back -= dt;
+    // Backed into something as well: try forwards again from here.
+    if (contact && speed > -2 && u.back < UNSTICK.back - 0.25) u.back = 0;
+    return u.back > 0 ? Math.max(-1, Math.min(1, -nose / 0.45)) : null;
+  }
+  u.held = Math.abs(speed) < 5 && contact ? u.held + dt : 0;
+  if (u.held < UNSTICK.after) return null;
+  u.held = 0;
+  u.back = UNSTICK.back;
+  return Math.max(-1, Math.min(1, -nose / 0.45));
 }
 
 // ------------------------------------------------------------------- boost

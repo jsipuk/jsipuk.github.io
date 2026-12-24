@@ -30,10 +30,10 @@ import type { RawInput, SteeringPreset } from './controls.ts';
 import { NO_INPUT, vehicleControls, walkVector } from './controls.ts';
 import type { Door, Par } from './daily.ts';
 import { ALL_GATES, COUNT_IN, DROPS, DROP_REACH, KNOCK_PENALTY, MEDALS, clock, medalFor, parFor, roundFor, shortDate } from './daily.ts';
-import type { Boost, Tail, Tide } from './missions.ts';
-import { BOOST, TIDE, createTail, createTide, signalAt, signalBars, stepBoost, stepTail, stepTide, waterEdge } from './missions.ts';
+import type { Boost, Tail, Tide, Unstick } from './missions.ts';
+import { BOOST, TIDE, createTail, createTide, signalAt, signalBars, stepBoost, stepTail, stepTide, stepUnstick, waterEdge } from './missions.ts';
 import type { Vec } from './math.ts';
-import { distanceToBox, forward, pointInRect, rightOf } from './math.ts';
+import { angleDiff, distanceToBox, forward, pointInRect, rightOf } from './math.ts';
 import type { StreetMap } from './map.ts';
 import { Surface, gapToRect, isBlocked, surfaceAt } from './map.ts';
 import type { EncounterAction, GameEvent, Progress, Result, Stats, StylePart } from './progress.ts';
@@ -59,6 +59,7 @@ import {
   newlyUnlocked,
   noticeMachine,
   quickStep,
+  setTeam,
   startEncounter,
   startQuick,
   stepVerb,
@@ -226,6 +227,7 @@ export interface Session {
   tide: Tide | null;
   daily: DailyRun | null;
   boost: Boost;
+  unstick: Unstick;
   /** Knocks a breakable load has left, and when it can next be knocked. */
   glass: number;
   glassReadyAt: number;
@@ -313,6 +315,7 @@ export function createSession(
     tide: null,
     daily: null,
     boost: { charge: 1, on: false },
+    unstick: { held: 0, back: 0 },
     glass: 3,
     glassReadyAt: 0,
     signal: 0,
@@ -1055,6 +1058,12 @@ export async function shopChoose(s: Session, part: StylePart, id: string): Promi
   await transition(s, `style:${part}`, (p) => setStyle(p, part, id));
 }
 
+/** Choose who rides along, from the menu. */
+export async function chooseTeam(s: Session, team: CreatureId[]): Promise<void> {
+  if (s.mode !== 'paused') return;
+  await transition(s, 'team', (p) => setTeam(p, team));
+}
+
 export function shopClose(s: Session): void {
   if (s.mode !== 'shop') return;
   if (s.shop === 'paint') s.bayUsed = true;
@@ -1494,7 +1503,11 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
   const d = driving(s);
   if (d) {
     const which = s.locomotion as 'van' | 'express';
-    const controls = vehicleControls(raw, s.preset, d.state.heading, d.state.speed);
+    let controls = vehicleControls(raw, s.preset, d.state.heading, d.state.speed);
+    const asking = Math.hypot(raw.padX, raw.padY) > 0.4 && controls.throttle > 0 && !raw.brake;
+    const nose = asking ? angleDiff(Math.atan2(raw.padY, raw.padX), d.state.heading) : 0;
+    const swing = stepUnstick(s.unstick, asking, nose, d.state.speed, d.state.contact, dt);
+    if (swing !== null) controls = { throttle: 0, steer: swing, brake: true };
     const speedBefore = d.state.speed;
     const boosting = s.boost.on;
     stepBoost(s.boost, raw.boost === true, boostFitted(s) && d.state.speed > 8, dt);
@@ -1652,7 +1665,7 @@ export function objective(s: Session): Objective {
     const b = BEATS[sh.lead];
     return { text: `Next call: ${b.name} · about ${b.minutes} min · Pause → Dispatch`, target: null };
   }
-  return { text: 'Free roam', target: null };
+  return { text: hasFlag(s.progress, 'riverside_complete') ? 'Free roam · Daily Round and rematches on the board' : 'Free roam', target: null };
 }
 
 /** Where the current story or quick-job step happens, for a street pin. */

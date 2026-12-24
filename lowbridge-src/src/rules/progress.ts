@@ -443,6 +443,9 @@ export function completeStep(p: Progress, answer: SymbolId[] = []): Result {
     for (const c of next.team) next.guide[c] = Array.from(new Set([...(next.guide[c] ?? []), 'contest_cue']));
     events.push({ type: 'contest_won', captain: 'ada', first: true });
   }
+  if (step.kind === 'reveal') {
+    next.guide.wickwing = Array.from(new Set([...(next.guide.wickwing ?? []), 'field_use']));
+  }
   if (step.kind === 'listen' && next.roster.includes('reedling')) {
     next.guide.reedling = Array.from(new Set([...(next.guide.reedling ?? []), 'field_use']));
   }

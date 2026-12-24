@@ -20,6 +20,8 @@ export interface TitleArt {
   start(): void;
   stop(): void;
   setVan(body: string, stripe: string): void;
+  /** 'finale': the rain has stopped, the lamps are lit and everyone is up on the bridge. */
+  setScene(scene: 'title' | 'finale'): void;
 }
 
 export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean): TitleArt {
@@ -34,6 +36,7 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
   let water = 0;
   let deck = 0;
   let last = 0;
+  let scene: 'title' | 'finale' = 'title';
   let van = { body: '#e6dcc0', stripe: '#2f7f7a' };
   const drops = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random(), v: 0.7 + Math.random() * 0.8 }));
 
@@ -284,6 +287,8 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     const calm = still();
     g.drawImage(back, 0, 0, W, H);
 
+    const finale = scene === 'finale';
+    if (finale) stars(t, calm);
     // Windows, and what the river makes of them.
     for (const l of lights) {
       if (!calm && l.rate && Math.random() < l.rate * dt) l.on = l.on ? 0 : 1;
@@ -305,12 +310,19 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     // The van crosses, waits its turn off-screen, and comes back the other way.
     const period = 26;
     const phase = (t % period) / period;
-    const k = calm ? 0.36 : phase < 0.5 ? phase * 2 : 2 - phase * 2;
+    const k = finale ? 0.52 : calm ? 0.36 : phase < 0.5 ? phase * 2 : 2 - phase * 2;
     const x = -U * 26 + k * (W + U * 52);
-    drawVan(x, deck - U * 1.05, calm ? 0 : t, calm || phase < 0.5 ? 1 : -1);
-    // Parapet passes in front of its wheels.
+    drawVan(x, deck - U * 1.05, calm || finale ? 0 : t, finale || calm || phase < 0.5 ? 1 : -1);
+    if (finale) crowd(t, calm, x);
+    // Parapet passes in front of its wheels, and everyone's knees.
     g.fillStyle = '#0d2128';
-    g.fillRect(x - U * 6, deck - U * 1.05, U * 12, U * 1.05);
+    g.fillRect(finale ? 0 : x - U * 6, deck - U * 1.05, finale ? W : U * 12, U * 1.05);
+    if (finale) {
+      g.fillStyle = '#17323a';
+      g.fillRect(0, deck - U * 1.4, W, U * 0.35);
+      reedlings(t, calm);
+      return;
+    }
 
     // The ferry's lamp out on the water.
     const fx = W * 0.3 + (calm ? 0 : Math.sin(t * 0.07) * W * 0.1);
@@ -362,6 +374,146 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     }
   }
 
+  /** Clear at last: stars, and the four old lamps burning along the bank. */
+  function stars(t: number, calm: boolean): void {
+    for (let i = 0; i < 70; i++) {
+      const x = ((i * 739) % 1009) / 1009 * W;
+      const y = (((i * 383) % 617) / 617) * H * 0.42;
+      g.globalAlpha = calm ? 0.6 : 0.35 + 0.35 * Math.sin(t * 1.4 + i * 2.1);
+      g.fillStyle = '#eef6f2';
+      g.fillRect(x, y, i % 9 ? 1.2 : 2, i % 9 ? 1.2 : 2);
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) {
+      const x = W * (0.13 + i * 0.25);
+      const y = water - U * 1.2;
+      const lit = calm ? 0.8 : 0.55 + 0.4 * Math.abs(Math.sin(t * 1.9 + i * 0.8));
+      const glow = g.createRadialGradient(x, y, 0, x, y, U * 10);
+      glow.addColorStop(0, `rgba(255, 176, 70, ${0.85 * lit})`);
+      glow.addColorStop(0.3, `rgba(255, 150, 50, ${0.25 * lit})`);
+      glow.addColorStop(1, 'rgba(255, 140, 40, 0)');
+      g.fillStyle = glow;
+      g.fillRect(x - U * 10, y - U * 10, U * 20, U * 20);
+      g.fillStyle = '#fff0c4';
+      g.beginPath();
+      g.arc(x, y, U * 0.55, 0, TAU);
+      g.fill();
+      g.fillStyle = `rgba(255, 180, 90, ${0.3 * lit})`;
+      for (let r = 0; r < 7; r++) g.fillRect(x - U * (1.1 - r * 0.1) + (calm ? 0 : Math.sin(t * 2 + r) * U * 0.4), water + U * (0.8 + r * 1.1), U * (2.2 - r * 0.2), U * 0.3);
+    }
+  }
+
+  /** The whole of Riverside in its pyjamas, seen over the parapet. */
+  function crowd(t: number, calm: boolean, vanX: number): void {
+    const COATS = ['#8a4b5e', '#4f7a86', '#c9a15a', '#5f7d55', '#a85a3c', '#6d6a94', '#c7b893', '#3f6f6a'];
+    const SKIN = ['#e3b994', '#b9835a', '#8a5a3c', '#f0cfae', '#6e452d'];
+    const step = U * 2.7;
+    let i = 0;
+    for (let x = U * 1.4; x < W; x += step, i++) {
+      if (Math.abs(x - vanX) < U * 5.4) continue;
+      const h = U * (3.9 + ((i * 37) % 11) * 0.11) * (i % 7 === 3 ? 0.68 : 1);
+      const sway = calm ? 0 : Math.sin(t * 1.3 + i * 1.7) * U * 0.12;
+      const foot = deck - U * 0.6;
+      const top = foot - h;
+      const coat = COATS[(i * 5) % COATS.length];
+      g.fillStyle = coat;
+      g.beginPath();
+      g.moveTo(x - U * 0.95 + sway * 0.4, foot);
+      g.lineTo(x - U * 0.72 + sway, top + U * 1.5);
+      g.quadraticCurveTo(x + sway, top + U * 0.85, x + U * 0.72 + sway, top + U * 1.5);
+      g.lineTo(x + U * 0.95 + sway * 0.4, foot);
+      g.fill();
+      if (i % 3 !== 1) {
+        // Stripes: definitely pyjamas.
+        g.fillStyle = 'rgba(255, 245, 225, 0.34)';
+        for (let s = -1; s <= 1; s++) g.fillRect(x + s * U * 0.44 + sway - U * 0.08, top + U * 1.4, U * 0.16, foot - top - U * 1.4);
+      }
+      g.fillStyle = SKIN[(i * 3) % SKIN.length];
+      g.beginPath();
+      g.arc(x + sway, top + U * 0.62, U * 0.6, 0, TAU);
+      g.fill();
+      g.fillStyle = ['#2a1d18', '#6b4a34', '#c8c4b8', '#a8532e', '#b5473a'][(i * 7) % 5];
+      g.beginPath();
+      g.arc(x + sway, top + U * 0.46, U * 0.62, Math.PI, TAU);
+      g.fill();
+      // A few arms up.
+      if (i % 4 === 0) {
+        const wave = calm ? 0.4 : Math.sin(t * 5 + i) * 0.5;
+        g.strokeStyle = coat;
+        g.lineWidth = U * 0.42;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x + U * 0.6 + sway, top + U * 1.7);
+        g.lineTo(x + U * (1.1 + wave * 0.5) + sway, top + U * 0.1);
+        g.stroke();
+      }
+      const holds = i % 9;
+      if (holds === 2) {
+        // Mo's flask.
+        g.fillStyle = '#d6dde0';
+        g.fillRect(x + U * 0.7 + sway, top + U * 2, U * 0.4, U * 0.9);
+      } else if (holds === 5) {
+        // The takings, in a bucket.
+        g.fillStyle = '#9aa7ab';
+        g.fillRect(x - U * 0.5 + sway, foot - U * 1.7, U, U * 0.9);
+        g.fillStyle = '#e8c25a';
+        g.fillRect(x - U * 0.45 + sway, foot - U * 1.85, U * 0.9, U * 0.25);
+      } else if (holds === 7) {
+        // Barrowby, carried, against his will.
+        g.fillStyle = '#6f8056';
+        g.beginPath();
+        g.ellipse(x + sway, foot - U * 1.7, U * 1.15, U * 0.55, 0, 0, TAU);
+        g.fill();
+        g.fillStyle = '#c0935a';
+        g.fillRect(x - U * 0.75 + sway, foot - U * 2.7, U * 1.5, U * 0.85);
+      }
+    }
+  }
+
+  /** Along the near bank, ringing the all-clear one after another. */
+  function reedlings(t: number, calm: boolean): void {
+    const n = Math.max(5, Math.floor(W / (U * 9)));
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n) * W;
+      const y = H - U * (1.6 + (i % 2) * 0.9);
+      const mine = !calm && Math.floor(t * 3.2) % (n + 3) === i;
+      const hop = mine ? U * 0.4 : 0;
+      g.fillStyle = '#86a563';
+      g.beginPath();
+      g.ellipse(x, y - hop, U * 1.05, U * 0.78, 0, 0, TAU);
+      g.fill();
+      g.beginPath();
+      g.arc(x + U * 0.85, y - U * 0.8 - hop, U * 0.6, 0, TAU);
+      g.fill();
+      g.fillStyle = '#e39b3d';
+      g.beginPath();
+      g.moveTo(x + U * 1.3, y - U * 1.05 - hop);
+      g.lineTo(x + U * 2.1, y - U * 1.35 - hop);
+      g.lineTo(x + U * 2.1, y - U * 0.4 - hop);
+      g.lineTo(x + U * 1.3, y - U * 0.6 - hop);
+      g.fill();
+      g.fillStyle = '#10181a';
+      g.beginPath();
+      g.arc(x + U, y - U * 0.92 - hop, U * 0.13, 0, TAU);
+      g.fill();
+      g.strokeStyle = '#7c4f2c';
+      g.lineWidth = U * 0.4;
+      g.beginPath();
+      g.moveTo(x - U * 0.9, y - hop);
+      g.lineTo(x - U * 1.4, y - U * 1.6 - hop);
+      g.stroke();
+      if (mine || calm) {
+        g.strokeStyle = 'rgba(255, 233, 168, 0.75)';
+        g.lineWidth = 1.6;
+        for (const r of [0.8, 1.5]) {
+          g.beginPath();
+          g.arc(x + U * 2.2, y - U * 0.9 - hop, U * r, -0.8, 0.8);
+          g.stroke();
+        }
+      }
+    }
+  }
+
   const onResize = () => {
     if (!running) return;
     layout();
@@ -383,6 +535,9 @@ export function createTitleArt(canvas: HTMLCanvasElement, still: () => boolean):
     },
     setVan(body, stripe) {
       van = { body, stripe };
+    },
+    setScene(s) {
+      scene = s;
     },
   };
 }

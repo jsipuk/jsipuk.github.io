@@ -298,3 +298,51 @@ The Claude app's own top bar and side strips stay; a page can't remove them. Ful
 **Correction, same evening.** The new `storage` log shows two later phone sessions in the Claude app saving to the phone's own IndexedDB (`where: device`, "Welcome back", revision 25). So the first red bar was a one-off storage error, not a blanket block. Saves now reconnect and retry once on a storage error before the red bar shows (tested with a dropped connection: one drop saves, two in a row fails). The probe and the host slot stay as a safety net.
 
 **Unlock toasts for story moments.** The owner's session delivered to Nell, which unlocks the plum jacket and plum van paint, but no "New in the shops" toast appeared: only free-play counts announced unlocks. Every saved change now compares looks before and after and announces anything new, named by what it is ("Market plum jacket", "Market plum van paint").
+
+## M3 record • chapter one complete (T13–T14, December 2026)
+
+The owner's brief: "build the game out into a real usable sharable gaming experience." Chapter one is Riverside's three shifts with an ending of its own, so what is shared is a whole thing rather than the start of one.
+
+### The save that vanished
+
+On 24 December the owner opened the game after a month away and the log read `welcome: new, revision 0`; in November the save was at revision 47+. iPhone clears a site's storage after about seven days without a visit. For a game built round "leaving for a week costs nothing" this was the worst defect in the project.
+
+| Protection | Where |
+| --- | --- |
+| Ask for persistent storage at the first Start. Installed to the Home Screen, iPhone keeps it. | Everywhere |
+| A second copy of each save with the host page, soon after progress and at most once a minute for position. If the local save is gone, or barely started, the copy comes back and the title says so. | claude.ai test page |
+| "Send save link": the save, compressed, after the `#` of the address, which browsers never send to a server. Opening it offers to load that save. | jsip.uk and local |
+| A note in Your save explaining the seven-day rule, shown only when nothing else protects the save. | jsip.uk in Safari |
+
+"New game" remembers which game was put away, so its copy isn't brought back. Rules in `src/rules/backup.ts`.
+
+### Story: decisions where the build differs from or fills in the spec
+
+| Beat | Built | Note |
+| --- | --- | --- |
+| Q05 Empty till | See Nell; tail a painted coin that bolts if crowded and is lost if you fall behind; open the service door; look at the heap. | The stair is a real passage through the terrace for walkers, not a teleport. Clatterjack lifts the latch; without him Wickwing reads the key safe. |
+| Q06F / Q06M Fair's fair | Drive glass across town: three hard knocks and it is back to the depot for another. | The "neutral amends dispatch". Goes to whichever crew missed the battery, +1 trust, and lights their end of the quay too, so both are lit from here. |
+| Q07 The answering | Ring back a Reedling's three-tone calls, three rounds. Mistakes only replay the round, slower after three. | Recruits Reedling. Shift two ends; Gaz tunes the van, so Boost works anywhere. |
+| Q08 Porter's rules | Ada's Dolly and Barrowby. The win is saved before it is shown. Rematch any time. | The Riverside mark is earned here rather than at the very end of the shift, because the tunnel it opens is needed next. |
+| Q09 Goods in | Three culverts with no pin and no arrow: Wickwing's glow, a ping and six bars say how near. | "Its glow brightens near anything that rings" was already in the guide. |
+| Q10 High water | Throw the switch, then stop by four lamps in any order while the river climbs over the quay, slowing anything in it. Flooded means towed back with lit lamps still lit. | 105 s from bed to market; each lamp buys back a tenth. The scripted driver takes about 35 s. |
+
+Contest rules follow docs/01 (three resolve, brace, guard-break, swap costs the turn, intents shown). Dim takes one off the next hit; Echo tricks a brace or a wind-up into falling over; a rival off balance takes double. `tests/contest.test.ts` searches every line of play: the starter alone can win; mashing Strike loses.
+
+### Daily Round
+
+Eight parcels for eight of eighteen doors, chosen by the date. Every gate in town stands open and the express car is out, so the round is identical whatever a player has unlocked. Parcels are thrown as the van passes within 38 px. One second per hard knock. Medal times scale with the shortest route; over 45 simulated days a careful driver gets silver on most and a quick one gold on just over half. Open from the title screen to someone who has never played. No streaks and no penalty for missing a day, as docs/03 asks. "Challenge a friend" shares the result as text.
+
+### Look and sound
+
+The street is repainted (`src/street-art.ts`): slate, tin and flat roofs, lit shopfronts spilling on wet stone, puddles, lamp reflections, road markings, all under a night grade. Rain, spray, brake lights and a camera that eases back at speed. An animated title picture, which returns for the finale with the whole town on the bridge. An original score played by small synths (`src/music.ts`), measured offline for level and clipping; nobody but the owner's ears can sign off how it sounds. Display lettering is Barlow Condensed under the Open Font Licence.
+
+### Other defects found and fixed
+
+- A tap that opened a card also pressed whatever button appeared under the finger: Ada's contest opened and closed in one tap. The click that follows a HUD tap is now swallowed.
+- The flood and the Daily Round re-planned every route on every frame; now about three times a second.
+
+### Pending
+
+Physical iPhone play of all of the above; five fresh players for the first job; the seven-day return test (T14), which now has a mechanism to pass it; the jsip.uk release.
+

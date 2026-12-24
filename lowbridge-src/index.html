@@ -6,8 +6,17 @@
     <meta name="theme-color" content="#0b1417" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="robots" content="noindex" />
     <title>Lowbridge After Dark</title>
+    <meta name="description" content="Drive nights in a British river town. Deliver, explore, befriend a crab under a bottle cap, and find out why the dead phones are ringing. A free browser game for phones." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Lowbridge After Dark" />
+    <meta property="og:description" content="Night courier in a British river town. One van, eight parcels, the same round for everyone today. Beat my time." />
+    <meta property="og:url" content="https://jsip.uk/lowbridge/" />
+    <meta property="og:image" content="https://jsip.uk/lowbridge/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A cream van crosses a low stone bridge in the rain, the lit windows of Lowbridge behind it." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -26,6 +35,7 @@
       <button class="hud-btn" id="pause-btn" type="button" tabindex="-1" aria-label="Menu (pauses the game)">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
       </button>
+      <p class="tip touch-only" id="tip" hidden></p>
       <div class="caption" id="caption" role="status" aria-live="polite" hidden></div>
       <div class="heat" id="heat" role="status" aria-live="polite" hidden></div>
       <div class="savebar" id="savebar" role="alert" hidden>
@@ -41,6 +51,7 @@
       </div>
       <button class="hud-btn hold touch-only" id="go-btn" type="button" tabindex="-1">Go</button>
       <button class="hud-btn hold touch-only" id="brake-btn" type="button" tabindex="-1">Brake<br />Reverse</button>
+      <button class="hud-btn hold touch-only" id="boost-btn" type="button" tabindex="-1" hidden>Boost</button>
       <button class="hud-btn horn touch-only" id="horn-btn" type="button" tabindex="-1" aria-label="Horn">Horn</button>
       <button class="hud-btn act" id="act-btn" type="button" tabindex="-1" hidden>
         <span id="act-verb">Get in</span>
@@ -52,15 +63,19 @@
         <span><kbd>Space</kbd> brake/reverse</span>
         <span><kbd>E</kbd> act</span>
         <span><kbd>H</kbd> horn</span>
+        <span id="boost-key" hidden><kbd>B</kbd> boost</span>
         <span><kbd>Esc</kbd> pause</span>
       </div>
     </div>
+
+    <canvas class="finale-art" id="finale-art" aria-hidden="true" hidden></canvas>
 
     <div class="dialogue" id="prompt" role="dialog" aria-labelledby="prompt-title" hidden>
       <h2 class="prompt-title" id="prompt-title"></h2>
       <p class="dlg-speaker" id="prompt-speaker-row"><span id="prompt-speaker"></span> <small id="prompt-role"></small></p>
       <p class="dlg-text" id="prompt-line"></p>
       <p class="prompt-text" id="prompt-text"></p>
+      <div class="prompt-extra" id="prompt-extra" hidden></div>
       <div class="choices" id="prompt-choices"></div>
     </div>
 
@@ -75,6 +90,52 @@
           <button type="button" data-act="offer_washer">Offer washer</button>
           <button type="button" data-act="leave">Leave</button>
           <button type="button" class="primary" data-act="continue" hidden>Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="contest" id="contest" role="dialog" aria-labelledby="ct-title" hidden>
+      <h2 class="sr-only" id="ct-title">Contest with Ada</h2>
+      <div class="ct-stage" id="ct-stage">
+        <div class="ct-side you" id="ct-you">
+          <div class="ct-pic" id="ct-you-pic" aria-hidden="true"></div>
+          <p class="ct-name"><b id="ct-you-name"></b> <span class="pips" id="ct-you-pips"></span></p>
+        </div>
+        <div class="ct-intent" id="ct-intent"><span class="ct-glyph" id="ct-glyph" aria-hidden="true"></span><span><small>Coming next</small><b id="ct-intent-name"></b><span id="ct-intent-tip"></span></span></div>
+        <div class="ct-side them" id="ct-them">
+          <div class="ct-pic" id="ct-them-pic" aria-hidden="true"></div>
+          <p class="ct-name"><b id="ct-them-name"></b> <span class="pips" id="ct-them-pips"></span></p>
+        </div>
+      </div>
+      <p class="ct-text" id="ct-text" role="status" aria-live="polite"></p>
+      <div class="ct-moves" id="ct-moves">
+        <button type="button" data-move="strike"><b></b><small>Hits for 1</small></button>
+        <button type="button" data-move="special"><b></b><small></small></button>
+        <button type="button" data-move="brace"><b>Brace</b><small>Stops a strike</small></button>
+        <button type="button" data-move="swap"><b>Swap</b><small></small></button>
+        <button type="button" class="quiet" id="ct-leave"><b>Leave</b><small>Come back any time</small></button>
+      </div>
+      <div class="ct-moves" id="ct-end" hidden>
+        <button type="button" class="primary" id="ct-again"><b>Try again</b></button>
+        <button type="button" id="ct-done"><b>Leave</b></button>
+      </div>
+    </div>
+
+    <div class="echo" id="echo" role="dialog" aria-labelledby="echo-title" hidden>
+      <div class="echo-pic" id="echo-pic" aria-hidden="true"></div>
+      <div class="echo-body">
+        <p class="eyebrow" id="echo-round"></p>
+        <h2 id="echo-title">Ring it back</h2>
+        <p class="echo-text" id="echo-text" role="status" aria-live="polite"></p>
+        <div class="echo-pads" id="echo-pads">
+          <button type="button" data-pad="0"><span aria-hidden="true">●</span>Low</button>
+          <button type="button" data-pad="1"><span aria-hidden="true">◆</span>Middle</button>
+          <button type="button" data-pad="2"><span aria-hidden="true">▲</span>High</button>
+        </div>
+        <p class="echo-given" id="echo-given" aria-hidden="true"></p>
+        <div class="choices">
+          <button type="button" id="echo-again">Hear it again</button>
+          <button type="button" id="echo-leave">Not now</button>
         </div>
       </div>
     </div>
@@ -118,7 +179,15 @@
         <button class="primary" id="resume-btn" type="button">Start</button>
         <div class="row sheet-actions">
           <button type="button" id="board-btn">Dispatch board</button>
+          <button type="button" id="daily-btn">Daily Round</button>
+          <button type="button" id="daily-quit" hidden>Leave this round</button>
         </div>
+
+        <section class="crew" aria-labelledby="crew-title">
+          <h2 id="crew-title">Companions</h2>
+          <p class="note" id="crew-note">Two can ride along at a time.</p>
+          <div class="crew-cards" id="crew-cards"></div>
+        </section>
 
         <section class="journal" aria-labelledby="journal-title">
           <h2 id="journal-title">Journal</h2>

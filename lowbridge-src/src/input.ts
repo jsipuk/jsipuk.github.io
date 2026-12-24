@@ -31,6 +31,7 @@ const KEYS = {
   right: ['ArrowRight', 'KeyD'],
   brake: ['Space'],
   go: ['ShiftLeft', 'ShiftRight'],
+  boost: ['KeyB'],
 };
 const HELD_KEYS = new Set(Object.values(KEYS).flat());
 const PAD_TRAVEL = 52;
@@ -45,7 +46,7 @@ export function createInput(h: InputHandlers): Input {
   window.addEventListener('keydown', (e) => {
     h.onGesture();
     const target = e.target as HTMLElement | null;
-    const onControl = !!target?.closest?.('.sheet, .dialogue, .shop');
+    const onControl = !!target?.closest?.('.sheet, .dialogue, .shop, .contest, .echo, .title');
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       if (!e.repeat) h.onPauseToggle();
@@ -156,9 +157,25 @@ export function createInput(h: InputHandlers): Input {
   };
   const go = holdButton($('go-btn'));
   const brake = holdButton($('brake-btn'));
+  const boost = holdButton($('boost-btn'));
+
+  // One tap, one action. A tap can open a card, and the click that follows it would land
+  // on whatever button has just appeared under the finger. Swallow that click.
+  let lastTapAt = -1e9;
+  window.addEventListener(
+    'click',
+    (e) => {
+      if (performance.now() - lastTapAt > 450 || e.detail === 0) return;
+      if ((e.target as HTMLElement | null)?.closest?.('.hud-btn')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
 
   const tapButton = (el: HTMLElement, fn: () => void) => {
     let lastPointerTap = 0;
+    el.addEventListener('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false });
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
@@ -169,6 +186,7 @@ export function createInput(h: InputHandlers): Input {
       const r = el.getBoundingClientRect();
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
         lastPointerTap = performance.now();
+        lastTapAt = lastPointerTap;
         fn();
       }
     });
@@ -198,6 +216,7 @@ export function createInput(h: InputHandlers): Input {
         padY,
         goButton: go.held() || any(KEYS.go) ? 1 : 0,
         brake: brake.held() || any(KEYS.brake),
+        boost: boost.held() || any(KEYS.boost),
       };
     },
     clear() {
@@ -205,6 +224,7 @@ export function createInput(h: InputHandlers): Input {
       resetPad();
       go.clear();
       brake.clear();
+      boost.clear();
     },
   };
 }

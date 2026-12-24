@@ -11,6 +11,7 @@ import { buildRiverside } from './rules/map.ts';
 import type { Progress } from './rules/progress.ts';
 import { initialProgress, isUnlocked, returnSummary } from './rules/progress.ts';
 import { UNLOCKS, VAN_BODIES, VAN_STRIPES } from './rules/content.ts';
+import { MEDALS, clock, shareText } from './rules/daily.ts';
 import type { Checkpoint, SaveEnvelope, SaveStore } from './rules/save.ts';
 import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, exportSave, validateEnvelope } from './rules/save.ts';
 import { BackupMirror, pickSave, progressWeight } from './rules/backup.ts';
@@ -18,20 +19,32 @@ import { startOffline } from './offline.ts';
 import { codeInHash, decodeSave, encodeSave, saveLink } from './savelink.ts';
 import type { Commit, Session, WorldEvent } from './rules/session.ts';
 import {
+  canStartDaily,
   checkpoint,
   choose,
+  chooseTeam,
+  contestLeave,
+  contestMove,
+  contestRetry,
   createSession,
+  echoAgain,
+  echoHeard,
+  echoLeave,
+  echoTap,
   encounterChoose,
+  endDaily,
   horn,
   interact,
   openBoard,
   pause,
   phoneRinging,
+  rainLevel,
   resume,
   settled,
   shopChoose,
   shopClose,
   snapshot,
+  startDaily,
 } from './rules/session.ts';
 import type { Mood } from './music.ts';
 import { createMusic } from './music.ts';
@@ -157,7 +170,44 @@ function saveCheckpoint(): void {
 // -------------------------------------------------------------------- HUD
 
 const hud = createHud({
-  onChoose: (id) => void choose(session, id),
+  onChoose: (id) => {
+    if (id === 'share') void shareCard();
+    void choose(session, id);
+  },
+  onContest: (move) => void contestMove(session, move),
+  onContestEnd: (again) => {
+    if (again) contestRetry(session);
+    else {
+      input.clear();
+      contestLeave(session);
+      scene?.resetTime();
+    }
+  },
+  onEcho: (pad) => void echoTap(session, pad),
+  onEchoHeard: () => echoHeard(session),
+  onEchoAgain: () => echoAgain(session),
+  onEchoLeave: () => {
+    input.clear();
+    echoLeave(session);
+    scene?.resetTime();
+  },
+  ring: (pad) => sfx.ring(pad),
+  onFinale: (showing) => {
+    const el = byId<HTMLCanvasElement>('finale-art');
+    el.hidden = !showing;
+    if (showing) {
+      const st = session.progress.style;
+      finaleArt ??= createTitleArt(el, reduceMotion);
+      finaleArt.setScene('finale');
+      finaleArt.setVan(VAN_BODIES.find((b) => b.id === st.vanBody)?.fill ?? '#e6dcc0', VAN_STRIPES.find((b) => b.id === st.vanStripe)?.fill ?? '#2f7f7a');
+      finaleArt.start();
+    } else finaleArt?.stop();
+  },
+  onTeam: (team) =>
+    void chooseTeam(session, team).then(() => {
+      hud.showSheet(sheetFor('pause', session.progress), session.progress, true);
+      sfx.chime();
+    }),
   onEncounter: (action) => void encounterChoose(session, action),
   onRetrySave: () => {
     const retry = session.saveFailed?.retry;
@@ -180,6 +230,41 @@ const hud = createHud({
     saveCheckpoint();
   },
 });
+
+/** Today where the player is. Everyone on the same date drives the same round. */
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Start today's round from wherever it was asked for, or say why not. */
+function playDaily(): void {
+  if (!session) return;
+  const why = canStartDaily(session);
+  if (why) {
+    byId('title-next').textContent = why;
+    hud.toast(why, 4);
+    return;
+  }
+  closeSheet();
+  startDaily(session, today());
+  scene?.resetTime();
+}
+
+/** Send the card on screen: a Daily Round result, or the end of the chapter. */
+async function shareCard(): Promise<void> {
+  const pr = session.prompts[0];
+  if (!pr) return;
+  const best = session.daily ? session.progress.daily.best[session.daily.date] : null;
+  const text =
+    pr.kind === 'daily_result' && session.daily && best
+      ? shareText(session.daily.date, best)
+      : `I got Riverside through the high water: four lamps, one van, ${session.progress.stats.pigeons} startled pigeons.\nLowbridge After Dark`;
+  // The test page is private, so a link from there would go nowhere.
+  const done = await shareOrCopy({ title: 'Lowbridge After Dark', text, url: hostOffer ? undefined : `${window.location.origin}${window.location.pathname}` });
+  if (done === 'copied') hud.toast('Copied. Paste it to someone who thinks they can drive.', 4);
+  if (done === 'none') hud.toast('Nothing sent.', 2);
+}
 
 function sheetFor(kind: 'start' | 'pause' | 'parked', p: Progress): SheetInfo {
   const sum = returnSummary(p);
@@ -229,6 +314,8 @@ function sheetFor(kind: 'start' | 'pause' | 'parked', p: Progress): SheetInfo {
 function openSheet(kind: 'pause' | 'parked'): void {
   input.clear();
   pause(session);
+  byId('daily-quit').hidden = !session.daily;
+  byId('daily-btn').hidden = !!session.daily;
   hud.showSheet(sheetFor(kind, session.progress), session.progress);
   syncJackets();
 }
@@ -252,6 +339,7 @@ function closeSheet(): void {
 
 // ------------------------------------------------------------------- title
 
+let finaleArt: ReturnType<typeof createTitleArt> | null = null;
 const titleEl = document.getElementById('title') as HTMLElement;
 const titleArt = createTitleArt(document.getElementById('title-art') as HTMLCanvasElement, reduceMotion);
 titleArt.start();
@@ -267,6 +355,12 @@ function showTitle(): void {
   play.textContent = info.button;
   play.disabled = false;
   byId<HTMLButtonElement>('title-menu').disabled = false;
+  const daily = byId<HTMLButtonElement>('title-daily');
+  daily.disabled = false;
+  const best = session.progress.daily.best[today()];
+  const note = document.createElement('small');
+  note.textContent = best ? `${MEDALS[best.medal].glyph} ${clock(best.time)} today` : 'Same for everyone today';
+  daily.replaceChildren('Daily Round', note);
   titleEl.hidden = false;
   titleEl.classList.remove('leaving');
   titleArt.start();
@@ -327,6 +421,43 @@ function onEvents(events: WorldEvent[]): void {
       case 'shift_complete':
         sfx.horn();
         break;
+      case 'daily_wanted':
+        playDaily();
+        break;
+      case 'daily_count':
+        sfx.count(false);
+        break;
+      case 'daily_go':
+        sfx.count(true);
+        break;
+      case 'drop':
+        sfx.drop();
+        break;
+      case 'daily_done':
+        if (e.medal === 'gold') sfx.fanfare();
+        else sfx.chime();
+        break;
+      case 'glass':
+        sfx.glass(e.left);
+        break;
+      case 'lamp':
+        sfx.lamp();
+        break;
+      case 'boost':
+        sfx.boost();
+        break;
+      case 'contest_turn':
+        for (const x of e.events) if (x.type === 'hit' || x.type === 'blocked') sfx.blow(x.type === 'hit');
+        break;
+      case 'contest_over':
+        if (e.result === 'won') sfx.fanfare();
+        break;
+      case 'riverside_complete':
+        sfx.fanfare();
+        break;
+      case 'echo_result':
+        if (e.right) sfx.chime();
+        break;
       case 'horn':
         sfx.honk();
         break;
@@ -379,6 +510,12 @@ function onEvents(events: WorldEvent[]): void {
     if (e.type === 'unlocked') detail.items = e.items;
     if (e.type === 'save_failed') Object.assign(detail, { label: e.label, where: saveWhere, error: saves.lastError.slice(0, 200) });
     if (e.type === 'chat') detail.who = e.id;
+    if (e.type === 'daily_done') Object.assign(detail, { date: e.date, time: e.time, knocks: e.knocks, medal: e.medal });
+    if (e.type === 'contest_over') Object.assign(detail, { result: e.result, turns: e.turns });
+    if (e.type === 'lamp') Object.assign(detail, { id: e.id, left: e.left });
+    if (e.type === 'glass') detail.left = e.left;
+    if (e.type === 'echo_result') Object.assign(detail, { right: e.right, round: e.round });
+    if (e.type === 'boost' || e.type === 'daily_count' || e.type === 'contest_turn' || e.type === 'drop') continue;
     if (e.type === 'shop') detail.shop = e.shop;
     // Ambient chatter is frequent; only bumps and pigeons reach the log.
     if (e.type === 'ped_brush' || e.type === 'ped_horn') continue;
@@ -439,6 +576,13 @@ const input = createInput({
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 byId('resume-btn').addEventListener('click', closeSheet);
 byId('title-play').addEventListener('click', closeSheet);
+byId('title-daily').addEventListener('click', playDaily);
+byId('daily-btn').addEventListener('click', playDaily);
+byId('daily-quit').addEventListener('click', () => {
+  if (!session) return;
+  closeSheet();
+  endDaily(session);
+});
 byId('title-menu').addEventListener('click', () => {
   if (!session) return;
   hud.showSheet(sheetFor('start', session.progress), session.progress);
@@ -682,11 +826,18 @@ try {
 }
 
 /** What the street sounds and looks like right now. */
-const rainNow = (): number => 1;
+const rainNow = (): number => (session ? rainLevel(session) : 1);
 function moodNow(): Mood {
   if (onTitle()) return 'title';
   if (session.mode === 'paused') return 'quiet';
   if (session.pursuit) return 'chase';
+  if (session.mode === 'contest') return 'contest';
+  if (session.mode === 'echo') return 'quiet';
+  if (session.tide) return 'tide';
+  if (session.daily) return 'contest';
+  const card = session.prompts[0]?.kind;
+  if (card === 'finale' || card === 'chapter_end') return 'dawn';
+  if (session.progress.flags.includes('riverside_complete') && session.locomotion === 'foot') return 'dawn';
   return session.locomotion === 'foot' ? 'foot' : 'drive';
 }
 
@@ -799,6 +950,29 @@ async function boot(): Promise<void> {
     disableContextMenu: true,
   });
 
+  // First-time hints beside the controls, gone for good once each has been used.
+  const tip = byId('tip');
+  let tipFrom: { x: number; y: number } | null = null;
+  const teach = (focus: { x: number; y: number }, world: boolean) => {
+    if (settings.tips >= 2) return;
+    const foot = session.locomotion === 'foot';
+    const stage = foot ? 0 : 1;
+    if (!world || stage < settings.tips) {
+      tip.hidden = true;
+      return;
+    }
+    if (tip.dataset.stage !== String(stage) || !tipFrom) {
+      tip.dataset.stage = String(stage);
+      tipFrom = { ...focus };
+      tip.textContent = foot ? 'Push here to walk' : session.preset === 'hybrid' ? 'Point the van here, then hold Go' : 'Push the way you want to drive';
+    }
+    tip.hidden = false;
+    if (Math.hypot(focus.x - tipFrom.x, focus.y - tipFrom.y) < (foot ? 46 : 110)) return;
+    settings.tips = stage + 1;
+    saveSettings(settings);
+    tipFrom = null;
+    tip.hidden = true;
+  };
   let lastCheckpoint = 0;
   game.scene.add('street', StreetScene, true, {
     session: () => session,
@@ -813,13 +987,15 @@ async function boot(): Promise<void> {
     onFrame: (focus: { x: number; y: number }) => {
       const ph = map.phone;
       const world = session.mode === 'world';
+      if (touch) teach(focus, world);
       sfx.updateRing(phoneRinging(session) && world, Math.hypot(ph.x - focus.x, ph.y - focus.y));
       const p = session.pursuit;
       music.setMood(moodNow());
       music.setRain(session.mode === 'paused' && !onTitle() ? 0.35 : rainNow());
       music.duck(session.mode === 'prompt' || session.mode === 'shop');
       const driven = session.locomotion === 'van' ? session.van : session.locomotion === 'express' ? session.express : null;
-      music.setEngine(world && driven ? driven.speed : null);
+      music.setEngine(world && driven ? driven.speed : null, session.boost.on);
+      sfx.updateSignal(world ? session.signal : 0);
       sfx.updateSiren(!!p && p.delay <= 0 && world, p ? Math.hypot(p.car.x - focus.x, p.car.y - focus.y) : 0);
       // Save where things are every five seconds of ordinary play, but not mid-chase.
       if (world && !p && session.simTime - lastCheckpoint > checkpointEvery) {

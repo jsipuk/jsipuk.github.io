@@ -52,8 +52,15 @@ export function boxOutline(x: number, y: number, heading: number, halfLength: nu
     }
   }
   // Front and rear centres.
-  out.push({ x: x + f.x * halfLength, y: y + f.y * halfLength });
-  out.push({ x: x - f.x * halfLength, y: y - f.y * halfLength });
+  // Across the bumpers, close enough together that a lamp post can't fit between two points.
+  for (const end of [1, -1]) {
+    for (const across of [0, 0.5, -0.5]) {
+      out.push({
+        x: x + f.x * halfLength * end + r.x * across * halfWidth,
+        y: y + f.y * halfLength * end + r.y * across * halfWidth,
+      });
+    }
+  }
   return out;
 }
 

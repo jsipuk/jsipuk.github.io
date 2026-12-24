@@ -16,6 +16,8 @@
 
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { SCHEMA_VERSION } from '../src/rules/save.ts';
+import { progressAt, saveAt } from '../tests/states.ts';
 
 const url = process.argv[2] ?? 'http://localhost:4173/lowbridge/';
 const shots = process.env.SMOKE_SHOTS ?? '';
@@ -148,8 +150,37 @@ async function newPage(browser, query = '') {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url + query);
+  await start(page);
+  return { ctx, page, errors, p: player(page) };
+}
+
+/** Past the title screen and into the street. */
+async function start(page) {
   await page.waitForFunction(() => window.lowbridge?.snapshot());
-  await page.click('#resume-btn');
+  await page.click('#title-play');
+  await page.waitForFunction(() => document.getElementById('title').hidden);
+}
+
+/** Open the game with a save already in this browser, as a returning player would. */
+async function seeded(browser, envelope, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, ...opts });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForFunction(() => window.lowbridge?.snapshot());
+  await page.evaluate(async (env) => {
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open('lowbridge', 1);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const tx = db.transaction('saves', 'readwrite');
+    tx.objectStore('saves').put(env, 'current');
+    await new Promise((r) => (tx.oncomplete = r));
+  }, envelope);
+  await page.reload();
+  await start(page);
   return { ctx, page, errors, p: player(page) };
 }
 
@@ -198,8 +229,7 @@ async function importThroughMenu(page, text) {
   await page.click('#import-check');
   await page.waitForSelector('#import-confirm:not([hidden])');
   await Promise.all([page.waitForEvent('load'), page.click('#import-yes')]);
-  await page.waitForFunction(() => window.lowbridge?.snapshot());
-  await page.click('#resume-btn');
+  await start(page);
 }
 
 /** Answer whatever card is up, choosing by id where it matters. */
@@ -267,7 +297,7 @@ const scenarios = {
     const parked = await page.textContent('#sheet-eyebrow');
     await page.reload();
     await page.waitForFunction(() => window.lowbridge?.snapshot());
-    const lede = await page.textContent('#sheet-lede');
+    const lede = await page.textContent('#title-recap');
     if (!/gave Mo the battery/.test(lede)) throw new Error(`no welcome back line: ${lede}`);
     if (shots) await page.screenshot({ path: `${shots}/m1-ferry-welcome-back.png` });
     await ctx.close();
@@ -441,7 +471,7 @@ const scenarios = {
     }
     await page.reload();
     await page.waitForFunction(() => window.lowbridge?.snapshot());
-    const lede = await page.textContent('#sheet-lede');
+    const lede = await page.textContent('#title-recap');
     if (!/Shift one is done/.test(lede)) throw new Error(`no shift-complete line on return: ${lede}`);
     await ctx.close();
     return `${log.length} steps: ${log.join(' > ')}; reload says “${lede.slice(0, 48)}…”; errors ${errors.length}`;
@@ -476,7 +506,7 @@ const scenarios = {
     await page.click('#export-btn');
     const text = await page.inputValue('#export-text');
     const file = JSON.parse(text);
-    if (file.format !== 'lowbridge-save' || file.envelope.schemaVersion !== 3) throw new Error('bad export');
+    if (file.format !== 'lowbridge-save' || file.envelope.schemaVersion !== SCHEMA_VERSION) throw new Error('bad export');
     await page.click('#import-btn');
     await page.fill('#import-text', '{"format":"lowbridge-save","envelope":{"schemaVersion":99}}');
     await page.click('#import-check');
@@ -493,7 +523,7 @@ const scenarios = {
     if (JSON.stringify(moved) !== JSON.stringify(before)) throw new Error('round trip changed the save');
     await second.ctx.close();
     await ctx.close();
-    return `export is schema 3; newer refused (“${newer.slice(0, 40)}…”); junk refused (“${junk.slice(0, 32)}…”); round trip identical; errors ${errors.length}`;
+    return `export is schema ${SCHEMA_VERSION}; newer refused (“${newer.slice(0, 40)}…”); junk refused (“${junk.slice(0, 32)}…”); round trip identical; errors ${errors.length}`;
   },
 
   async offline(browser) {
@@ -649,8 +679,8 @@ const scenarios = {
       await page.goto(url);
       await page.waitForFunction(() => window.lowbridge?.snapshot());
       const where = await page.evaluate(() => window.lowbridge.saveStatus().where);
-      const next = await page.textContent('#sheet-next');
-      await page.click('#resume-btn');
+      const next = await page.textContent('#title-next');
+      await start(page);
       const p = player(page);
       await p.walkTo({ x: 92, y: 566 }, (s) => s.action.kind === 'answer');
       await p.press('KeyE');
@@ -663,7 +693,7 @@ const scenarios = {
         if (where !== 'host' || !/test page/.test(next)) throw new Error(`expected the host slot, got ${where}: ${next}`);
         await page.reload();
         await page.waitForFunction(() => window.lowbridge?.snapshot());
-        const back = await page.textContent('#sheet-eyebrow');
+        const back = await page.textContent('#title-eyebrow');
         const stage = (await p.snap()).progress.story.stage;
         if (stage !== 'carrying') throw new Error(`host slot lost progress on reload (${stage}, “${back}”)`);
         results.push(`host slot: saved, reload says “${back}”`);
@@ -675,6 +705,178 @@ const scenarios = {
       await ctx.close();
     }
     return results.join('; ');
+  },
+
+  async restore(browser) {
+    // iPhone clears a site's storage after a week or so. The host page's copy brings the game back.
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+    const old = saveAt(progressAt('nell_price', 'Q05', -1));
+    await ctx.addInitScript((env) => {
+      const key = 'fake-host';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ current: { ...env, revision: 47, slot: 'november' } }));
+      const read = () => JSON.parse(localStorage.getItem(key));
+      window.lowbridgeHostStore = Promise.resolve({
+        load: async () => read().current,
+        loadPrevious: async () => null,
+        commit: async () => ({ ok: false, reason: 'error', message: 'not used' }),
+        clear: async () => {},
+        put: async (e) => localStorage.setItem(key, JSON.stringify({ current: e })),
+      });
+    }, old);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    const eyebrow = await page.textContent('#title-eyebrow');
+    if (!/backup/.test(eyebrow)) throw new Error(`not restored: “${eyebrow}”`);
+    await start(page);
+    const p = player(page);
+    if ((await p.snap()).progress.recipient !== 'nell_price') throw new Error('restored the wrong game');
+    // New progress reaches the copy too.
+    await p.walkTo({ x: 92, y: 470 }, (s) => s.pigeons.find((f) => f.id === 'depot').onGround === 0, 10_000);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fake-host')).current.progress.stats.pigeons >= 6, null, { timeout: 8000 });
+    // A game put away on purpose stays away.
+    await page.keyboard.press('Escape');
+    await page.click('#new-game-btn');
+    await Promise.all([page.waitForEvent('load'), page.click('#new-game-yes')]);
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    const fresh = await page.evaluate(() => window.lowbridge.snapshot().progress.story.stage);
+    if (fresh !== 'offered') throw new Error('New game brought the old one back');
+    await ctx.close();
+    return `“${eyebrow.slice(0, 40)}…”; new progress copied; New game stays new; errors ${errors.length}`;
+  },
+
+  async daily(browser) {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    await page.click('#title-daily');
+    const p = player(page);
+    let s = await p.snap();
+    if (!s.daily || s.daily.left.length !== 8) throw new Error('no round started from the title');
+    await page.waitForFunction(() => window.lowbridge.snapshot().daily.count <= 0, null, { timeout: 25_000 });
+    await p.followArrow((x) => !x.daily || x.daily.finished, 150_000);
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'daily_result', null, { timeout: 8000 }).catch(async () => {
+      throw new Error(`round not finished: ${JSON.stringify((await p.snap()).daily)}`);
+    });
+    const title = await page.textContent('#prompt-title');
+    if (shots) await page.screenshot({ path: `${shots}/daily-result.png` });
+    await clickChoice(page, 'share');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    if (!/Lowbridge Daily Round/.test(copied) || !/lowbridge\/$/.test(copied)) throw new Error(`shared “${copied}”`);
+    await clickChoice(page, 'daily_done');
+    s = await p.snap();
+    if (s.daily || s.locomotion !== 'foot' || s.progress.story.stage !== 'offered') throw new Error('the round did not hand the town back');
+    await ctx.close();
+    return `${title}; shared “${copied.split('\n').join(' / ')}”; story untouched; errors ${errors.length}`;
+  },
+
+  async tilldoor(browser) {
+    const { ctx, page, errors, p } = await seeded(browser, saveAt(progressAt('nell_price', 'Q05', 1), { player: { x: 880, y: 56 } }));
+    const t0 = Date.now();
+    while (Date.now() - t0 < 50_000) {
+      const s = await p.snap();
+      if (s.progress.shift.active?.step !== 1) break;
+      const c = s.tail ?? s.player;
+      if (Math.hypot(c.x - s.player.x, c.y - s.player.y) > 45) await p.walkTo(c, (x) => !x.tail || Math.hypot(x.tail.x - x.player.x, x.tail.y - x.player.y) < 40, 700);
+      else await page.waitForTimeout(80);
+    }
+    let s = await p.snap();
+    if (s.progress.shift.active?.step !== 2) throw new Error(`lost the coin: ${JSON.stringify(s.tail)}`);
+    await p.walkTo({ x: 662, y: 164 }, (x) => x.action.kind === 'step');
+    await p.press('KeyE');
+    await page.waitForFunction(() => window.lowbridge.snapshot().progress.flags.includes('service_stair_open'));
+    await p.walkTo({ x: 661, y: 172 });
+    await p.walkTo({ x: 661, y: 204 }, (x) => x.player.y > 196 && x.action.kind === 'step');
+    await p.press('KeyE');
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'beat_done', null, { timeout: 8000 }).catch(() => undefined);
+    s = await p.snap();
+    if (s.prompt?.kind !== 'beat_done' || s.progress.shift.lead !== 'Q06F') throw new Error(`ended with ${JSON.stringify(s.prompt)} ${s.progress.shift.lead}`);
+    await ctx.close();
+    return `tailed the coin to the stair, opened it and walked through; next call is Mo's; errors ${errors.length}`;
+  },
+
+  async reedling(browser) {
+    const { ctx, page, errors, p } = await seeded(browser, saveAt(progressAt('mo_vale', 'Q07', 0), { player: { x: 112, y: 40 } }), { hasTouch: true, isMobile: true });
+    await page.tap('#act-btn');
+    await page.waitForSelector('#echo:not([hidden])');
+    // One wrong answer first: it only asks again.
+    const t0 = Date.now();
+    while (Date.now() - t0 < 45_000) {
+      const e = (await p.snap()).echo;
+      if (!e || e.state === 'done') break;
+      if (e.state !== 'reply') {
+        await page.waitForTimeout(120);
+        continue;
+      }
+      const want = e.rings[e.given.length];
+      await page.tap(`#echo-pads button[data-pad="${e.misses ? want : (want + 1) % 3}"]`);
+      await page.waitForTimeout(60);
+    }
+    const s = await p.snap();
+    if (s.echo?.state !== 'done' || s.echo.misses !== 1 || !s.progress.roster.includes('reedling')) throw new Error(JSON.stringify(s.echo));
+    await page.tap('#echo-leave');
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'beat_done');
+    await clickChoice(page, 'park');
+    // Swap it in from the menu.
+    await page.click('#crew-cards button:nth-of-type(3)');
+    await page.waitForFunction(() => window.lowbridge.snapshot().progress.team.includes('reedling'));
+    const team = (await p.snap()).progress.team;
+    await ctx.close();
+    return `one miss forgiven, three rounds rung back, Reedling joined; team now ${team.join(' + ')}; errors ${errors.length}`;
+  },
+
+  async ada(browser) {
+    const { ctx, page, errors, p } = await seeded(browser, saveAt(progressAt('mo_vale', 'Q08', 1), { player: { x: 878, y: 160 } }), { hasTouch: true, isMobile: true });
+    await page.tap('#act-btn');
+    await page.waitForSelector('#contest:not([hidden])');
+    await page.waitForTimeout(500);
+    if (!(await p.snap()).contest) throw new Error('the opening tap also pressed Leave');
+    const answer = { Strike: 'brace', Brace: 'brace', 'Winding up': 'strike', Slam: 'brace', 'Off balance': 'strike' };
+    let turns = 0;
+    while (turns < 40 && !(await p.snap()).contest.over) {
+      const cue = await page.textContent('#ct-intent-name');
+      await page.tap(`#ct-moves button[data-move="${answer[cue]}"]`, { timeout: 2000 }).catch(() => undefined);
+      turns++;
+      // The winning blow is saved before it is shown.
+      await page.waitForTimeout(150);
+    }
+    if ((await p.snap()).contest.over !== 'won') throw new Error('following the cues did not win');
+    await page.tap('#ct-done');
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'beat_done');
+    const flags = (await p.snap()).progress.flags;
+    if (!flags.includes('goods_tunnel_open') || !flags.includes('riverside_mark')) throw new Error('no badge');
+    await ctx.close();
+    return `won in ${turns} turns by reading the cues; badge on, tunnel open; errors ${errors.length}`;
+  },
+
+  async flood(browser) {
+    const { ctx, page, errors, p } = await seeded(browser, saveAt(progressAt('nell_price', 'Q10', 0), { player: { x: 98, y: 600 } }));
+    await p.press('KeyE');
+    await page.waitForFunction(() => window.lowbridge.snapshot().tide);
+    await p.walkTo({ x: 60, y: 660 }, (x) => x.action.kind === 'enter_van');
+    await p.press('KeyE');
+    await p.followArrow((x) => !x.tide || x.tide.lit.length === 4 || x.mode === 'prompt', 150_000);
+    await page.waitForFunction(() => window.lowbridge.snapshot().prompt?.kind === 'finale', null, { timeout: 6000 }).catch(async () => {
+      const s = await p.snap();
+      throw new Error(`no finale: ${JSON.stringify(s.tide)} ${s.prompt?.title} at ${Math.round(s.van.x)},${Math.round(s.van.y)}`);
+    });
+    const time = (await p.snap()).simTime;
+    if (shots) await page.screenshot({ path: `${shots}/finale.png` });
+    for (let i = 0; i < 3; i++) await clickChoice(page, 'ok');
+    if ((await p.snap()).prompt?.kind !== 'chapter_end') throw new Error('no chapter card');
+    if (shots) await page.screenshot({ path: `${shots}/chapter-end.png` });
+    await clickChoice(page, 'close');
+    await page.reload();
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    const next = await page.textContent('#title-next');
+    if (!/Chapter one complete/.test(next)) throw new Error(`after reload: ${next}`);
+    await ctx.close();
+    return `four lamps in ${time.toFixed(0)} s, finale and chapter card, still complete after a reload; errors ${errors.length}`;
   },
 
   async failsave(browser) {
@@ -692,16 +894,23 @@ const scenarios = {
 
 const browser = await chromium.launch();
 let failed = 0;
-for (const [name, fn] of Object.entries(scenarios)) {
-  if (only && !only.includes(name)) continue;
-  const t0 = Date.now();
-  try {
-    console.log(`PASS ${name}: ${await fn(browser)} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  } catch (err) {
-    failed++;
-    console.log(`FAIL ${name}: ${err.message}`);
-  }
-}
+const queue = Object.entries(scenarios).filter(([name]) => !only || only.includes(name));
+// Each scenario has its own browser profile, so a few can run side by side.
+const jobs = Math.max(1, Number(process.env.SMOKE_JOBS ?? 2));
+await Promise.all(
+  Array.from({ length: jobs }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, fn] = next;
+      const t0 = Date.now();
+      try {
+        console.log(`PASS ${name}: ${await fn(browser)} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      } catch (err) {
+        failed++;
+        console.log(`FAIL ${name}: ${err.message.split('\n').slice(0, 4).join(' | ')}`);
+      }
+    }
+  }),
+);
 await browser.close();
 console.log(failed ? `Smoke: ${failed} failed` : 'Smoke: pass');
 process.exit(failed ? 1 : 0);

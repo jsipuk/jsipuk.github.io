@@ -11,14 +11,19 @@ import {
   drawCrab,
   drawExpress,
   drawFerry,
+  drawFloodLamp,
   drawGlow,
+  drawParcel,
   drawPatrol,
   drawPedestrian,
   drawPerson,
   drawPigeon,
   drawPin,
+  drawPorter,
   drawRoofTile,
+  drawSmall,
   drawStall,
+  drawTunnelRoof,
   drawVan,
 } from './art.ts';
 import { drawStreet } from './street-art.ts';
@@ -28,10 +33,11 @@ import { STEP_SECONDS, createClock, framesToSteps, resetClock } from './rules/cl
 import { clamp, forward } from './rules/math.ts';
 import type { Vec } from './rules/math.ts';
 import { TILE } from './rules/map.ts';
-import { FOOTPRINTS, LOST_SITES, PLACES } from './rules/content.ts';
+import { FLOOD_LAMPS, FOOTPRINTS, LOST_SITES, PLACES } from './rules/content.ts';
+import { waterEdge } from './rules/missions.ts';
 import { hasFlag } from './rules/progress.ts';
 import type { Session, WorldEvent } from './rules/session.ts';
-import { currentStep, destinations, driving, phoneRinging, stepPin, stepSession } from './rules/session.ts';
+import { currentStep, destinations, driving, manyPins, openGates, phoneRinging, stepPin, stepSession } from './rules/session.ts';
 import { EXPRESS, VAN } from './rules/vehicle.ts';
 
 export interface SceneDeps {
@@ -75,8 +81,6 @@ export class StreetScene extends Phaser.Scene {
   private ferryDark!: Phaser.GameObjects.Image;
   private ferryLit!: Phaser.GameObjects.Image;
   private stallsLit: Phaser.GameObjects.Image[] = [];
-  private mo!: Phaser.GameObjects.Image;
-  private nell!: Phaser.GameObjects.Image;
   private pins: Record<string, Phaser.GameObjects.Image> = {};
   private wildCrab!: Phaser.GameObjects.Image;
   private pocketCrab!: Phaser.GameObjects.Image;
@@ -89,11 +93,18 @@ export class StreetScene extends Phaser.Scene {
   private stallGlow: Phaser.GameObjects.Image[] = [];
   private ferryGlow!: Phaser.GameObjects.Image;
   private headGlow!: Phaser.GameObjects.Image;
+  private viewGlow!: Phaser.GameObjects.Image;
   private brakeGlow!: Phaser.GameObjects.Image;
   private mothGlow!: Phaser.GameObjects.Image;
   private drops: { x: number; y: number; v: number; len: number }[] = [];
   private splashes: { x: number; y: number; t: number }[] = [];
   private spray: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
+  private manyPin: Phaser.GameObjects.Image[] = [];
+  private pocketReed!: Phaser.GameObjects.Image;
+  private tunnelRoof!: Phaser.GameObjects.Image;
+  private flood!: Phaser.GameObjects.Graphics;
+  private lampGlow: Phaser.GameObjects.Image[] = [];
+  private water = 0;
   private lastSpeed = 0;
   private shake = 0;
   private wide = 0;
@@ -131,6 +142,14 @@ export class StreetScene extends Phaser.Scene {
     add('nell', drawPerson('nell_price'));
     add('crab', drawCrab());
     add('pin', drawPin());
+    add('porter', drawPorter());
+    add('reedling', drawSmall('reedling'));
+    add('dolly', drawSmall('dolly'));
+    add('barrowby', drawSmall('barrowby'));
+    add('flood-lamp', drawFloodLamp());
+    add('parcel', drawParcel());
+    const tunnel = map.gates.find((x) => x.id === 'goods_tunnel')!.rect;
+    add('tunnel', drawTunnelRoof(tunnel.w, tunnel.h));
     map.stalls.forEach((_, i) => {
       add(`stall-dark-${i}`, drawStall(false, i));
       add(`stall-lit-${i}`, drawStall(true, i));
@@ -170,15 +189,27 @@ export class StreetScene extends Phaser.Scene {
     this.stallGlow = map.stalls.map((r) => light(r.x + r.w / 2, r.y + r.h + 4, 58, 0xffc46a, 0));
     this.ferryGlow = light(f.x + f.w / 2, f.y + f.h / 2, 150, 0xffc46a, 0, 0.5);
     this.headGlow = light(0, 0, 46, 0xfff0c4, 0);
+    this.viewGlow = light(PLACES.viewpoint.x, PLACES.viewpoint.y - 14, 44, 0xffa23c, 0);
     this.brakeGlow = light(0, 0, 20, 0xff3b28, 0, 2.6);
     this.mothGlow = light(0, 0, 26, 0xffc874, 0, 3.5);
     this.vanImg = img(0, 0, 'van-cream-teal', 3);
     this.expressImg = img(0, 0, 'express', 3);
     this.patrolImg = img(0, 0, 'patrol-0', 3).setVisible(false);
-    this.mo = img(map.people.mo_vale.x, map.people.mo_vale.y, 'mo', 3);
-    this.nell = img(map.people.nell_price.x, map.people.nell_price.y, 'nell', 3);
+    img(map.people.mo_vale.x, map.people.mo_vale.y, 'mo', 3);
+    img(map.people.nell_price.x, map.people.nell_price.y, 'nell', 3);
     this.wildCrab = img(map.machine.x + 9, map.machine.y + 1, 'crab', 3).setVisible(false);
     this.pocketCrab = img(0, 0, 'crab', 4).setVisible(false);
+    this.pocketReed = img(0, 0, 'reedling', 4).setVisible(false);
+    this.flood = this.add.graphics().setDepth(2.4);
+    this.tunnelRoof = img(tunnel.x, tunnel.y, 'tunnel', 5.5).setOrigin(0);
+    img(map.porter.x, map.porter.y, 'porter', 3);
+    img(map.porter.x - 21, map.porter.y + 3, 'barrowby', 3).setFlipX(true);
+    img(map.porter.x + 14, map.porter.y - 7, 'dolly', 3);
+    for (const l of FLOOD_LAMPS) {
+      img(l.at.x, l.at.y, 'flood-lamp', 2.6);
+      this.lampGlow.push(light(l.at.x, l.at.y, 92, 0xffa23c, 0, 5));
+    }
+    for (let i = 0; i < 8; i++) this.manyPin.push(img(0, 0, 'pin', 6).setOrigin(0.5, 1).setVisible(false));
     this.courier = img(0, 0, this.courierKey(0), 4);
     // People out for the evening, and the pigeons.
     for (const p of this.deps.session().ambient.peds) {
@@ -195,6 +226,7 @@ export class StreetScene extends Phaser.Scene {
     label('FERRY QUAY', 10 * TILE, 2.4 * TILE);
     label('NIGHT MARKET', 54.5 * TILE, 3.6 * TILE);
     label('MO', map.people.mo_vale.x, map.people.mo_vale.y + 12);
+    label('ADA', map.porter.x, map.porter.y + 13);
     label('NELL', map.people.nell_price.x, map.people.nell_price.y + 12);
     this.ringLabel = label('RING', map.phone.x, map.phone.y - 14).setDepth(7);
     label('SWITCHBOARD', 2.5 * TILE, 37.4 * TILE);
@@ -212,6 +244,131 @@ export class StreetScene extends Phaser.Scene {
     const { dpr } = this.deps;
     this.baseZoom = cssZoom(this.scale.width / dpr, this.scale.height / dpr) * dpr;
     this.cameras.main.setZoom(this.baseZoom);
+  }
+
+  /** A parcel sails from the van window to the doorstep. */
+  private toss(from: Vec, to: Vec): void {
+    const p = this.add.image(from.x, from.y, 'parcel').setScale(1 / ART_SCALE).setDepth(5);
+    const mid = 14;
+    const y0 = from.y;
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: this.deps.reduceMotion() ? 1 : 360,
+      onUpdate: (t) => {
+        const k = t.getValue() ?? 1;
+        p.setPosition(from.x + (to.x - from.x) * k, y0 + (to.y - y0) * k - Math.sin(k * Math.PI) * mid).setRotation(k * 7);
+      },
+      onComplete: () => {
+        p.setPosition(to.x, to.y).setRotation(0.2);
+        this.pop('delivered', to, PALETTE.amber);
+        this.tweens.add({ targets: p, alpha: 0, delay: 3500, duration: 600, onComplete: () => p.destroy() });
+      },
+    });
+  }
+
+  /** Doors that are still shut, and the tunnel roof, which thins out when you are under it. */
+  private gates(s: Session): void {
+    const open = openGates(s);
+    for (const gate of s.map.gates) {
+      if (gate.id === 'yard_shutter') continue;
+      const r = gate.rect;
+      if (open.has(gate.flag)) continue;
+      if (gate.id === 'service_stair') {
+        this.fx.fillStyle(0x3f5a4a, 1);
+        this.fx.fillRect(r.x, r.y + 4, r.w, 8);
+        this.fx.fillStyle(0x2b4034, 1);
+        for (let x = r.x + 5; x < r.x + r.w; x += 7) this.fx.fillRect(x, r.y + 4, 1, 8);
+        this.fx.fillStyle(0xe3b34a, 1);
+        this.fx.fillRect(r.x + r.w / 2 - 1, r.y + 7, 2.4, 2.4);
+      } else {
+        for (const y of [r.y - 3, r.y + r.h - 5]) {
+          this.fx.fillStyle(0x54463a, 1);
+          this.fx.fillRect(r.x, y, r.w, 8);
+          this.fx.fillStyle(0x3a3028, 1);
+          for (let x = r.x + 7; x < r.x + r.w; x += 9) this.fx.fillRect(x, y, 1.2, 8);
+          this.fx.fillStyle(0xe3b34a, 1);
+          this.fx.fillRect(r.x + r.w / 2 - 4, y + 3, 8, 2);
+        }
+      }
+    }
+    const t = s.map.gates.find((x) => x.id === 'goods_tunnel')!.rect;
+    const d = driving(s);
+    const me = d ? d.state : s.player;
+    const under = me.x > t.x - 6 && me.x < t.x + t.w + 6 && me.y > t.y - 22 && me.y < t.y + t.h + 22;
+    const a = this.tunnelRoof.alpha + ((under ? 0.24 : 1) - this.tunnelRoof.alpha) * 0.12;
+    this.tunnelRoof.setAlpha(a);
+  }
+
+  /** What the later jobs put on the street: the coin, hidden rings, doors, lamps and the river. */
+  private missions(s: Session, time: number, dt: number, still: boolean): void {
+    const g = this.fx;
+    if (s.tail) {
+      const c = s.tail;
+      const spin = still ? 1 : Math.abs(Math.cos(time / (c.bolt > 0 ? 45 : 95)));
+      g.fillStyle(0x000000, 0.35);
+      g.fillEllipse(c.x + 1, c.y + 3, 6, 2.4);
+      g.fillStyle(0xc8372d, 1);
+      g.fillEllipse(c.x, c.y, 1.6 + spin * 5, 6.6);
+      g.fillStyle(0xffd9c8, 0.9);
+      g.fillEllipse(c.x - 0.6, c.y - 1.2, 0.5 + spin * 1.6, 1.8);
+      const pulse = still ? 0.5 : 0.35 + 0.35 * Math.sin(time / 180);
+      g.lineStyle(1, 0xffb347, pulse);
+      g.strokeCircle(c.x, c.y, 9);
+    }
+    if (s.signal > 0) {
+      const d = driving(s);
+      const at = d ? d.state : s.player;
+      // Wickwing burns brighter the nearer the ringing is.
+      this.mothGlow.setPosition(at.x, at.y).setAlpha(0.25 + s.signal * 0.75).setScale((24 + s.signal * 86) / 64);
+      const beat = 1500 - s.signal * 1180;
+      const k = (time % beat) / beat;
+      if (!still) {
+        g.lineStyle(1.4, 0xffe9a8, (1 - k) * (0.2 + s.signal * 0.7));
+        g.strokeCircle(at.x, at.y, 8 + k * (12 + s.signal * 34));
+      }
+    } else this.mothGlow.setScale(26 / 64);
+    if (s.daily) {
+      for (const at of manyPins(s)) {
+        g.lineStyle(1.4, 0xffb347, still ? 0.7 : 0.45 + 0.3 * Math.sin(time / 240 + at.x));
+        g.strokeCircle(at.x, at.y, 10);
+      }
+    }
+    const done = hasFlag(s.progress, 'warning_circuit_lit');
+    FLOOD_LAMPS.forEach((l, i) => {
+      const lit = done || s.tide?.lit.includes(l.id);
+      const blink = still ? 0.8 : 0.45 + 0.45 * Math.abs(Math.sin(time / 520 + i * 0.8));
+      this.lampGlow[i].setAlpha(lit ? (s.tide ? blink : blink * 0.6) : 0);
+      if (lit) {
+        g.fillStyle(0xffc066, 1);
+        g.fillCircle(l.at.x, l.at.y, 3);
+      }
+    });
+    // The river, up over the quay.
+    const want = s.tide ? s.tide.level : 0;
+    this.water += (want - this.water) * Math.min(1, dt * 1.4);
+    const w = this.flood;
+    w.clear();
+    if (this.water < 0.012) return;
+    const r = s.map.region;
+    const edge = waterEdge(this.water);
+    const pts: Phaser.Math.Vector2[] = [new Phaser.Math.Vector2(r.x, r.y), new Phaser.Math.Vector2(r.x + 64 * TILE, r.y)];
+    const wave = (x: number, k: number) => edge + (still ? 0 : Math.sin(x * 0.045 + time / 500 + k) * 3 + Math.sin(x * 0.11 - time / 340) * 1.6);
+    for (let x = 64 * TILE; x >= 0; x -= 16) pts.push(new Phaser.Math.Vector2(x, wave(x, 0)));
+    w.fillStyle(0x1a5468, 0.62);
+    w.fillPoints(pts, true);
+    w.lineStyle(2.2, 0xd6eef5, 0.62);
+    w.beginPath();
+    for (let x = 0; x <= 64 * TILE; x += 16) (x ? w.lineTo(x, wave(x, 0)) : w.moveTo(x, wave(x, 0)));
+    w.strokePath();
+    w.lineStyle(1, 0xbfe3ee, 0.3);
+    for (let band = 1; band < 5; band++) {
+      const y = edge - band * 13;
+      if (y < 0) break;
+      w.beginPath();
+      for (let x = 0; x <= 64 * TILE; x += 24) (x ? w.lineTo(x, y + (still ? 0 : Math.sin(x * 0.05 + time / 600 + band) * 3)) : w.moveTo(x, y));
+      w.strokePath();
+    }
   }
 
   /** Headlight pool, brake lights and tyre spray for whatever the courier is driving. */
@@ -368,6 +525,9 @@ export class StreetScene extends Phaser.Scene {
         this.hornAt = now;
         this.hornPos = { ...e.at };
       }
+      if (e.type === 'drop') this.toss(e.from, e.at);
+      if (e.type === 'lamp') this.pop('Lit!', FLOOD_LAMPS.find((l) => l.id === e.id)!.at, PALETTE.amber);
+      if (e.type === 'glass') this.pop(e.left ? 'tinkle' : 'crash', e.at);
       if (e.type === 'pigeons' && e.count >= 4) this.pop('flap flap', e.at);
     }
   }
@@ -423,6 +583,11 @@ export class StreetScene extends Phaser.Scene {
     const recruited = prog.roster.includes('clatterjack');
     const behind = { x: s.player.x - Math.cos(s.player.facing) * 9, y: s.player.y - Math.sin(s.player.facing) * 9 };
     this.pocketCrab.setVisible(onFoot && prog.team.includes('clatterjack')).setPosition(behind.x + 4, behind.y + 3);
+    const hopping = this.stride.idle < 0.12 && !still ? Math.abs(Math.sin(time / 110)) * 2.4 : 0;
+    this.pocketReed
+      .setVisible(onFoot && prog.team.includes('reedling'))
+      .setPosition(behind.x - 5, behind.y - 4 - hopping)
+      .setRotation(s.player.facing);
 
     // Street state from saved flags, animated when it changed this session.
     const ferryOn = hasFlag(prog, 'ferry_running');
@@ -455,6 +620,9 @@ export class StreetScene extends Phaser.Scene {
       this.fx.fillStyle(0xf2c94c, 1);
       for (let x = sh.x; x < sh.x + sh.w; x += 8) this.fx.fillRect(x, sh.y + sh.h - 3, 4, 3);
     }
+
+    this.gates(s);
+    this.missions(s, time, dt, still);
 
     // Coins creeping uphill into the ticket machine while the crab lives there.
     const m = map.machine;
@@ -550,6 +718,16 @@ export class StreetScene extends Phaser.Scene {
         this.fx.fillEllipse(f.x, f.y + (i % 2 ? 2 : -2), 3, 2);
       }
     }
+    // The heap of small change on the service stair, shuffling uphill.
+    if (step?.id === 'coin_heap') {
+      for (let i = 0; i < 26; i++) {
+        const t = still ? 0 : (time / 2600 + i * 0.137) % 1;
+        const x = PLACES.stairFoot.x - 13 + ((i * 7.7) % 26);
+        const y = PLACES.stairFoot.y + 4 - ((i * 5.3) % 15) - t * 5;
+        this.fx.fillStyle(i % 5 === 0 ? 0xc8372d : i % 3 ? 0xd9a62e : 0xb9c2c4, 0.95 - t * 0.3);
+        this.fx.fillEllipse(x, y, 3.2, 2.4);
+      }
+    }
     // A lost thing waiting at its marked site.
     const q = prog.quick.active;
     if (q?.job === 'lost_property' && q.step === 0) {
@@ -563,8 +741,7 @@ export class StreetScene extends Phaser.Scene {
       const blink = still ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(time / 400));
       this.fx.fillStyle(0xffb347, blink);
       this.fx.fillCircle(PLACES.viewpoint.x, PLACES.viewpoint.y - 14, 2.4);
-      this.fx.fillStyle(0xffb347, 0.18 * blink);
-      this.fx.fillCircle(PLACES.viewpoint.x, PLACES.viewpoint.y - 14, 14);
+      this.viewGlow.setAlpha(0.5 * blink);
     }
     // Reedlings along the mud, ringing in turn once you have watched them.
     const watching = s.prompts[0]?.kind === 'cutscene' || s.prompts[0]?.kind === 'close_choice';
@@ -599,8 +776,12 @@ export class StreetScene extends Phaser.Scene {
             : map.people[id as 'mo_vale' | 'nell_price'];
       pin.setVisible(targets.has(id)).setPosition(at.x, at.y - 8 - hop);
     }
-    this.mo.setAlpha(1);
-    this.nell.setAlpha(1);
+    const many = manyPins(s);
+    this.manyPin.forEach((pin, i) => {
+      const at = many[i];
+      pin.setVisible(!!at);
+      if (at) pin.setPosition(at.x, at.y - 6 - (still ? 0 : Math.abs(Math.sin(time / 300 + i)) * 3));
+    });
 
     // Camera: north-up, centred on the courier, leaning ahead of a moving vehicle.
     const focus: Vec = d ? { x: d.state.x, y: d.state.y } : { x: s.player.x, y: s.player.y };

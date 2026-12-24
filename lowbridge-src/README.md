@@ -2,9 +2,9 @@
 
 A single-player, top-down iPhone game set in a British river town. You work the night shift as a courier. The roads belong to rival crews. Some of the things living beside them will ride with you.
 
-**Status** • M2 one whole shift built in `lowbridge-src/`: Q01 plus both Q02 branches, Q03, Q04 and the Three rings close; Last post and Lost property on a dispatch board; saves with export/import; offline play from the built site. Free play added on top: people to bump into and talk to, pigeons to scatter, a van horn, wrong-number calls, chips, a clothes shop and a van paint shop with looks you unlock by playing. Container and headless-browser checks pass; phone and people gates are pending. Production deployment is future work.
+**Status** • Chapter one, Riverside, is complete: three shifts from the first phone call to the flood, a boss contest, three companions, the Daily Round (the same eight doors for everyone, each day), free play, an original generated score and an ending. Unit tests and scripted browser runs pass. Physical iPhone checks and the release to jsip.uk are pending; see the [build board](docs/05-build-board.md).
 
-## Run the M0 build
+## Run it
 
 Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this folder.
 
@@ -16,13 +16,13 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 | Production build | `npm run build` | writes `dist/` |
 | Preview the build | `npm run preview` | http://localhost:4173/lowbridge/ |
 | Phone on the same Wi-Fi | `npm run preview:lan` | the `Network:` address it prints, plus `/lowbridge/` |
-| Browser play-through | `node scripts/smoke.mjs` while the preview runs | needs Playwright and Chromium; `SMOKE_ONLY=shift,offline` runs a subset |
+| Browser play-through | `node scripts/smoke.mjs` while the preview runs | needs Playwright and Chromium; `SMOKE_ONLY=shift,offline` runs a subset, `SMOKE_JOBS=2` sets how many run side by side |
 | claude.ai test page | `node scripts/test-page/build.mjs <out-dir>` after a build | publish `lowbridge.html` with its `assets/` bundle, capabilities `{db: {}, user: {}}` |
 | Storage failure test | open the preview with `?failsave=1` | saving is switched off for that tab |
 
 `npm run build` does not touch the live site. Copying `dist/` to the repository's `/lowbridge/` folder is the separate release step.
 
-**Keyboard:** WASD or arrows walk and point the pad, Shift is Go, Space brakes then reverses, E or Enter does the action on the amber button, Esc pauses, 3 and 1 switch steering C and A, M mutes. In steering A, pressing away from where the van faces reverses it. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
+**Keyboard:** WASD or arrows walk and point the pad, Shift is Go, Space brakes then reverses, B boosts where the van has it, H is the horn, E or Enter does the action on the amber button, Esc pauses, 3 and 1 switch steering C and A, M mutes. In steering A, pressing away from where the van faces reverses it. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
 
 ## Start in Codex or Claude Code
 

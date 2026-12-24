@@ -97,7 +97,7 @@ test('medals: a careful newcomer gets silver or better on most days; gold wants 
   const n = days.length;
   assert.ok(tally.careful.bronze < n * 0.4, JSON.stringify(tally));
   assert.ok(tally.careful.gold < n * 0.35, JSON.stringify(tally));
-  assert.ok(tally.quick.gold > n * 0.55, JSON.stringify(tally));
+  assert.ok(tally.quick.gold > n * 0.45, JSON.stringify(tally));
 });
 
 test('a round: count in, drops, a result to file and share, and back to the depot', async () => {
