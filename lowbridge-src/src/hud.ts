@@ -379,6 +379,7 @@ export function createHud(h: HudHandlers): Hud {
         input.checked = input.value === settings.preset;
       }
       $<HTMLInputElement>('mute').checked = settings.muted;
+      $<HTMLInputElement>('music').checked = settings.music;
     },
 
     setSaveState(text, failed) {

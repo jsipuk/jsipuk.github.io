@@ -1060,3 +1060,201 @@ summary:focus-visible {
     flex: 0 0 120px;
   }
 }
+
+/* -------------------------------------------------------------- title */
+
+.title {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: #061219;
+  transition: opacity 0.5s ease;
+}
+
+.title[hidden] {
+  display: none;
+}
+
+.title.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#title-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.title-body {
+  position: absolute;
+  left: max(28px, calc(var(--sa-left) + 20px));
+  right: max(20px, var(--sa-right));
+  top: calc(var(--sa-top) + 7vh);
+  max-width: 520px;
+}
+
+.title h1 {
+  margin: 0;
+  font: 800 clamp(48px, 17vh, 104px) / 0.82 var(--display);
+  letter-spacing: -0.012em;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow: 0 2px 22px rgba(4, 14, 20, 0.7);
+}
+
+.title h1 span {
+  display: block;
+}
+
+.title h1 em {
+  display: block;
+  font-style: normal;
+  font-size: 0.56em;
+  letter-spacing: 0.045em;
+  margin-top: 0.14em;
+  color: #ffc26a;
+  text-shadow:
+    0 0 6px rgba(255, 160, 60, 0.85),
+    0 0 26px rgba(255, 140, 40, 0.55);
+  animation: neon 7s infinite;
+}
+
+@keyframes neon {
+  0%, 91%, 93.5%, 95.5%, 100% { opacity: 1; }
+  92%, 94.5% { opacity: 0.45; }
+}
+
+.title-eyebrow {
+  margin: 14px 0 0;
+  font: 600 16px/1.2 var(--display);
+  letter-spacing: 0.02em;
+  color: #ffc26a;
+}
+
+.title-eyebrow:empty,
+.title-next:empty {
+  display: none;
+}
+
+.title-recap {
+  margin: 6px 0 0;
+  max-width: 44ch;
+  font-size: 15px;
+  line-height: 1.4;
+  text-shadow: 0 1px 6px rgba(4, 14, 20, 0.95), 0 0 18px rgba(4, 14, 20, 0.9);
+}
+
+.title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.title button {
+  min-height: 52px;
+  padding: 8px 22px;
+  border: 2px solid rgba(239, 228, 200, 0.4);
+  border-radius: 12px;
+  background: rgba(8, 24, 31, 0.78);
+  color: var(--cream);
+  font: 800 22px/1 var(--display);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.title button.primary {
+  min-width: 150px;
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--ink);
+}
+
+.title button.quiet {
+  border-color: transparent;
+}
+
+.title button:disabled {
+  opacity: 0.45;
+}
+
+.title button:focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+
+.title-next {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 14px;
+  color: rgba(239, 228, 200, 0.85);
+  text-shadow: 0 1px 6px rgba(4, 14, 20, 0.95);
+}
+
+.title-foot {
+  position: absolute;
+  left: max(28px, calc(var(--sa-left) + 20px));
+  right: max(20px, var(--sa-right));
+  bottom: calc(var(--sa-bottom) + 16px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+@media (orientation: portrait) {
+  .title-body {
+    top: calc(var(--sa-top) + 9vh);
+  }
+  .title h1 {
+    font-size: clamp(56px, 21vw, 110px);
+  }
+  .title-foot {
+    bottom: calc(var(--sa-bottom) + 28px);
+  }
+}
+
+@media (max-height: 340px) {
+  .title-body {
+    top: calc(var(--sa-top) + 12px);
+  }
+  .title h1 {
+    font-size: 50px;
+  }
+  .title-eyebrow {
+    margin-top: 8px;
+  }
+  .title-foot {
+    bottom: calc(var(--sa-bottom) + 10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title h1 em {
+    animation: none;
+  }
+}
+
+/* Headings share the title's lettering. */
+.sheet h1,
+.sheet h2,
+.shop-body h2,
+.prompt-title,
+.encounter h2 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0.005em;
+}
+
+.sheet h1 {
+  font-size: 34px;
+}
+
+.shop-body h2,
+.prompt-title,
+.encounter h2 {
+  font-size: 26px;
+  line-height: 1.05;
+}

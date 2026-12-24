@@ -11,6 +11,7 @@ const SETTINGS_KEY = 'lowbridge.settings.v1';
 export interface Settings {
   preset: SteeringPreset;
   muted: boolean;
+  music: boolean;
   /** null follows the system setting. */
   reduceMotion: boolean | null;
   jacket: string;
@@ -18,7 +19,7 @@ export interface Settings {
   forgetSlot: string;
 }
 
-const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, reduceMotion: null, jacket: DEFAULT_JACKET, forgetSlot: '' };
+const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, music: true, reduceMotion: null, jacket: DEFAULT_JACKET, forgetSlot: '' };
 
 function read<T>(key: string): T | null {
   try {
@@ -43,6 +44,7 @@ export function loadSettings(): Settings {
     // Saved choices of the retired steering B fall back to the default.
     preset: s.preset === 'pad' || s.preset === 'hybrid' ? s.preset : DEFAULTS.preset,
     muted: s.muted === true,
+    music: s.music !== false,
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : null,
     jacket: JACKETS.some((j) => j.id === s.jacket) ? (s.jacket as string) : DEFAULTS.jacket,
     forgetSlot: typeof s.forgetSlot === 'string' ? s.forgetSlot : '',

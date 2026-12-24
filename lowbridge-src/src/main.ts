@@ -10,7 +10,7 @@ import { PRESETS } from './rules/controls.ts';
 import { buildRiverside } from './rules/map.ts';
 import type { Progress } from './rules/progress.ts';
 import { initialProgress, isUnlocked, returnSummary } from './rules/progress.ts';
-import { UNLOCKS } from './rules/content.ts';
+import { UNLOCKS, VAN_BODIES, VAN_STRIPES } from './rules/content.ts';
 import type { Checkpoint, SaveEnvelope, SaveStore } from './rules/save.ts';
 import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, exportSave, validateEnvelope } from './rules/save.ts';
 import { BackupMirror, pickSave, progressWeight } from './rules/backup.ts';
@@ -33,7 +33,10 @@ import {
   shopClose,
   snapshot,
 } from './rules/session.ts';
+import type { Mood } from './music.ts';
+import { createMusic } from './music.ts';
 import { StreetScene } from './scene.ts';
+import { createTitleArt } from './title.ts';
 import { loadSettings, saveSettings, systemPrefersReducedMotion } from './settings.ts';
 
 const BUILD = __BUILD_ID__;
@@ -43,6 +46,14 @@ const map = buildRiverside();
 const settings = loadSettings();
 const sfx = createSfx();
 sfx.setMuted(settings.muted);
+const music = createMusic();
+music.setOn(settings.music && !settings.muted);
+/** Sound needs a gesture. The first one starts everything. */
+function wakeSound(): void {
+  sfx.unlock();
+  const bus = sfx.bus();
+  if (bus) music.start(bus.ctx, bus.master);
+}
 
 let touch = (() => {
   try {
@@ -232,11 +243,46 @@ function closeSheet(): void {
     void askToPersist();
   }
   input.clear();
-  sfx.unlock();
+  wakeSound();
   resume(session);
   scene?.resetTime();
   hud.hideSheet();
+  leaveTitle();
 }
+
+// ------------------------------------------------------------------- title
+
+const titleEl = document.getElementById('title') as HTMLElement;
+const titleArt = createTitleArt(document.getElementById('title-art') as HTMLCanvasElement, reduceMotion);
+titleArt.start();
+
+function showTitle(): void {
+  const info = sheetFor('start', session.progress);
+  const st = session.progress.style;
+  titleArt.setVan(VAN_BODIES.find((b) => b.id === st.vanBody)?.fill ?? '#e6dcc0', VAN_STRIPES.find((b) => b.id === st.vanStripe)?.fill ?? '#2f7f7a');
+  byId('title-eyebrow').textContent = welcome === 'new' ? '' : info.eyebrow;
+  byId('title-recap').textContent = info.lede;
+  byId('title-next').textContent = info.next;
+  const play = byId<HTMLButtonElement>('title-play');
+  play.textContent = info.button;
+  play.disabled = false;
+  byId<HTMLButtonElement>('title-menu').disabled = false;
+  titleEl.hidden = false;
+  titleEl.classList.remove('leaving');
+  titleArt.start();
+  play.focus({ preventScroll: true });
+}
+
+function leaveTitle(): void {
+  if (titleEl.hidden || titleEl.classList.contains('leaving')) return;
+  titleEl.classList.add('leaving');
+  window.setTimeout(() => {
+    titleEl.hidden = true;
+    titleArt.stop();
+  }, reduceMotion() ? 0 : 480);
+}
+
+const onTitle = () => !titleEl.hidden && !titleEl.classList.contains('leaving');
 
 // ------------------------------------------------------------------ events
 
@@ -353,6 +399,7 @@ function setPreset(preset: SteeringPreset, announce: boolean): void {
 function setMuted(muted: boolean): void {
   settings.muted = muted;
   sfx.setMuted(muted);
+  music.setOn(settings.music && !muted);
   saveSettings(settings);
   hud.syncSettings(settings);
 }
@@ -373,6 +420,7 @@ const input = createInput({
       scene?.resetTime();
       return;
     }
+    if (onTitle()) return;
     if (hud.sheetOpen()) closeSheet();
     else openSheet('pause');
   },
@@ -381,7 +429,7 @@ const input = createInput({
     setMuted(!settings.muted);
     hud.toast(settings.muted ? 'Sound off' : 'Sound on', 2);
   },
-  onGesture: () => sfx.unlock(),
+  onGesture: wakeSound,
   onTouchSeen: () => (touch = true),
   worldKeysActive: () => !!session && session.mode !== 'paused',
 });
@@ -390,6 +438,13 @@ const input = createInput({
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 byId('resume-btn').addEventListener('click', closeSheet);
+byId('title-play').addEventListener('click', closeSheet);
+byId('title-menu').addEventListener('click', () => {
+  if (!session) return;
+  hud.showSheet(sheetFor('start', session.progress), session.progress);
+  syncJackets();
+  leaveTitle();
+});
 for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="preset"]')) {
   radio.addEventListener('change', () => radio.checked && setPreset(radio.value as SteeringPreset, false));
 }
@@ -432,6 +487,12 @@ function syncJackets(): void {
 }
 const muteBox = byId<HTMLInputElement>('mute');
 muteBox.addEventListener('change', () => setMuted(muteBox.checked));
+const musicBox = byId<HTMLInputElement>('music');
+musicBox.addEventListener('change', () => {
+  settings.music = musicBox.checked;
+  music.setOn(settings.music && !settings.muted);
+  saveSettings(settings);
+});
 const motionBox = byId<HTMLInputElement>('reduce-motion');
 motionBox.checked = reduceMotion();
 motionBox.addEventListener('change', () => {
@@ -620,6 +681,15 @@ try {
   // Older engines: resize below still keeps the canvas right.
 }
 
+/** What the street sounds and looks like right now. */
+const rainNow = (): number => 1;
+function moodNow(): Mood {
+  if (onTitle()) return 'title';
+  if (session.mode === 'paused') return 'quiet';
+  if (session.pursuit) return 'chase';
+  return session.locomotion === 'foot' ? 'foot' : 'drive';
+}
+
 // ------------------------------------------------------------------- boot
 
 let welcome: 'new' | 'back' | 'recovered' | 'restored' | 'newer' = 'new';
@@ -692,12 +762,13 @@ async function boot(): Promise<void> {
       syncJackets();
     });
   }
-  hud.showSheet(sheetFor('start', session.progress), session.progress);
-  syncJackets();
+  showTitle();
   // Opened from a save link: offer to load it, in the menu's save section.
   const code = codeInHash(window.location.hash);
   if (code) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
+    hud.showSheet(sheetFor('start', session.progress), session.progress);
+    leaveTitle();
     const text = await decodeSave(code);
     byId('import-box').hidden = false;
     if (text) previewImport(text);
@@ -735,7 +806,7 @@ async function boot(): Promise<void> {
     hud,
     dpr,
     reduceMotion,
-    rain: () => 1,
+    rain: rainNow,
     touch: () => touch,
     onEvents,
     onReady: (ready: StreetScene) => (scene = ready),
@@ -744,6 +815,11 @@ async function boot(): Promise<void> {
       const world = session.mode === 'world';
       sfx.updateRing(phoneRinging(session) && world, Math.hypot(ph.x - focus.x, ph.y - focus.y));
       const p = session.pursuit;
+      music.setMood(moodNow());
+      music.setRain(session.mode === 'paused' && !onTitle() ? 0.35 : rainNow());
+      music.duck(session.mode === 'prompt' || session.mode === 'shop');
+      const driven = session.locomotion === 'van' ? session.van : session.locomotion === 'express' ? session.express : null;
+      music.setEngine(world && driven ? driven.speed : null);
       sfx.updateSiren(!!p && p.delay <= 0 && world, p ? Math.hypot(p.car.x - focus.x, p.car.y - focus.y) : 0);
       // Save where things are every five seconds of ordinary play, but not mid-chase.
       if (world && !p && session.simTime - lastCheckpoint > checkpointEvery) {

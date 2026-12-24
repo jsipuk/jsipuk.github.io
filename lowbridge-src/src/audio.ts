@@ -2,6 +2,8 @@
 
 export interface Sfx {
   unlock(): void;
+  /** The running context and its output, once a gesture has started it. */
+  bus(): { ctx: AudioContext; master: AudioNode } | null;
   setMuted(muted: boolean): void;
   /** Call every frame. Rings a UK-style double burst every three seconds while active. */
   updateRing(active: boolean, distancePx: number): void;
@@ -64,6 +66,7 @@ export function createSfx(): Sfx {
         ctx = null;
       }
     },
+    bus: () => (ctx && master ? { ctx, master } : null),
     setMuted(m) {
       muted = m;
     },
