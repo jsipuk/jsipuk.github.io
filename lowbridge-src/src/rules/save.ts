@@ -38,6 +38,8 @@ export interface SaveEnvelope {
   schemaVersion: number;
   revision: number;
   savedAt: string;
+  /** Which game this is: set when a new game starts, so two copies of one game can be told from two games. */
+  slot?: string;
   progress: Progress;
   checkpoint: Checkpoint | null;
 }
@@ -302,6 +304,8 @@ export type SaveStatus = 'saved' | 'saving' | 'failed' | 'unsaved';
  * Serialises writes from one tab. Each write carries the progress and a
  * checkpoint; on conflict it adopts the newer stored save and reports it.
  */
+const newSlot = (): string => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+
 export class SaveController {
   revision = 0;
   /** The last progress known to be stored. Checkpoint-only writes reuse it, so they never roll progress back. */
@@ -310,6 +314,12 @@ export class SaveController {
   lastError = '';
   private queue: Promise<unknown> = Promise.resolve();
   private store: SaveStore;
+  /** New saves are numbered above this, so a restored copy outranks the backup it came from. */
+  minRevision = 0;
+  /** Which game is being saved. Carried from the loaded save; a new game gets a fresh one. */
+  slot = '';
+  /** Called with every envelope that reached storage, for a second copy elsewhere. */
+  onSaved: (envelope: SaveEnvelope) => void = () => {};
   /** Called when another tab's newer save replaced ours. */
   onAdopt: (envelope: SaveEnvelope) => void = () => {};
 
@@ -324,6 +334,7 @@ export class SaveController {
     if (v.ok) {
       this.revision = v.envelope.revision;
       this.committed = v.envelope.progress;
+      this.slot = v.envelope.slot ?? '';
     } else if (Number.isInteger((raw as SaveEnvelope).revision)) {
       // Keep the stored revision so a recovered save can be written over it.
       this.revision = (raw as SaveEnvelope).revision;
@@ -356,8 +367,9 @@ export class SaveController {
       this.status = 'saving';
       const next: SaveEnvelope = {
         schemaVersion: SCHEMA_VERSION,
-        revision: this.revision + 1,
+        revision: Math.max(this.revision, this.minRevision) + 1,
         savedAt: new Date().toISOString(),
+        slot: (this.slot ||= newSlot()),
         progress,
         checkpoint,
       };
@@ -366,6 +378,7 @@ export class SaveController {
         this.revision = next.revision;
         this.committed = progress;
         this.status = 'saved';
+        this.onSaved(next);
         return true;
       }
       if (r.reason === 'conflict') {
@@ -388,12 +401,16 @@ export class SaveController {
 
   /** Replace the stored save with another envelope's progress and checkpoint (import, restore previous). */
   replace(envelope: SaveEnvelope): Promise<boolean> {
+    this.slot = envelope.slot ?? '';
+    this.minRevision = Math.max(this.minRevision, envelope.revision);
     return this.write(envelope.progress, envelope.checkpoint);
   }
 
   clear(): Promise<void> {
     this.revision = 0;
     this.committed = null;
+    this.slot = '';
+    this.minRevision = 0;
     this.status = 'unsaved';
     return this.store.clear();
   }

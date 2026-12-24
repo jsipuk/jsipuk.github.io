@@ -14,9 +14,11 @@ export interface Settings {
   /** null follows the system setting. */
   reduceMotion: boolean | null;
   jacket: string;
+  /** The last game put away with "New game". Its backup copy stays put away. */
+  forgetSlot: string;
 }
 
-const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, reduceMotion: null, jacket: DEFAULT_JACKET };
+const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, reduceMotion: null, jacket: DEFAULT_JACKET, forgetSlot: '' };
 
 function read<T>(key: string): T | null {
   try {
@@ -43,6 +45,7 @@ export function loadSettings(): Settings {
     muted: s.muted === true,
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : null,
     jacket: JACKETS.some((j) => j.id === s.jacket) ? (s.jacket as string) : DEFAULTS.jacket,
+    forgetSlot: typeof s.forgetSlot === 'string' ? s.forgetSlot : '',
   };
 }
 

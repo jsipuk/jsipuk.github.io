@@ -99,6 +99,13 @@
           return { ok: false, reason: 'error', message: reason(e) };
         }
       },
+      /** A second copy of a save kept in the browser. A different game moves aside, not away. */
+      async put(envelope) {
+        const body = await read();
+        const old = body.current || null;
+        const previous = old && old.slot !== envelope.slot ? old : body.previous || null;
+        await slot.set({ current: envelope, previous });
+      },
       async clear() {
         await slot.delete();
       },

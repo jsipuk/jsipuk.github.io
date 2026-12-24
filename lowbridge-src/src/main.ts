@@ -12,8 +12,10 @@ import type { Progress } from './rules/progress.ts';
 import { initialProgress, isUnlocked, returnSummary } from './rules/progress.ts';
 import { UNLOCKS } from './rules/content.ts';
 import type { Checkpoint, SaveEnvelope, SaveStore } from './rules/save.ts';
-import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, exportSave } from './rules/save.ts';
+import { SCHEMA_VERSION, SaveController, checkImport, createIdbStore, createMemoryStore, exportSave, validateEnvelope } from './rules/save.ts';
+import { BackupMirror, pickSave, progressWeight } from './rules/backup.ts';
 import { startOffline } from './offline.ts';
+import { codeInHash, decodeSave, encodeSave, saveLink } from './savelink.ts';
 import type { Commit, Session, WorldEvent } from './rules/session.ts';
 import {
   checkpoint,
@@ -72,6 +74,32 @@ let saveWhere: 'device' | 'host' | 'memory' = 'device';
 /** Seconds between position checkpoints during ordinary play. */
 let checkpointEvery = 5;
 
+/** A save slot the host page offers: the claude.ai test page keeps one per viewer. */
+type HostStore = SaveStore & { put?(envelope: SaveEnvelope): Promise<void> };
+const hostOffer = (window as { lowbridgeHostStore?: Promise<HostStore | null> }).lowbridgeHostStore;
+const hostStore = (): Promise<HostStore | null> =>
+  hostOffer
+    ? Promise.race([hostOffer.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 8000))])
+    : Promise.resolve(null);
+let mirror: BackupMirror | null = null;
+
+/** Keep a second copy with the host page, so a cleared browser doesn't lose the game. */
+function mirrorTo(host: HostStore | null): void {
+  if (!host?.put || saveWhere !== 'device' || mirror) return;
+  mirror = new BackupMirror({ put: (e) => host.put!(e) });
+  saves.onSaved = (e) => mirror?.saved(e);
+}
+
+/** Ask the browser not to clear this site's storage. Installed to the Home Screen, iPhone agrees. */
+async function askToPersist(): Promise<void> {
+  try {
+    const kept = (await navigator.storage?.persisted?.()) || (await navigator.storage?.persist?.()) || false;
+    byId('keep-safe').hidden = kept || mirror !== null;
+  } catch {
+    // Not offered here.
+  }
+}
+
 /**
  * Some embedded browsers (the Claude app's page viewer on iPhone) expose IndexedDB but every
  * write fails. Find that out before play starts, then save to the host page's store if it
@@ -80,10 +108,7 @@ let checkpointEvery = 5;
 async function pickStore(): Promise<void> {
   if (params.has('failsave')) return;
   if (store.probe && (await store.probe())) return;
-  const offered = (window as { lowbridgeHostStore?: Promise<SaveStore | null> }).lowbridgeHostStore;
-  const hosted = offered
-    ? await Promise.race([offered.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 8000))])
-    : null;
+  const hosted = await hostStore();
   if (hosted) {
     store = hosted;
     saves = new SaveController(store);
@@ -162,9 +187,14 @@ function sheetFor(kind: 'start' | 'pause' | 'parked', p: Progress): SheetInfo {
       button: 'Play without saving',
     };
   }
-  if (welcome === 'back' || welcome === 'recovered') {
+  if (welcome === 'back' || welcome === 'recovered' || welcome === 'restored') {
     return {
-      eyebrow: welcome === 'recovered' ? 'Recovered your last good save' : 'Welcome back',
+      eyebrow:
+        welcome === 'recovered'
+          ? 'Recovered your last good save'
+          : welcome === 'restored'
+            ? 'Welcome back · your phone had cleared this save, so here’s the backup'
+            : 'Welcome back',
       title: 'Lowbridge After Dark',
       lede: sum.recall,
       next: sum.next,
@@ -197,7 +227,10 @@ let startedWall = 0;
 
 function closeSheet(): void {
   if (!session) return; // Still loading the save.
-  if (!startedWall) startedWall = performance.now();
+  if (!startedWall) {
+    startedWall = performance.now();
+    void askToPersist();
+  }
   input.clear();
   sfx.unlock();
   resume(session);
@@ -414,6 +447,9 @@ byId('new-game-no').addEventListener('click', () => {
   byId('new-game-confirm').hidden = true;
 });
 byId('new-game-yes').addEventListener('click', () => {
+  // Remember which game was put away, so its backup copy isn't brought back.
+  settings.forgetSlot = saves.slot;
+  saveSettings(settings);
   void saves.clear().finally(() => window.location.reload());
 });
 byId('build-id').textContent = BUILD;
@@ -458,6 +494,16 @@ byId('export-btn').addEventListener('click', () => {
     // Some views block downloads; the text box above still works.
   }
   importResult.textContent = 'Exported. Keep the file (or the text) somewhere safe.';
+});
+
+byId('link-btn').addEventListener('click', async () => {
+  if (!session) return;
+  const link = saveLink(`${window.location.origin}${window.location.pathname}`, await encodeSave(currentEnvelope(), BUILD));
+  byId('export-box').hidden = false;
+  byId<HTMLTextAreaElement>('export-text').value = link;
+  const done = await shareOrCopy({ title: 'My Lowbridge save', text: 'Open this to carry on my game:', url: link });
+  importResult.textContent =
+    done === 'none' ? 'Copy the link above and send it to yourself.' : done === 'copied' ? 'Link copied. Send it to yourself; opening it loads this save.' : 'Sent. Opening the link loads this save.';
 });
 
 function previewImport(text: string): void {
@@ -516,6 +562,24 @@ byId('import-yes').addEventListener('click', async () => {
   window.location.reload();
 });
 
+/** Share where the phone can, copy where it can't, and say which happened. */
+async function shareOrCopy(what: { title: string; text: string; url?: string }): Promise<'shared' | 'copied' | 'none'> {
+  if (navigator.share && !hostOffer) {
+    try {
+      await navigator.share(what);
+      return 'shared';
+    } catch (err) {
+      if ((err as DOMException).name === 'AbortError') return 'none';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText([what.text, what.url].filter(Boolean).join('\n'));
+    return 'copied';
+  } catch {
+    return 'none';
+  }
+}
+
 let offlineReady = false;
 const offline = startOffline((st) => {
   offlineReady = st.ready;
@@ -539,6 +603,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (session.mode !== 'paused') openSheet('pause');
     saveCheckpoint();
+    void mirror?.flush();
     sfx.suspend();
   }
 });
@@ -547,6 +612,7 @@ window.addEventListener('pagehide', () => {
   if (!session) return;
   if (session.mode !== 'paused') openSheet('pause');
   saveCheckpoint();
+  void mirror?.flush();
 });
 try {
   window.matchMedia('(orientation: portrait)').addEventListener('change', () => input.clear());
@@ -556,12 +622,29 @@ try {
 
 // ------------------------------------------------------------------- boot
 
-let welcome: 'new' | 'back' | 'recovered' | 'newer' = 'new';
+let welcome: 'new' | 'back' | 'recovered' | 'restored' | 'newer' = 'new';
 
 async function loadSave(): Promise<{ progress: Progress; cp: Checkpoint | null }> {
   await pickStore();
   try {
-    const v = await saves.load();
+    let v = await saves.load();
+    // Little or nothing saved here: see whether the host page kept a better copy before starting over.
+    if (saveWhere === 'device' && (!v || (v.ok && progressWeight(v.envelope.progress) < 10))) {
+      const host = await hostStore();
+      const raw = host ? await host.load().catch(() => null) : null;
+      const kept = raw ? validateEnvelope(raw) : null;
+      const backup = kept?.ok && kept.envelope.slot !== settings.forgetSlot ? kept.envelope : null;
+      if (backup && pickSave(v?.ok ? v.envelope : null, backup) === 'backup') {
+        await saves.replace(backup);
+        v = { ok: true, envelope: backup };
+        welcome = 'restored';
+        mirrorTo(host);
+        return { progress: backup.progress, cp: backup.checkpoint };
+      }
+      mirrorTo(host);
+    } else if (saveWhere === 'device') {
+      void hostStore().then(mirrorTo);
+    }
     if (!v) return { progress: initialProgress(), cp: null };
     if (v.ok) {
       welcome = 'back';
@@ -611,6 +694,16 @@ async function boot(): Promise<void> {
   }
   hud.showSheet(sheetFor('start', session.progress), session.progress);
   syncJackets();
+  // Opened from a save link: offer to load it, in the menu's save section.
+  const code = codeInHash(window.location.hash);
+  if (code) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    const text = await decodeSave(code);
+    byId('import-box').hidden = false;
+    if (text) previewImport(text);
+    else importResult.textContent = 'That save link is damaged. Ask for it again.';
+    byId('saves-title').scrollIntoView({ block: 'start' });
+  }
   // For the test page's log: where progress is being kept on this device.
   window.dispatchEvent(
     new CustomEvent('lowbridge:event', { detail: { type: 'storage', where: saveWhere, welcome, revision: saves.revision, note: storageNote, build: BUILD } }),
