@@ -104,9 +104,10 @@ class PrivacyTest(PlannerBrowserTest):
         page.wait_for_function("'report' in window")
         self.assertEqual(self.beacons, [BEACON])
 
-    def test_contact_address_is_in_the_privacy_panel(self):
+    def test_contact_link_is_in_the_privacy_panel(self):
+        contact = self.page.get_by_role("link", name="Questions or feedback")
+        expect(contact).to_be_hidden()
         self.page.locator("#privacy summary").click()
-        contact = self.page.get_by_role("link", name="hello@counterthyme.com")
         expect(contact).to_be_visible()
         expect(contact).to_have_attribute("href", "mailto:hello@counterthyme.com")
 
