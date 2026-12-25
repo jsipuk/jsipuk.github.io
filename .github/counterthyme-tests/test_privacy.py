@@ -111,6 +111,18 @@ class PrivacyTest(PlannerBrowserTest):
         expect(contact).to_be_visible()
         expect(contact).to_have_attribute("href", "mailto:hello@counterthyme.com")
 
+    def test_tip_link_opens_beside_the_plan_and_loads_nothing_until_used(self):
+        requests = []
+        self.page.on("request", lambda request: requests.append(request.url))
+        self.page.reload()
+        add(self.page, "Rice", 12)
+        self.assertEqual([url for url in requests if "ko-fi.com" in url], [])
+        self.context.route("https://ko-fi.com/**", lambda route: route.fulfill(body="Ko-fi"))
+        with self.context.expect_page() as opened:
+            self.page.get_by_role("link", name="Buy me one on Ko-fi").click()
+        opened.value.wait_for_url("https://ko-fi.com/R3B72CGZL7")
+        expect(self.page.locator("#order strong")).to_have_text(["Rice"])
+
     def test_browser_privacy_signal_keeps_counts_off(self):
         context = self.browser.new_context(locale="en-GB")
         context.add_init_script("Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })")

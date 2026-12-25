@@ -18,3 +18,31 @@
 .site-footer .choice { width: fit-content; color: var(--text); }
 
 .site-footer a { color: var(--text); }
+
+.cuppa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.cuppa svg {
+  flex: none;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 4.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cuppa .steam, .cuppa i { stroke: var(--accent); color: var(--accent); }
+
+.site-footer .cuppa-line {
+  margin: 0;
+  color: var(--primary);
+  font: 400 1.25rem/1.25 var(--font-display);
+}
+
+.cuppa i { font-weight: 700; }
+
+.cuppa a { display: inline-block; padding-block: var(--space-3); }

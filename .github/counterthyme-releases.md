@@ -29,9 +29,11 @@ To go back a version, run `npx wrangler@4 rollback`.
 
 Keep Cloudflare's automatic Web Analytics setup for the zone off. It injects its own script, which ignores the off switch. The page's content security policy blocks it as a second guard.
 
-## Contact
+## Contact and tips
 
 "Questions or feedback" in the privacy panel opens an email to `hello@counterthyme.com`. Cloudflare Email Routing forwards it to the owner's inbox, and it only receives mail. The owner wants contact kept low-key, so the address isn't written on the page. Cloudflare's email obfuscation also hides it from scrapers in the live HTML, so that page differs slightly from `index.html`.
+
+The footer's Ko-fi link is a plain link. Nothing loads from Ko-fi until someone follows it.
 
 ## Roll back v1.3.0 to v1.2.0 (before the move)
 

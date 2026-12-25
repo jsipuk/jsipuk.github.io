@@ -1,6 +1,6 @@
 1b70e866caeec5e12f763d6a466936aeb9a79b305ff86218bc5facf75280331d  counterthyme-src/public/404.html
 55231f0f31d2b343860ed265c5be0627381e37cb7cd71c531d7bd39b29b4cfaa  counterthyme-src/public/_headers
-46689c99ff09b76b0476c3d71dd2a33171cc642a34ca7f9b99a89c13390b3fc7  counterthyme-src/public/index.html
+d155ea64f595bdc85f41503718b5d4a6f45b64f2c962759bc50536200ca4eb54  counterthyme-src/public/index.html
 a94ae969a43a9a2ec3036b89dda763ddcee40bbe76bd2aa1a0c386e432b4754a  counterthyme-src/public/supper-club/app.js
 580750039df3c45629dceb6bf0e3646f2912b327f89d5ca0d7ac0fc8aa64ee7e  counterthyme-src/public/supper-club/assets/counterthyme-app-icon-1024.png
 6ac3d74b6688c8742f008b15e6286784c66d96306e1c206060bebdb7872b1d73  counterthyme-src/public/supper-club/assets/counterthyme-app-icon-180.png
@@ -35,7 +35,7 @@ a809197345752cb83b0ba3f7872f3980d5fbe7f2383e699761116862c28ce765  counterthyme-s
 b1b87d5d2e2ae5a68e676f1de27550804d15a6bccb6e4e40a8f50a4c718b6fae  counterthyme-src/public/v1.3.0/presets.js
 ba6072ae9c420ce1044068867a5fda8e12b4ab71e5829a880e606830be15dd5b  counterthyme-src/public/v1.3.0/steps.js
 40f36794dc1e15bf76ecb6df308facf853cf1b8bad86f523acffd32c7dd87841  counterthyme-src/public/v1.4.0/app.js
-d4ed6afdd0c02c5b225d618e4ea3ced5d6e4f95522a67c67515d4359d16ced6f  counterthyme-src/public/v1.4.0/privacy.css
+83ae774fcddb70ca1c042c6a93160c502de0b10c82a56af43edf6c275f224969  counterthyme-src/public/v1.4.0/privacy.css
 5f4e0f0666a53a95d97a8932ee7b8d7bc4e94e33122940c36d716e38561a7878  counterthyme-src/public/v1.4.0/privacy.js
 150ce8842b3428078954b9fae4d461d4431180076f9625d4e16aa068b97a80b3  counterthyme-src/src/worker.js
 5da0f1dd4200c658925bae10f60b493b764d76e19fdab7f636f80924eda4a563  counterthyme-src/wrangler.jsonc
