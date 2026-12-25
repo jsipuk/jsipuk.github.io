@@ -36,10 +36,12 @@ function applyChoice() {
   choice.checked = on;
   choice.disabled = blockedByBrowser;
   if (!live) return;
-  if (on && !document.querySelector('script[data-cf-beacon]')) {
+  // Look for our own marker: Cloudflare can inject a beacon of its own.
+  if (on && !document.querySelector('script[data-counts]')) {
     const beacon = document.createElement('script');
     beacon.type = 'module';
     beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    beacon.dataset.counts = '';
     beacon.dataset.cfBeacon = JSON.stringify({ token: siteToken });
     document.head.append(beacon);
   }

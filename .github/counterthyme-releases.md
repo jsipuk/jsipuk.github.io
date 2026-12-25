@@ -27,6 +27,8 @@ To go back a version, run `npx wrangler@4 rollback`.
 
 `v1.4.0/privacy.js` loads Cloudflare Web Analytics and posts four action names to `/api/events`: `meal_started`, `dish_added`, `preset_loaded` and `cooking_started`. `src/worker.js` writes them to the Analytics Engine dataset `counterthyme_events`. Nothing about the meal is sent. Counts run only on counterthyme.com, and stay off when the cook turns them off, when the browser sends Global Privacy Control or when storage is unavailable. If you add an action, update the privacy text in `index.html` too.
 
+Keep Cloudflare's automatic Web Analytics setup for the zone off. It injects its own script, which ignores the off switch. The page's content security policy blocks it as a second guard.
+
 ## Roll back v1.3.0 to v1.2.0 (before the move)
 
 Create a branch from the current `main`. Restore just the previous entry point and submit that change for review. The commit ID identifies the exact release even if branch names change.

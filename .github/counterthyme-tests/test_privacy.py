@@ -13,7 +13,7 @@ REPORT = "https://cloudflareinsights.com/cdn-cgi/rum"
 
 
 class PrivacyTest(PlannerBrowserTest):
-    def open_live(self, context=None):
+    def open_live(self, context=None, injected=""):
         """Open the files as counterthyme.com, recording what would leave the browser."""
         context = context or self.browser.new_context(locale="en-GB")
         self.addCleanup(context.close)
@@ -34,7 +34,10 @@ class PrivacyTest(PlannerBrowserTest):
                 route.fulfill(status=204)
             elif request.url.startswith(HOME):
                 file = APP_DIR / (urlsplit(request.url).path.lstrip("/") or "index.html")
-                route.fulfill(path=file, content_type=guess_type(file)[0] or "application/octet-stream")
+                body = file.read_bytes()
+                if file.name == "index.html":
+                    body = body.replace(b"</body>", injected.encode() + b"</body>")
+                route.fulfill(body=body, content_type=guess_type(file)[0] or "application/octet-stream")
             else:
                 raise AssertionError(f"Unexpected request to {request.url}")
 
@@ -51,7 +54,7 @@ class PrivacyTest(PlannerBrowserTest):
     def test_counts_name_the_action_and_nothing_about_the_meal(self):
         page = self.open_live()
         page.wait_for_function("'report' in window")
-        token = page.locator("script[data-cf-beacon]").evaluate("s => JSON.parse(s.dataset.cfBeacon).token")
+        token = page.locator("script[data-counts]").evaluate("s => JSON.parse(s.dataset.cfBeacon).token")
         self.assertRegex(token, r"^[0-9a-f]{32}$")
         self.assertEqual(page.evaluate("report()"), "sent")
 
@@ -94,6 +97,12 @@ class PrivacyTest(PlannerBrowserTest):
         expect(page.locator("#analytics-status")).to_have_text("Anonymous counts are on.")
         add(page, "Gravy", 5)
         self.assertEqual(self.names(), ["dish_added"])
+
+    def test_beacon_injected_by_cloudflare_is_blocked_and_ours_still_loads(self):
+        # An injected beacon would ignore the cook's choice, so the page policy refuses it.
+        page = self.open_live(injected=f"""<script type="module" src="{BEACON}/v1" data-cf-beacon='{{}}'></script>""")
+        page.wait_for_function("'report' in window")
+        self.assertEqual(self.beacons, [BEACON])
 
     def test_browser_privacy_signal_keeps_counts_off(self):
         context = self.browser.new_context(locale="en-GB")
