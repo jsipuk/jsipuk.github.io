@@ -31,7 +31,7 @@ Keep Cloudflare's automatic Web Analytics setup for the zone off. It injects its
 
 ## Contact and tips
 
-"Questions or feedback" in the privacy panel opens an email to `hello@counterthyme.com`. Cloudflare Email Routing forwards it to the owner's inbox, and it only receives mail. The owner wants contact kept low-key, so the address isn't written on the page. Cloudflare's email obfuscation also hides it from scrapers in the live HTML, so that page differs slightly from `index.html`.
+"Questions or feedback" in the privacy panel opens an email to `hello@counterthyme.com`. Cloudflare Email Routing forwards it to the owner's inbox, and it only receives mail. The owner wants contact kept low-key, so the address isn't written on the page. It's still in the link, so scrapers can read it: Cloudflare's email obfuscation doesn't change this page.
 
 The footer's Ko-fi link is a plain link. Nothing loads from Ko-fi until someone follows it.
 
