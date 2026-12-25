@@ -179,8 +179,10 @@ class ChecklistTest(PlannerBrowserTest):
             meal.items = [{id: 'replacement', name: 'Toast', duration: 5}];
             meal.revision++;
             localStorage.setItem(key, JSON.stringify(meal));
-            releaseLock();
         }""", KEY)
+        # This write skips the planner's own signal, so wait for the other tab to see it.
+        page.wait_for_function("key => localStorage.getItem(key).includes('replacement')", arg=KEY, polling=50)
+        other.evaluate("releaseLock()")
         expect(page.locator("#notice")).to_contain_text("action changed")
         page.reload()
         expect(page.get_by_role("checkbox", name="Start cooking Toast")).not_to_be_checked()

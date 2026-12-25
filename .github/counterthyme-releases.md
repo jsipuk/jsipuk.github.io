@@ -29,6 +29,10 @@ To go back a version, run `npx wrangler@4 rollback`.
 
 Keep Cloudflare's automatic Web Analytics setup for the zone off. It injects its own script, which ignores the off switch. The page's content security policy blocks it as a second guard.
 
+## Contact address
+
+`hello@counterthyme.com` is in the privacy panel. Cloudflare Email Routing forwards it to the owner's inbox, and it only receives mail. The `email_off` comments around it in `index.html` stop Cloudflare rewriting the address.
+
 ## Roll back v1.3.0 to v1.2.0 (before the move)
 
 Create a branch from the current `main`. Restore just the previous entry point and submit that change for review. The commit ID identifies the exact release even if branch names change.

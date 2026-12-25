@@ -16,3 +16,5 @@
 .site-footer p { max-width: 65ch; margin-bottom: var(--space-3); }
 
 .site-footer .choice { width: fit-content; color: var(--text); }
+
+.site-footer a { color: var(--text); }
