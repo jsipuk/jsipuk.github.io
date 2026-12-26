@@ -1,7 +1,11 @@
 // Turns raw thumb and key state into semantic movement for the current preset.
-// Both presets drive the same van physics; only the mapping differs.
+// Every preset drives the same van physics; only the mapping differs.
 //
-// Steering C, "hybrid" (the default): the pad on the left always says which way
+// Steering D, "steer" (the default since 26 December 2026): a steering wheel.
+// Left and right turn the van to its own left and right, whichever way it faces
+// on the screen. Go and Brake/Reverse are pedals. With the pad idle the van
+// straightens up along the street, because every road is square to the screen.
+// Steering C, "hybrid": the pad on the left always says which way
 // the front of the van should point, going forwards or backwards. Go only drives
 // forwards; Brake/Reverse is the only way back, and reverses straight with the
 // pad idle.
@@ -13,27 +17,34 @@
 //
 // Steering B (left/right buttons, Go, Brake) was tried and retired on
 // 22 November 2026: the owner preferred a pad on the left to big arrow buttons.
+// D brings back what B did well (the owner's quickest lap, and no bumps) on a pad.
 
 import type { Vec } from './math.ts';
 import { angleDiff, clamp } from './math.ts';
 import type { VehicleControls } from './vehicle.ts';
 
-export type SteeringPreset = 'hybrid' | 'pad';
+export type SteeringPreset = 'steer' | 'hybrid' | 'pad';
 
 export const PRESETS: Record<SteeringPreset, { letter: string; name: string; summary: string }> = {
+  steer: {
+    letter: 'D',
+    name: 'Wheel',
+    summary: 'Left is always the van’s left, right is always its right, whichever way it’s facing. Hold Go to drive. Let the pad go and it straightens up.',
+  },
   hybrid: {
     letter: 'C',
-    name: 'Pad and pedals',
-    summary: 'Point the pad where the front should face. Go drives forwards. Brake/Reverse backs up.',
+    name: 'Point',
+    summary: 'Point the pad the way the van should face on the screen. Hold Go to drive.',
   },
   pad: {
     letter: 'A',
-    name: 'Thumb pad',
-    summary: 'Push where you want to go. Pull back to reverse. Let go to stop.',
+    name: 'One thumb',
+    summary: 'Push the way you want to go on the screen, and it drives there. Pull back to reverse. Let go to stop.',
   },
 };
 
-export const DEFAULT_PRESET: SteeringPreset = 'hybrid';
+export const DEFAULT_PRESET: SteeringPreset = 'steer';
+export const isPreset = (v: unknown): v is SteeringPreset => typeof v === 'string' && Object.hasOwn(PRESETS, v);
 
 /** Labels for presets that appear in older lap logs but are no longer offered. */
 export const RETIRED_PRESETS: Record<string, string> = { wheel: 'B · Wheel and pedals (retired)' };
@@ -48,6 +59,9 @@ export interface RawInput {
   brake: boolean;
   /** Boost button, or B. Does nothing where the van has no boost. */
   boost?: boolean;
+  /** Up and down on a keyboard: the pedals in steering D, where the pad has no up or down. */
+  keyUp?: boolean;
+  keyDown?: boolean;
 }
 
 export const NO_INPUT: RawInput = { padX: 0, padY: 0, goButton: 0, brake: false };
@@ -77,7 +91,38 @@ export function vehicleControls(
   heading: number,
   speed = 0,
 ): VehicleControls {
+  if (preset === 'steer') return steerControls(raw, heading, speed);
   return preset === 'hybrid' ? hybridControls(raw, heading, speed) : padControls(raw, heading, speed);
+}
+
+/** Steering D: sideways pad travel, dead zone removed. Small slides steer gently, for lane changes. */
+function wheel(raw: RawInput): number {
+  const x = Math.min(1, Math.max(0, (Math.abs(raw.padX) - PAD_DEADZONE) / (1 - PAD_DEADZONE)));
+  return Math.sign(raw.padX) * x ** 1.35;
+}
+
+/** Steering D: hands off, it lines up with the street if it's within about 25° of it. */
+export const STRAIGHTEN = { within: 0.44, above: 12 };
+
+function steerControls(raw: RawInput, heading: number, speed: number): VehicleControls {
+  const brake = raw.brake || raw.keyDown === true;
+  const go = !brake && (raw.goButton > 0 || raw.keyUp === true);
+  let steer = wheel(raw);
+  if (steer === 0 && speed > STRAIGHTEN.above) {
+    const off = angleDiff(Math.round(heading / (Math.PI / 2)) * (Math.PI / 2), heading);
+    if (Math.abs(off) < STRAIGHTEN.within) steer = clamp(off / PAD_FULL_LOCK, -0.7, 0.7);
+  }
+  // Easing off at full lock keeps a right angle inside one road's width.
+  return { throttle: go ? 1 - 0.35 * Math.abs(wheel(raw)) : 0, steer, brake };
+}
+
+/**
+ * How far round the driver is asking to go, from where the van faces, or null with the pad idle.
+ * Used to turn the van round when it's nose to a wall.
+ */
+export function askedTurn(raw: RawInput, preset: SteeringPreset, heading: number): number | null {
+  if (preset === 'steer') return Math.abs(raw.padX) > 0.4 ? Math.sign(raw.padX) * 1.2 : null;
+  return Math.hypot(raw.padX, raw.padY) > 0.4 ? angleDiff(Math.atan2(raw.padY, raw.padX), heading) : null;
 }
 
 function hybridControls(raw: RawInput, heading: number, speed: number): VehicleControls {

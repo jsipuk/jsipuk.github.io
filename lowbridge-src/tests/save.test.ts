@@ -256,3 +256,15 @@ test('another game in the store still wins over a stale tab', async () => {
   assert.equal(await old.write(carryingOn(), null), false);
   assert.equal((await store.load())!.progress.story.stage, 'offered');
 });
+
+test('preferences travel with the save, and an old save without them still loads', async () => {
+  const store = createIdbStore(new IDBFactory());
+  const c = new SaveController(store);
+  assert.equal(await c.write(initialProgress(), null), true);
+  assert.equal((await store.load())!.prefs, undefined);
+  c.prefs = () => ({ preset: 'pad', muted: true });
+  assert.equal(await c.write(initialProgress(), null), true);
+  const v = validateEnvelope(await store.load());
+  assert.ok(v.ok);
+  assert.deepEqual(v.envelope.prefs, { preset: 'pad', muted: true });
+});

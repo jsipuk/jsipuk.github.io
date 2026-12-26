@@ -105,7 +105,7 @@ function player(page) {
       }
       await hold(new Set());
     },
-    /** Drive with steering C, following the job arrow (or the route to `toward`), until `arrived(snapshot)`. */
+    /** Drive with the steering the game is set to, following the job arrow (or the route to `toward`), until `arrived(snapshot)`. */
     async followArrow(arrived, maxMs = 120_000, toward = null) {
       const t0 = Date.now();
       let stuck = 0;
@@ -124,7 +124,9 @@ function player(page) {
         const toArrow = Math.hypot(aim.x - v.x, aim.y - v.y);
         const turn = Math.abs(wrap(ang - v.heading));
         const limit = toArrow < 70 || turn > 0.5 ? 42 : 85;
-        let want = dirKeys(ang);
+        const off = wrap(ang - v.heading);
+        // Steering D is a wheel: tap towards the arrow. C and A take a direction on the screen.
+        let want = s.preset === 'steer' ? new Set(off > 0.14 ? [K.right] : off < -0.14 ? [K.left] : []) : dirKeys(ang);
         if (v.speed < limit) want.add(K.go);
         stuck = Math.abs(v.speed) < 3 && want.has(K.go) ? stuck + 1 : 0;
         if (stuck > 30) {
@@ -790,6 +792,54 @@ const scenarios = {
     if (s.daily || s.locomotion !== 'foot' || s.progress.story.stage !== 'offered') throw new Error('the round did not hand the town back');
     await ctx.close();
     return `${title}; shared “${copied.split('\n').join(' / ')}”; story untouched; errors ${errors.length}`;
+  },
+
+  async steering(browser) {
+    // Picked in the menu, kept with the save, and back after the browser forgets everything about the site.
+    const ctx = await browser.newContext({ viewport: { width: 402, height: 758 }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => {
+      const read = () => JSON.parse(localStorage.getItem('fake-host') ?? '{"current":null}');
+      window.lowbridgeHostStore = Promise.resolve({
+        load: async () => read().current,
+        loadPrevious: async () => null,
+        commit: async () => ({ ok: false, reason: 'error', message: 'not used' }),
+        clear: async () => {},
+        put: async (e) => localStorage.setItem('fake-host', JSON.stringify({ current: e })),
+      });
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(url);
+    await start(page);
+    const p = player(page);
+    const first = (await p.snap()).preset;
+    if (first !== 'steer') throw new Error(`a new player starts with “${first}”`);
+    await page.tap('#pause-btn');
+    await page.waitForTimeout(600);
+    await page.tap('.preset:nth-child(3)');
+    if ((await p.snap()).preset !== 'pad') throw new Error('the menu did not change the steering');
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fake-host') ?? '{}').current?.prefs?.preset === 'pad', null, { timeout: 8000 });
+    await page.goto('about:blank');
+    const other = await ctx.newPage();
+    await other.goto(`${url}manifest.webmanifest`).catch(() => {});
+    await other.evaluate(async () => {
+      for (const k of Object.keys(localStorage)) if (k !== 'fake-host') localStorage.removeItem(k);
+      await new Promise((done) => {
+        const del = indexedDB.deleteDatabase('lowbridge');
+        del.onsuccess = del.onerror = del.onblocked = done;
+      });
+    });
+    await other.close();
+    await page.goto(url);
+    await page.waitForFunction(() => window.lowbridge?.snapshot());
+    const back = (await p.snap()).preset;
+    if (back !== 'pad') throw new Error(`after a wipe the steering is “${back}”`);
+    await page.waitForTimeout(2500);
+    const copy = await page.evaluate(() => JSON.parse(localStorage.getItem('fake-host')).current.prefs.preset);
+    if (copy !== 'pad') throw new Error('the copy lost the choice on the way back');
+    await ctx.close();
+    return `starts on the wheel; One thumb chosen, kept with the save, back after a wipe; errors ${errors.length}`;
   },
 
   async silent(browser) {

@@ -7,6 +7,7 @@ import type { Pose, Subject } from './portraits.ts';
 import { drawPortrait } from './portraits.ts';
 import type { ContestEvent, Intent, Move } from './rules/contest.ts';
 import { FIGHTERS, FULL, INTENTS, RIVALS, canSwap, intentOf, rivalId } from './rules/contest.ts';
+import { PRESETS } from './rules/controls.ts';
 import { MEDALS, clock, shortDate } from './rules/daily.ts';
 import type { CreatureId } from './rules/content.ts';
 import { BEATS, CREATURES, CREWS, JOURNAL, LOST_SITES, PEOPLE, SHOPS, UNLOCKS } from './rules/content.ts';
@@ -334,7 +335,7 @@ export function createHud(h: HudHandlers): Hud {
       set('loco', s.locomotion === 'foot' ? 'foot' : 'van', (v) => (root.dataset.loco = v));
       set('preset', s.preset, (v) => (root.dataset.preset = v));
       set('touch', touch ? '1' : '0', (v) => (root.dataset.touch = v));
-      const padText = s.locomotion === 'foot' ? 'Walk' : s.preset === 'hybrid' ? 'Steer' : 'Drive';
+      const padText = s.locomotion === 'foot' ? 'Walk' : s.preset === 'pad' ? 'Drive' : 'Steer';
       set('padLabel', padText, (v) => (padLabel.textContent = v));
 
       const job = objective(s);
@@ -661,6 +662,7 @@ export function createHud(h: HudHandlers): Hud {
       for (const input of document.querySelectorAll<HTMLInputElement>('input[name="preset"]')) {
         input.checked = input.value === settings.preset;
       }
+      $('preset-note').textContent = PRESETS[settings.preset].summary;
       $<HTMLInputElement>('mute').checked = settings.muted;
       $<HTMLInputElement>('music').checked = settings.music;
     },

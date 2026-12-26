@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_INPUT, padVector, vehicleControls } from '../src/rules/controls.ts';
+import { DEFAULT_PRESET, NO_INPUT, askedTurn, padVector, vehicleControls } from '../src/rules/controls.ts';
+import { NO_CONTROLS, VAN, stepVehicle } from '../src/rules/vehicle.ts';
 
 const NORTH = -Math.PI / 2;
 
@@ -33,8 +34,8 @@ test('pad with brake aims the rear of the van', () => {
   assert.equal(c.steer, 1);
 });
 
-test('no input produces no movement in either preset', () => {
-  for (const preset of ['pad', 'hybrid'] as const) {
+test('no input produces no movement in any preset', () => {
+  for (const preset of ['steer', 'pad', 'hybrid'] as const) {
     const c = vehicleControls(NO_INPUT, preset, 0);
     assert.equal(c.throttle, 0);
     assert.equal(c.steer, 0);
@@ -87,4 +88,58 @@ test('steering C: Brake/Reverse backs up straight, and the pad still sets where 
   const turn = vehicleControls({ ...NO_INPUT, brake: true, padX: 0.7, padY: -0.7 }, 'hybrid', NORTH, -30);
   assert.equal(turn.brake, true);
   assert.ok(turn.steer < 0);
+});
+
+// --------------------------------------------------------- steering D, the default
+
+const OPEN = { blocked: () => false, onPavement: () => false, nearPoi: false };
+const van = (heading: number, speed = 0) => ({ x: 0, y: 0, heading, speed, steer: 0, contact: false });
+
+test('steering D is the default, and left is the van’s left whichever way it faces', () => {
+  assert.equal(DEFAULT_PRESET, 'steer');
+  for (const heading of [0, Math.PI / 2, Math.PI, NORTH, 0.7, -2.2]) {
+    const left = vehicleControls({ ...NO_INPUT, padX: -1, goButton: 1 }, 'steer', heading, 60);
+    const right = vehicleControls({ ...NO_INPUT, padX: 1, goButton: 1 }, 'steer', heading, 60);
+    assert.equal(left.steer, -1);
+    assert.equal(right.steer, 1);
+    // Up and down on the pad change nothing.
+    assert.deepEqual(vehicleControls({ ...NO_INPUT, padX: -1, padY: 1, goButton: 1 }, 'steer', heading, 60), left);
+    const v = van(heading, 60);
+    for (let i = 0; i < 30; i++) stepVehicle(VAN, v, left, 1 / 60, OPEN);
+    assert.ok(v.heading < heading - 0.3, 'and the van really does turn left');
+  }
+});
+
+test('steering D: a small slide steers gently; the pad alone never drives', () => {
+  const small = vehicleControls({ ...NO_INPUT, padX: 0.4, goButton: 1 }, 'steer', NORTH, 60);
+  assert.ok(small.steer > 0.05 && small.steer < 0.35, String(small.steer));
+  assert.equal(vehicleControls({ ...NO_INPUT, padX: 1, padY: -1 }, 'steer', NORTH).throttle, 0);
+  assert.equal(vehicleControls({ ...NO_INPUT, padX: 0.1, goButton: 1 }, 'steer', NORTH, 0).steer, 0, 'dead zone');
+});
+
+test('steering D: let go and it straightens up along the street, but only when nearly there', () => {
+  const v = van(NORTH + 0.4, 90);
+  for (let i = 0; i < 90; i++) stepVehicle(VAN, v, vehicleControls({ ...NO_INPUT, goButton: 1 }, 'steer', v.heading, v.speed), 1 / 60, OPEN);
+  assert.ok(Math.abs(v.heading - NORTH) < 0.03, `ended ${v.heading - NORTH} off`);
+  assert.equal(vehicleControls({ ...NO_INPUT, goButton: 1 }, 'steer', NORTH + 0.7, 90).steer, 0, 'crossing a yard on the diagonal is left alone');
+  assert.equal(vehicleControls(NO_INPUT, 'steer', NORTH + 0.3, 0).steer, 0, 'parked: hands off');
+});
+
+test('steering D: Brake/Reverse and the keyboard pedals', () => {
+  assert.deepEqual(vehicleControls({ ...NO_INPUT, brake: true, goButton: 1 }, 'steer', NORTH, 0), { throttle: 0, steer: 0, brake: true });
+  // Reversing with the wheel to the left swings the tail left, as in any car: the nose goes right.
+  const v = van(NORTH);
+  for (let i = 0; i < 60; i++) stepVehicle(VAN, v, vehicleControls({ ...NO_INPUT, brake: true, padX: -1 }, 'steer', v.heading, v.speed), 1 / 60, OPEN);
+  assert.ok(v.heading > NORTH && v.x < 0);
+  const up = vehicleControls({ ...NO_INPUT, padX: -0.7, padY: -0.7, keyUp: true }, 'steer', NORTH, 0);
+  assert.ok(up.throttle > 0 && up.steer < 0);
+  assert.equal(vehicleControls({ ...NO_INPUT, padY: 1, keyDown: true }, 'steer', NORTH, 0).brake, true);
+  assert.deepEqual(NO_CONTROLS, { throttle: 0, steer: 0, brake: false });
+});
+
+test('asking for a turn: a side in steering D, a screen direction in the others', () => {
+  assert.equal(askedTurn({ ...NO_INPUT, padX: -1 }, 'steer', 2)! < 0, true);
+  assert.equal(askedTurn({ ...NO_INPUT, padY: 1 }, 'steer', 2), null);
+  assert.ok(Math.abs(askedTurn({ ...NO_INPUT, padX: 1 }, 'hybrid', NORTH)! - Math.PI / 2) < 1e-9);
+  assert.equal(askedTurn(NO_INPUT, 'pad', 0), null);
 });

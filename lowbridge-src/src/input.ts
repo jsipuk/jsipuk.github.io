@@ -12,6 +12,8 @@ export interface InputHandlers {
   onPauseToggle(): void;
   onPreset(preset: SteeringPreset): void;
   onMuteToggle(): void;
+  /** The pad is a steering wheel just now: left and right only. */
+  sideways(): boolean;
   /** Any press: used to unlock audio. */
   onGesture(): void;
   onTouchSeen(): void;
@@ -35,6 +37,8 @@ const KEYS = {
 };
 const HELD_KEYS = new Set(Object.values(KEYS).flat());
 const PAD_TRAVEL = 52;
+/** Steering-wheel pad: nearest its centre may sit to the screen's edge, so there's always room to slide outwards. */
+const EDGE = 44;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -67,8 +71,9 @@ export function createInput(h: InputHandlers): Input {
       e.preventDefault();
       h.onInteract();
     } else if (e.code === 'KeyH') h.onHorn();
-    else if (e.code === 'Digit1') h.onPreset('pad');
-    else if (e.code === 'Digit3') h.onPreset('hybrid');
+    else if (e.code === 'Digit1') h.onPreset('steer');
+    else if (e.code === 'Digit2') h.onPreset('hybrid');
+    else if (e.code === 'Digit3') h.onPreset('pad');
     else if (e.code === 'KeyM') h.onMuteToggle();
   });
   window.addEventListener('keyup', (e) => {
@@ -99,7 +104,25 @@ export function createInput(h: InputHandlers): Input {
     knob.style.transform = '';
     base.classList.remove('active');
   };
+  const placeBase = () => {
+    base.style.transform = '';
+    const br = base.getBoundingClientRect();
+    base.style.transform = `translate(${origin.x - (br.left + br.width / 2)}px, ${origin.y - (br.top + br.height / 2)}px)`;
+  };
   const movePad = (e: PointerEvent) => {
+    if (h.sideways()) {
+      let dx = e.clientX - origin.x;
+      // Slide past the end and the pad comes along, so steering back the other way answers at once.
+      if (Math.abs(dx) > PAD_TRAVEL + 6) {
+        origin.x = e.clientX - Math.sign(dx) * PAD_TRAVEL;
+        dx = Math.sign(dx) * PAD_TRAVEL;
+        placeBase();
+      }
+      const x = clamp(dx, -PAD_TRAVEL, PAD_TRAVEL);
+      knob.style.transform = `translateX(${x}px)`;
+      pad = { x: x / PAD_TRAVEL, y: 0 };
+      return;
+    }
     const dx = e.clientX - origin.x;
     const dy = e.clientY - origin.y;
     const len = Math.hypot(dx, dy);
@@ -115,12 +138,11 @@ export function createInput(h: InputHandlers): Input {
     // The pad re-centres under the thumb, kept inside its zone.
     const zr = zone.getBoundingClientRect();
     const br = base.getBoundingClientRect();
-    const half = br.width / 2;
-    const cx = clamp(e.clientX, zr.left + half, zr.right - half);
-    const cy = clamp(e.clientY, zr.top + half, zr.bottom - half);
-    base.style.transform = `translate(${cx - (br.left + half)}px, ${cy - (br.top + half)}px)`;
+    const wide = h.sideways() ? EDGE : br.width / 2;
+    const tall = br.height / 2;
+    origin = { x: clamp(e.clientX, zr.left + wide, zr.right - wide), y: clamp(e.clientY, zr.top + tall, zr.bottom - tall) };
+    placeBase();
     base.classList.add('active');
-    origin = { x: cx, y: cy };
     movePad(e);
   });
   zone.addEventListener('pointermove', (e) => {
@@ -217,6 +239,8 @@ export function createInput(h: InputHandlers): Input {
         goButton: go.held() || any(KEYS.go) ? 1 : 0,
         brake: brake.held() || any(KEYS.brake),
         boost: boost.held() || any(KEYS.boost),
+        keyUp: any(KEYS.up),
+        keyDown: any(KEYS.down),
       };
     },
     clear() {

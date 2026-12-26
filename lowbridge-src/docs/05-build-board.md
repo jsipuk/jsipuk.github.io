@@ -70,6 +70,7 @@ Built 21 November 2026 in `jsipuk.github.io/lowbridge-src/`, beside the site's o
 | Job arrow | While driving, the arrow points at the next junction along the roads (shortest way round), or straight at the target when it is on the same road. Built from the roads' overlaps in `src/rules/route.ts`. | The spec asks for "an arrow towards its street junction". The first build pointed straight at the target, which on Station Road meant through the ticket office; the owner's only bump on 4100c9d was that wall. |
 | Courier look | Seen from above: jacket shoulders with a reflective band, head a little forward. Walking steps a light trainer out in front and swings the opposite hand forward, timed by distance walked, so it stands still when you do. Jacket colour is a menu setting: Hi-vis amber (default), Canal teal, Post-box red, Cream, Night blue, each named beside its swatch. | Owner asked to see the courier walk, with legs poking out in front, arms optional depending on pixel detail, and a colour option. Hands are kept small; remove them if they read as clutter on the phone. |
 | Steering choice | Settings offer C (default) and A. | Owner, 22 November: keep both as options; slightly prefers C, final call depends on real missions. |
+| Steering, 26 December | **D, "Wheel", is the default.** C ("Point") and A ("One thumb") stay as options. See the steering record under M3. | Owner: "Steering is still tricky. It seems like it's adaptive to the way you're facing." |
 | Camera | North-up. Zoom shows about 26 tiles across and at least 14 tiles top to bottom (1.74× on an 844 × 390 iPhone, 3× cap on desktop). Look-ahead is 0.6 s of travel, capped at 28% of the view. Bounds extend 10 tiles past the block so the courier stays mid-screen, clear of the thumb controls. | First screenshot showed the pad covering the van at the map edge. |
 | Storage | Steering, sound, reduced motion and a lap log in `localStorage`, guarded. | Convenience only. Story saves go to IndexedDB in M1. |
 | Playtest capture | The game sends nothing anywhere. It fires a `lowbridge:lap` DOM event when a lap is logged, including what each bump hit and its tile (`hits`). Only the private claude.ai test page listens for it, saving each lap and any page error (with build ID, screen size and browser) to that page's own store for Claude to read. | Requested by the owner so remote phone sessions can be reviewed. The technical plan's no-telemetry rule still holds for the jsip.uk build. |
@@ -398,6 +399,29 @@ Also fixed: the yard machine's story caption could appear in the middle of a Dai
 | Test page, emulated 750 × 324 touch screen, storage silent from the title | Card 0.9 s after the last drop; Done by tap; the medal is there next visit, and again after the browser's storage is emptied |
 
 The later style fix was checked by screenshot, with the `daily`, `silent` and `wiped` scenarios. Those checks are simulated. The owner ran build ch1-2026-12-24-bb69c92 on an iPhone on 26 December: the card appeared, and the medal and the battery job were back after closing and reopening the page.
+
+### Steering D and the upright layout, 26 December 2026
+
+The owner, after two more phone sessions: "Steering is still tricky. It seems like it's adaptive to the way you're facing, which means it changes on the d-pad."
+
+Steering C set a direction **on the screen**, so with the van coming down the screen a push to the left turned it to its own right. Someone thinking of a steering wheel feels that as left changing its meaning. The earlier laps agree: retired steering B (a wheel) gave the owner's quickest lap, 0:17 with no bumps, and the request that followed was for "a direction pad on the left and a go on the right".
+
+| Part | Now |
+| --- | --- |
+| Wheel (D), default | The pad is a sideways slot with an arrow at each end. Left is the van's left at every heading; up and down do nothing. Go and Brake/Reverse are pedals. Small slides steer gently (curve 1.35). |
+| Straightening | Pad idle, moving, within 25° of a street: the van lines itself up. Every road is square to the screen, so this is always the right line. |
+| Sliding past the end | The pad follows the thumb, so steering back the other way answers at once. |
+| Nose to a wall | Go plus a side backs off and swings that way, as in C. |
+| Point (C), One thumb (A) | Unchanged. The switch moved up the menu, directly under the main buttons. |
+| Kept with the save | Steering, sound, music, reduced motion and seen hints now travel in the save envelope (`prefs`). The Claude app clears a page's storage, so every visit had gone back to the default. |
+| Upright phones | Boost lay over the pad, Horn sat under the steering thumb and the hint covered Go. The owner had played upright all day. Buttons now stack on the right, and the hint sits above the pad. A pressed pedal lights up. |
+
+| Check | Result |
+| --- | --- |
+| Slow-handed driver, 24 Daily Rounds at 0.12, 0.22 and 0.32 s reaction | D finished 72 of 72. C finished 68; four stalled at 0.32 s. Median times within 2.8 s of each other, so the medals still fit. |
+| Layout | 24 combinations (8 sizes, 3 steerings): no control overlaps another or leaves the screen. |
+
+A scripted driver can't say whether steering feels natural. That needs the owner's thumb.
 
 ### Pending
 

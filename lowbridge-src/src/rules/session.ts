@@ -27,13 +27,13 @@ import {
 import type { ContestEvent, ContestState, Move } from './contest.ts';
 import { RIVALS, playTurn, rivalId, startContest, tellTurn } from './contest.ts';
 import type { RawInput, SteeringPreset } from './controls.ts';
-import { NO_INPUT, vehicleControls, walkVector } from './controls.ts';
+import { askedTurn, NO_INPUT, vehicleControls, walkVector } from './controls.ts';
 import type { Door, Par } from './daily.ts';
 import { ALL_GATES, COUNT_IN, DROPS, DROP_REACH, KNOCK_PENALTY, MEDALS, clock, medalFor, parFor, roundFor, shortDate } from './daily.ts';
 import type { Boost, Tail, Tide, Unstick } from './missions.ts';
 import { BOOST, TIDE, createTail, createTide, signalAt, signalBars, stepBoost, stepTail, stepTide, stepUnstick, waterEdge } from './missions.ts';
 import type { Vec } from './math.ts';
-import { angleDiff, distanceToBox, forward, pointInRect, rightOf } from './math.ts';
+import { distanceToBox, forward, pointInRect, rightOf } from './math.ts';
 import type { StreetMap } from './map.ts';
 import { Surface, gapToRect, isBlocked, surfaceAt } from './map.ts';
 import type { EncounterAction, GameEvent, Progress, Result, Stats, StylePart, DailyBest } from './progress.ts';
@@ -1516,9 +1516,8 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
   if (d) {
     const which = s.locomotion as 'van' | 'express';
     let controls = vehicleControls(raw, s.preset, d.state.heading, d.state.speed);
-    const asking = Math.hypot(raw.padX, raw.padY) > 0.4 && controls.throttle > 0 && !raw.brake;
-    const nose = asking ? angleDiff(Math.atan2(raw.padY, raw.padX), d.state.heading) : 0;
-    const swing = stepUnstick(s.unstick, asking, nose, d.state.speed, d.state.contact, dt);
+    const nose = controls.throttle > 0 && !controls.brake ? askedTurn(raw, s.preset, d.state.heading) : null;
+    const swing = stepUnstick(s.unstick, nose !== null, nose ?? 0, d.state.speed, d.state.contact, dt);
     if (swing !== null) controls = { throttle: 0, steer: swing, brake: true };
     const speedBefore = d.state.speed;
     const boosting = s.boost.on;

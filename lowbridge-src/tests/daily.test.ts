@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { RawInput } from '../src/rules/controls.ts';
 import { NO_INPUT } from '../src/rules/controls.ts';
 import { ALL_GATES, DOORS, DROPS, DROP_REACH, medalFor, parFor, roundFor, shareText } from '../src/rules/daily.ts';
 import { Surface, TILE, buildRiverside, isBlocked, surfaceAt } from '../src/rules/map.ts';
@@ -138,6 +139,32 @@ test('the result card never waits for a save, even one that never comes back', (
   assert.equal(s.prompts[0]?.kind, 'daily_result');
   assert.ok(s.daily!.best!.time > 20, 'and the challenge text has its time');
   assert.equal(s.outbox.filter((e) => e.type === 'daily_done').length, 1);
+});
+
+test('the default steering gets round: a slow-handed driver finishes, and turns itself off walls', () => {
+  // Thumb moves arrive a fifth of a second late, in steps, and only ever left, right or centre.
+  for (const day of ['2026-12-05', '2026-12-13', '2026-12-26']) {
+    const { s } = harness();
+    s.preset = 'steer';
+    assert.ok(startDaily(s, day));
+    const late: RawInput[] = [];
+    let to = { x: 0, y: 0 };
+    let raw = NO_INPUT;
+    for (let i = 0; i < 180 / STEP && !s.daily!.finished; i++) {
+      const v = s.van;
+      if (i % 6 === 0) {
+        const left = dailyLeft(s.daily!);
+        if (i % 60 === 0 || !left.some((d) => d.at === to)) to = left.map((d) => ({ d, far: roadDistance(s.map, v, d.at, ALL_GATES) })).sort((a, b) => a.far - b.far)[0].d.at;
+        const aim = nextWaypoint(s.map, v, to, ALL_GATES, 40);
+        const off = angleDiff(Math.atan2(aim.y - v.y, aim.x - v.x), v.heading);
+        const limit = Math.abs(off) > 0.5 || Math.hypot(aim.x - v.x, aim.y - v.y) < 60 ? 60 : 100;
+        late.push({ ...NO_INPUT, padX: Math.abs(off) < 0.16 ? 0 : Math.max(-1, Math.min(1, off / 0.7)), goButton: v.speed < limit ? 1 : 0 });
+        if (late.length > 2) raw = late.shift()!;
+      }
+      stepSession(s, raw, STEP);
+    }
+    assert.ok(s.daily!.finished, `${day}: ${dailyLeft(s.daily!).length} left`);
+  }
 });
 
 test('the battery and story calls come first; only a better time replaces a best', () => {

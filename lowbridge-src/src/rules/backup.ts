@@ -57,7 +57,7 @@ export class BackupMirror {
   }
 
   saved(envelope: SaveEnvelope): void {
-    const progress = JSON.stringify(envelope.progress);
+    const progress = JSON.stringify([envelope.progress, envelope.prefs]);
     const changed = progress !== this.lastProgress;
     if (!changed && this.now() - this.lastAt < this.idleMs) return;
     this.pending = envelope;

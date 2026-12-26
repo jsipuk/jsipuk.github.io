@@ -50,12 +50,14 @@ import type { Mood } from './music.ts';
 import { createMusic } from './music.ts';
 import { StreetScene } from './scene.ts';
 import { createTitleArt } from './title.ts';
-import { loadSettings, saveSettings, systemPrefersReducedMotion } from './settings.ts';
+import { cleanSettings, hasSettings, loadSettings, saveSettings, systemPrefersReducedMotion } from './settings.ts';
 
 const BUILD = __BUILD_ID__;
 const params = new URLSearchParams(window.location.search);
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
 const map = buildRiverside();
+/** False on a first visit, and in the Claude app every time, because it clears what pages store. */
+const settingsKept = hasSettings();
 const settings = loadSettings();
 const sfx = createSfx();
 sfx.setMuted(settings.muted);
@@ -122,6 +124,7 @@ const report = (detail: Record<string, unknown>) =>
 
 /** Give the save controller somewhere to go if this browser's storage fails or goes quiet mid-visit. */
 function backUp(c: SaveController): void {
+  c.prefs = () => ({ preset: settings.preset, muted: settings.muted, music: settings.music, reduceMotion: settings.reduceMotion, tips: settings.tips });
   let why = '';
   /** Log the move once, when the first copy has arrived somewhere. */
   const arrived = (to: 'host' | 'device-spare') => {
@@ -182,6 +185,17 @@ async function pickStore(): Promise<void> {
   saveWhere = 'memory';
   storageNote = 'This view can’t save on this device. Progress lasts until you close it; Pause → Your save → Export keeps a copy.';
 }
+/** This device has forgotten its settings, but the save remembers them. */
+function adoptPrefs(raw: unknown): void {
+  if (settingsKept || !raw || typeof raw !== 'object') return;
+  Object.assign(settings, cleanSettings({ ...settings, ...raw }));
+  saveSettings(settings);
+  sfx.setMuted(settings.muted);
+  music.setOn(settings.music && !settings.muted);
+  byId<HTMLInputElement>('reduce-motion').checked = reduceMotion();
+  hud.syncSettings(settings);
+}
+
 let session: Session;
 let scene: StreetScene | null = null;
 
@@ -546,6 +560,7 @@ function onEvents(events: WorldEvent[]): void {
     if (e.type === 'unlocked') detail.items = e.items;
     if (e.type === 'save_failed') Object.assign(detail, { label: e.label, where: saveWhere, error: saves.lastError.slice(0, 200) });
     if (e.type === 'chat') detail.who = e.id;
+    if (e.type === 'daily_go' || e.type === 'daily_done' || e.type === 'enter') detail.preset = session.preset;
     if (e.type === 'daily_done') Object.assign(detail, { date: e.date, time: e.time, knocks: e.knocks, medal: e.medal });
     if (e.type === 'contest_over') Object.assign(detail, { result: e.result, turns: e.turns });
     if (e.type === 'lamp') Object.assign(detail, { id: e.id, left: e.left });
@@ -563,11 +578,17 @@ function onEvents(events: WorldEvent[]): void {
 // ------------------------------------------------------------------ input
 
 function setPreset(preset: SteeringPreset, announce: boolean): void {
+  if (settings.preset === preset) return;
   settings.preset = preset;
+  // Show the driving hint once more, for the new way of doing it.
+  settings.tips = Math.min(settings.tips, 1);
   if (session) session.preset = preset;
   saveSettings(settings);
   hud.syncSettings(settings);
-  if (announce) hud.toast(`Steering ${PRESETS[preset].letter}: ${PRESETS[preset].name}`, 2.5);
+  input.clear();
+  saveCheckpoint();
+  report({ type: 'steering', preset });
+  if (announce) hud.toast(`Steering: ${PRESETS[preset].name}`, 2.5);
 }
 
 function setMuted(muted: boolean): void {
@@ -599,6 +620,7 @@ const input = createInput({
     else openSheet('pause');
   },
   onPreset: (p) => setPreset(p, true),
+  sideways: () => !!session && session.locomotion !== 'foot' && session.preset === 'steer',
   onMuteToggle: () => {
     setMuted(!settings.muted);
     hud.toast(settings.muted ? 'Sound off' : 'Sound on', 2);
@@ -913,12 +935,15 @@ async function loadSave(): Promise<{ progress: Progress; cp: Checkpoint | null }
         if (pickSave(best, kept.envelope) === 'backup') best = kept.envelope;
       }
       if (best && best !== mine) {
+        // Before writing it back, or this device's defaults would replace the choices it carries.
+        adoptPrefs(best.prefs);
         const kept = await saves.replace(best);
         if (kept && !saves.moved) localSpare.clear();
         welcome = progressWeight(best.progress) === 0 ? 'new' : mine && mine.slot === best.slot ? 'back' : 'restored';
         return { progress: best.progress, cp: best.checkpoint };
       }
       if (mine && !saves.moved) localSpare.clear();
+      adoptPrefs(mine?.prefs);
     }
     if (!v) return { progress: initialProgress(), cp: null };
     if (v.ok) {
@@ -1018,7 +1043,7 @@ async function boot(): Promise<void> {
     if (tip.dataset.stage !== String(stage) || !tipFrom) {
       tip.dataset.stage = String(stage);
       tipFrom = { ...focus };
-      tip.textContent = foot ? 'Push here to walk' : session.preset === 'hybrid' ? 'Point the van here, then hold Go' : 'Push the way you want to drive';
+      tip.textContent = foot ? 'Push here to walk' : { steer: 'Slide left or right to steer. Hold Go', hybrid: 'Point the van here, then hold Go', pad: 'Push the way you want to drive' }[session.preset];
     }
     tip.hidden = false;
     if (Math.hypot(focus.x - tipFrom.x, focus.y - tipFrom.y) < (foot ? 46 : 110)) return;

@@ -46,6 +46,8 @@ export interface SaveEnvelope {
   slot?: string;
   progress: Progress;
   checkpoint: Checkpoint | null;
+  /** Steering, sound and so on, carried along so they come back with a restored save. Checked by the game, not here. */
+  prefs?: unknown;
 }
 
 export type CommitResult =
@@ -415,6 +417,8 @@ export class SaveController {
   minRevision = 0;
   /** Which game is being saved. Carried from the loaded save; a new game gets a fresh one. */
   slot = '';
+  /** The device's preferences, to send along with each save. */
+  prefs: (() => unknown) | null = null;
   /** Called with every envelope that reached storage, for a second copy elsewhere. */
   onSaved: (envelope: SaveEnvelope) => void = () => {};
   /** Called when another tab's newer save replaced ours. */
@@ -521,6 +525,7 @@ export class SaveController {
         slot: (this.slot ||= newSlot()),
         progress,
         checkpoint,
+        ...(this.prefs ? { prefs: this.prefs() } : {}),
       };
       const r = await this.commit(next);
       if (r.ok) {

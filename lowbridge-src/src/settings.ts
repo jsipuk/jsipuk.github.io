@@ -3,10 +3,11 @@
 // game runs without it. Story progress is saved in IndexedDB (src/rules/save.ts).
 
 import type { SteeringPreset } from './rules/controls.ts';
-import { DEFAULT_PRESET } from './rules/controls.ts';
+import { DEFAULT_PRESET, isPreset } from './rules/controls.ts';
 import { DEFAULT_JACKET, JACKETS } from './art.ts';
 
-const SETTINGS_KEY = 'lowbridge.settings.v1';
+// v2: steering D became the default. Choices made between the older two aren't carried over.
+const SETTINGS_KEY = 'lowbridge.settings.v2';
 
 export interface Settings {
   preset: SteeringPreset;
@@ -40,11 +41,11 @@ function write(key: string, value: unknown): void {
   }
 }
 
-export function loadSettings(): Settings {
-  const s = read<Partial<Settings>>(SETTINGS_KEY) ?? {};
+/** Accept only what each setting allows; anything else falls back to the default. */
+export function cleanSettings(raw: unknown): Settings {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
   return {
-    // Saved choices of the retired steering B fall back to the default.
-    preset: s.preset === 'pad' || s.preset === 'hybrid' ? s.preset : DEFAULTS.preset,
+    preset: isPreset(s.preset) ? s.preset : DEFAULTS.preset,
     muted: s.muted === true,
     music: s.music !== false,
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : null,
@@ -53,6 +54,10 @@ export function loadSettings(): Settings {
     forgetSlot: typeof s.forgetSlot === 'string' ? s.forgetSlot : '',
   };
 }
+
+export const loadSettings = (): Settings => cleanSettings(read(SETTINGS_KEY));
+/** False on a first visit, and after the browser has cleared this site's storage. */
+export const hasSettings = (): boolean => read(SETTINGS_KEY) !== null;
 
 export const saveSettings = (s: Settings): void => write(SETTINGS_KEY, s);
 

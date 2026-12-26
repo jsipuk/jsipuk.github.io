@@ -205,6 +205,14 @@ body:has(#prompt:not([hidden])) .toast {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
+#go-btn.pressed,
+#brake-btn.pressed,
+#horn-btn.pressed {
+  background: rgba(239, 228, 200, 0.85);
+  border-color: var(--cream);
+  text-shadow: none;
+}
+
 #act-btn {
   right: calc(var(--sa-right) + 16px);
   bottom: calc(var(--sa-bottom) + 128px);
@@ -262,7 +270,7 @@ body:has(#prompt:not([hidden])) .toast {
 
 #hud[data-preset='pad'] #act-btn,
 #hud[data-loco='foot'] #act-btn {
-  bottom: calc(var(--sa-bottom) + 124px);
+  bottom: calc(var(--sa-bottom) + 140px);
 }
 
 #hud[data-loco='foot'] #act-btn {
@@ -323,6 +331,47 @@ body:has(#prompt:not([hidden])) .toast {
 
 .pad-base.active .pad-knob {
   background: rgba(239, 228, 200, 0.7);
+}
+
+/* Steering wheel: a sideways slot with an arrow each end, because up and down do nothing here. */
+#hud[data-loco='van'][data-preset='steer'] .pad-base {
+  left: calc(var(--sa-left) + 20px);
+  bottom: calc(var(--sa-bottom) + 36px);
+  width: 172px;
+  height: 76px;
+  border-radius: 38px;
+}
+
+.pad-base::before,
+.pad-base::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  display: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -7px;
+  border: solid rgba(239, 228, 200, 0.75);
+  border-width: 3px 0 0 3px;
+}
+
+.pad-base::before {
+  left: 14px;
+  transform: rotate(-45deg);
+}
+
+.pad-base::after {
+  right: 14px;
+  transform: rotate(135deg);
+}
+
+#hud[data-loco='van'][data-preset='steer'] .pad-base::before,
+#hud[data-loco='van'][data-preset='steer'] .pad-base::after {
+  display: block;
+}
+
+#hud[data-loco='van'][data-preset='steer'] .shift-go {
+  display: none;
 }
 
 .pad-label {
@@ -519,32 +568,48 @@ summary:focus-visible {
   font-size: 17px;
 }
 
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
 .preset {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
+  position: relative;
+  display: grid;
+  place-items: center;
   min-height: 48px;
-  margin-bottom: 8px;
-  padding: 10px 12px;
+  padding: 6px 8px;
   border: 2px solid var(--line);
   border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
   cursor: pointer;
 }
 
 .preset:has(input:checked) {
   border-color: var(--amber);
-  background: rgba(255, 179, 71, 0.08);
+  background: var(--amber);
+  color: var(--ink);
 }
 
+.preset:has(input:focus-visible) {
+  outline: 3px solid var(--cream);
+  outline-offset: 2px;
+}
+
+/* The whole button is the radio; the browser's own dot would only add clutter. */
 .preset input {
-  width: 22px;
-  height: 22px;
-  margin: 2px 0 0;
-  accent-color: var(--amber);
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-.preset b {
-  display: block;
+/* Two lines kept free, so switching doesn't make the page jump. */
+#preset-note {
+  min-height: 2.8em;
 }
 
 .note {
@@ -1860,10 +1925,11 @@ summary:focus-visible {
 /* First-time hints, pointing at the pad. */
 .tip {
   position: absolute;
-  left: calc(var(--sa-left) + 170px);
-  bottom: calc(var(--sa-bottom) + 66px);
+  /* Above the pad, pointing down at it, clear of every button at every size. */
+  left: calc(var(--sa-left) + 20px);
+  bottom: calc(var(--sa-bottom) + 182px);
   margin: 0;
-  max-width: 190px;
+  max-width: min(200px, 52vw);
   padding: 9px 13px;
   border-radius: 12px;
   background: var(--amber);
@@ -1875,19 +1941,69 @@ summary:focus-visible {
 .tip::before {
   content: '';
   position: absolute;
-  left: -11px;
-  top: 50%;
-  margin-top: -9px;
+  left: 60px;
+  bottom: -11px;
   border: 9px solid transparent;
-  border-right-color: var(--amber);
-  border-left: 0;
+  border-top-color: var(--amber);
+  border-bottom: 0;
 }
 
 .tip[hidden] {
   display: none !important;
 }
 
-@keyframes tip-nudge { 50% { transform: translateX(-7px); } }
+/* The wheel pad is shallower, so its hint sits lower. */
+#hud[data-loco='van'][data-preset='steer'] .tip {
+  bottom: calc(var(--sa-bottom) + 148px);
+}
+
+@keyframes tip-nudge { 50% { transform: translateY(7px); } }
+
+/*
+ * Phone held upright. There's no room for four buttons in a row beside the pad: they used to
+ * land on top of it. Go stays in the corner, the rest stack above and beside it.
+ */
+@media (orientation: portrait) and (max-width: 600px) {
+  #hud:not([data-preset='pad']) #brake-btn {
+    right: calc(var(--sa-right) + 16px);
+    bottom: calc(var(--sa-bottom) + 126px);
+    width: 100px;
+    height: 68px;
+  }
+
+  #hud:not([data-preset='pad']) #boost-btn {
+    right: calc(var(--sa-right) + 124px);
+    bottom: calc(var(--sa-bottom) + 132px);
+    width: 88px;
+  }
+
+  #hud:not([data-preset='pad']) #horn-btn {
+    right: calc(var(--sa-right) + 122px);
+    min-width: 0;
+    width: 56px;
+    padding: 6px 4px;
+  }
+
+  #hud[data-loco='van']:not([data-preset='pad']) #act-btn {
+    bottom: calc(var(--sa-bottom) + 206px);
+  }
+
+  #hud[data-preset='pad'] #boost-btn {
+    right: calc(var(--sa-right) + 16px);
+    bottom: calc(var(--sa-bottom) + 118px);
+    width: 112px;
+  }
+
+  #hud[data-loco='van'][data-preset='pad'] #act-btn {
+    bottom: calc(var(--sa-bottom) + 184px);
+  }
+
+  #hud[data-loco='van'] .tip,
+  #hud[data-loco='van'][data-preset='steer'] .tip {
+    bottom: calc(var(--sa-bottom) + 204px);
+    max-width: min(200px, 100vw - 206px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tip { animation: none; }

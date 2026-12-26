@@ -58,8 +58,8 @@
         <small id="act-reason"></small>
       </button>
       <div class="keys desktop-only" aria-hidden="true">
-        <span><kbd>WASD</kbd>/<kbd>arrows</kbd> move</span>
-        <span><kbd>Shift</kbd> go</span>
+        <span><kbd>WASD</kbd>/<kbd>arrows</kbd> walk and drive</span>
+        <span class="shift-go"><kbd>Shift</kbd> go</span>
         <span><kbd>Space</kbd> brake/reverse</span>
         <span><kbd>E</kbd> act</span>
         <span><kbd>H</kbd> horn</span>
@@ -175,13 +175,23 @@
         <h1 id="sheet-title">Lowbridge After Dark</h1>
         <p class="lede" id="sheet-lede"></p>
         <p class="lede next" id="sheet-next"></p>
-        <p class="portrait-hint" id="portrait-hint">Turn your phone sideways for driving. This menu works either way.</p>
+        <p class="portrait-hint" id="portrait-hint">Sideways shows you more of the street. Upright works too.</p>
         <button class="primary" id="resume-btn" type="button">Start</button>
         <div class="row sheet-actions">
           <button type="button" id="board-btn">Dispatch board</button>
           <button type="button" id="daily-btn">Daily Round</button>
           <button type="button" id="daily-quit" hidden>Leave this round</button>
         </div>
+
+        <fieldset class="presets">
+          <legend>Steering</legend>
+          <div class="preset-row">
+            <label class="preset"><input type="radio" name="preset" value="steer" /><span>Wheel</span></label>
+            <label class="preset"><input type="radio" name="preset" value="hybrid" /><span>Point</span></label>
+            <label class="preset"><input type="radio" name="preset" value="pad" /><span>One thumb</span></label>
+          </div>
+          <p class="note" id="preset-note" aria-live="polite"></p>
+        </fieldset>
 
         <section class="crew" aria-labelledby="crew-title">
           <h2 id="crew-title">Companions</h2>
@@ -193,19 +203,6 @@
           <h2 id="journal-title">Journal</h2>
           <dl id="journal"></dl>
         </section>
-
-        <fieldset class="presets">
-          <legend>Steering</legend>
-          <label class="preset">
-            <input type="radio" name="preset" value="hybrid" />
-            <span><b>C · Pad and pedals</b> <span>Point the pad where the front should face. Go drives forwards. Brake/Reverse backs up.</span></span>
-          </label>
-          <label class="preset">
-            <input type="radio" name="preset" value="pad" />
-            <span><b>A · Thumb pad</b> <span>Push where you want to go. Pull back to reverse. Let go to stop.</span></span>
-          </label>
-          <p class="note">Both drive the same vehicles, and both have a Brake/Reverse button.</p>
-        </fieldset>
 
         <fieldset class="jackets">
           <legend>Courier jacket</legend>
