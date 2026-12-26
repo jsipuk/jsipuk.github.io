@@ -6,11 +6,15 @@ import type { SteeringPreset } from './rules/controls.ts';
 import { DEFAULT_PRESET, isPreset } from './rules/controls.ts';
 import { DEFAULT_JACKET, JACKETS } from './art.ts';
 
-// v2: steering D became the default. Choices made between the older two aren't carried over.
+// v2: steering D arrived. Choices made between the older two aren't carried over.
 const SETTINGS_KEY = 'lowbridge.settings.v2';
+
+/** Which thumb gets the pad. The buttons take the other side. */
+export type PadSide = 'left' | 'right';
 
 export interface Settings {
   preset: SteeringPreset;
+  side: PadSide;
   muted: boolean;
   music: boolean;
   /** null follows the system setting. */
@@ -22,7 +26,7 @@ export interface Settings {
   forgetSlot: string;
 }
 
-const DEFAULTS: Settings = { preset: DEFAULT_PRESET, muted: false, music: true, reduceMotion: null, jacket: DEFAULT_JACKET, tips: 0, forgetSlot: '' };
+const DEFAULTS: Settings = { preset: DEFAULT_PRESET, side: 'right', muted: false, music: true, reduceMotion: null, jacket: DEFAULT_JACKET, tips: 0, forgetSlot: '' };
 
 function read<T>(key: string): T | null {
   try {
@@ -46,6 +50,7 @@ export function cleanSettings(raw: unknown): Settings {
   const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<Settings>;
   return {
     preset: isPreset(s.preset) ? s.preset : DEFAULTS.preset,
+    side: s.side === 'left' || s.side === 'right' ? s.side : DEFAULTS.side,
     muted: s.muted === true,
     music: s.music !== false,
     reduceMotion: typeof s.reduceMotion === 'boolean' ? s.reduceMotion : null,

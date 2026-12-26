@@ -71,9 +71,9 @@ export function createInput(h: InputHandlers): Input {
       e.preventDefault();
       h.onInteract();
     } else if (e.code === 'KeyH') h.onHorn();
-    else if (e.code === 'Digit1') h.onPreset('steer');
-    else if (e.code === 'Digit2') h.onPreset('hybrid');
-    else if (e.code === 'Digit3') h.onPreset('pad');
+    else if (e.code === 'Digit1') h.onPreset('pad');
+    else if (e.code === 'Digit2') h.onPreset('steer');
+    else if (e.code === 'Digit3') h.onPreset('hybrid');
     else if (e.code === 'KeyM') h.onMuteToggle();
   });
   window.addEventListener('keyup', (e) => {

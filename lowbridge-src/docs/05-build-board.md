@@ -70,7 +70,7 @@ Built 21 November 2026 in `jsipuk.github.io/lowbridge-src/`, beside the site's o
 | Job arrow | While driving, the arrow points at the next junction along the roads (shortest way round), or straight at the target when it is on the same road. Built from the roads' overlaps in `src/rules/route.ts`. | The spec asks for "an arrow towards its street junction". The first build pointed straight at the target, which on Station Road meant through the ticket office; the owner's only bump on 4100c9d was that wall. |
 | Courier look | Seen from above: jacket shoulders with a reflective band, head a little forward. Walking steps a light trainer out in front and swings the opposite hand forward, timed by distance walked, so it stands still when you do. Jacket colour is a menu setting: Hi-vis amber (default), Canal teal, Post-box red, Cream, Night blue, each named beside its swatch. | Owner asked to see the courier walk, with legs poking out in front, arms optional depending on pixel detail, and a colour option. Hands are kept small; remove them if they read as clutter on the phone. |
 | Steering choice | Settings offer C (default) and A. | Owner, 22 November: keep both as options; slightly prefers C, final call depends on real missions. |
-| Steering, 26 December | **D, "Wheel", is the default.** C ("Point") and A ("One thumb") stay as options. See the steering record under M3. | Owner: "Steering is still tricky. It seems like it's adaptive to the way you're facing." |
+| Steering, 26 December | **A, "One thumb", is the default, with the pad under the right thumb.** D ("Wheel") and C ("Point") stay as options, and Menu → Thumb pad swaps the sides. D was the default for one build that morning. See the two steering records under M3. | Owner, after trying all three in one sitting: "One thumb I felt was better I think. Though perhaps switch brake/dpad (pad on right thumb?) or offer it as an option in the settings." |
 | Camera | North-up. Zoom shows about 26 tiles across and at least 14 tiles top to bottom (1.74× on an 844 × 390 iPhone, 3× cap on desktop). Look-ahead is 0.6 s of travel, capped at 28% of the view. Bounds extend 10 tiles past the block so the courier stays mid-screen, clear of the thumb controls. | First screenshot showed the pad covering the van at the map edge. |
 | Storage | Steering, sound, reduced motion and a lap log in `localStorage`, guarded. | Convenience only. Story saves go to IndexedDB in M1. |
 | Playtest capture | The game sends nothing anywhere. It fires a `lowbridge:lap` DOM event when a lap is logged, including what each bump hit and its tile (`hits`). Only the private claude.ai test page listens for it, saving each lap and any page error (with build ID, screen size and browser) to that page's own store for Claude to read. | Requested by the owner so remote phone sessions can be reviewed. The technical plan's no-telemetry rule still holds for the jsip.uk build. |
@@ -408,7 +408,7 @@ Steering C set a direction **on the screen**, so with the van coming down the sc
 
 | Part | Now |
 | --- | --- |
-| Wheel (D), default | The pad is a sideways slot with an arrow at each end. Left is the van's left at every heading; up and down do nothing. Go and Brake/Reverse are pedals. Small slides steer gently (curve 1.35). |
+| Wheel (D), the default for this build only | The pad is a sideways slot with an arrow at each end. Left is the van's left at every heading; up and down do nothing. Go and Brake/Reverse are pedals. Small slides steer gently (curve 1.35). |
 | Straightening | Pad idle, moving, within 25° of a street: the van lines itself up. Every road is square to the screen, so this is always the right line. |
 | Sliding past the end | The pad follows the thumb, so steering back the other way answers at once. |
 | Nose to a wall | Go plus a side backs off and swings that way, as in C. |
@@ -424,6 +424,25 @@ Steering C set a direction **on the screen**, so with the van coming down the sc
 The browser suite now drives with the default steering. Its Daily Round went from bronze with knocks (about 1:02) to gold with none (0:34.7). In the full run 21 of 22 passed; the ferry run stopped 0.2 px outside Mo's reach and gave up. The script now takes another step, as a person would, and every scenario with a handover passed again.
 
 A scripted driver can't say whether steering feels natural. That needs the owner's thumb.
+
+### One thumb by default, pad on the right, 26 December 2026
+
+The owner's phone log for build 16fc02e: Wheel for 32 s (one bump, patrol shaken off), Point for 21 s, then One thumb for 37 s, up to the handover to Mo, with no walls hit and two people brushed. Then: "One thumb I felt was better I think."
+
+| Part | Now |
+| --- | --- |
+| Default | One thumb, for walking and driving on the same pad. Menu order and keys 1, 2, 3 are One thumb, Wheel, Point. |
+| Thumb pad | Left or right, for every steering and for walking. Right to start with. The buttons take the other side. Kept with the save. Each control's CSS says how far in it sits (`--x`); one rule picks the edge. A computer ignores it. |
+| Jam: tail to a wall | In One thumb, pulling back with the tail against a wall pressed there for ever. The rescue rule only knew about noses. It now pulls out forwards, swinging round. The Brake/Reverse button is still only that. |
+| Jam: nearly straight, caught on a corner | Under 20° off, there was no help. Now there is, after 0.6 s, for anything over 9°. |
+| Arrow through a corner | On the right road but with a building's corner between, the arrow pointed straight at the door. It now leads along the road until alongside. |
+| Patrol warning | It lay over the pad and Horn. On a phone it's now at the top. |
+
+| Check | Result |
+| --- | --- |
+| Slow-handed driver, 24 Daily Rounds at 0.12, 0.22 and 0.32 s reaction | Before: One thumb finished 60 of 72, Point 68, Wheel 72. After: 72 of 72 each. Average knocks for One thumb: 0.3, 1.7 and 0.9. Medals still fit (median 46.8 to 55.6 s, mostly silver). |
+| Holding a direction from 2,880 random poses round the three tight corners | Never stood still for more than 1.2 s. |
+| Layout | 96 combinations (8 sizes, 3 steerings, 2 sides, chase or hint showing): nothing overlaps or leaves the screen. |
 
 ### Pending
 

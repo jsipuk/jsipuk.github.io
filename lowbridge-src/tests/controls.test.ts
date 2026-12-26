@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PRESET, NO_INPUT, askedTurn, padVector, vehicleControls } from '../src/rules/controls.ts';
+import { cleanSettings } from '../src/settings.ts';
 import { NO_CONTROLS, VAN, stepVehicle } from '../src/rules/vehicle.ts';
 
 const NORTH = -Math.PI / 2;
@@ -90,13 +91,19 @@ test('steering C: Brake/Reverse backs up straight, and the pad still sets where 
   assert.ok(turn.steer < 0);
 });
 
-// --------------------------------------------------------- steering D, the default
+// ------------------------------------------------------------------ steering D
 
 const OPEN = { blocked: () => false, onPavement: () => false, nearPoi: false };
 const van = (heading: number, speed = 0) => ({ x: 0, y: 0, heading, speed, steer: 0, contact: false });
 
-test('steering D is the default, and left is the van’s left whichever way it faces', () => {
-  assert.equal(DEFAULT_PRESET, 'steer');
+test('one thumb is the default, on the right-hand side, until someone chooses otherwise', () => {
+  assert.equal(DEFAULT_PRESET, 'pad');
+  assert.deepEqual([cleanSettings(null).preset, cleanSettings(null).side], ['pad', 'right']);
+  assert.deepEqual([cleanSettings({ preset: 'steer', side: 'left' }).preset, cleanSettings({ side: 'left' }).side], ['steer', 'left']);
+  assert.equal(cleanSettings({ side: 'middle', preset: 'wheel' }).side, 'right');
+});
+
+test('steering D: left is the van’s left whichever way it faces', () => {
   for (const heading of [0, Math.PI / 2, Math.PI, NORTH, 0.7, -2.2]) {
     const left = vehicleControls({ ...NO_INPUT, padX: -1, goButton: 1 }, 'steer', heading, 60);
     const right = vehicleControls({ ...NO_INPUT, padX: 1, goButton: 1 }, 'steer', heading, 60);

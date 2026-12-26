@@ -28,7 +28,7 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 
 `node scripts/share-image.mjs` redraws the link preview and icons from the title art (preview server running).
 
-**Keyboard:** WASD or arrows walk. In the van with the default steering, left and right turn it and up and down are the pedals. Space also brakes then reverses, B boosts where the van has it, H is the horn, E or Enter does the action on the amber button, Esc pauses, M mutes. 1, 2 and 3 switch steering: Wheel (D), Point (C) and One thumb (A). In Point, the arrows set where the van should face on the screen and Shift is Go. In One thumb, pressing away from where the van faces reverses it. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
+**Keyboard:** WASD or arrows walk. In the van with the default steering they're the way to go on the screen, and pressing away from where it faces reverses it. Space brakes then reverses, B boosts where the van has it, H is the horn, E or Enter does the action on the amber button, Esc pauses, M mutes. 1, 2 and 3 switch steering: One thumb (A), Wheel (D) and Point (C). In Wheel, left and right turn the van and up and down are the pedals. In Point, the arrows set where the van should face on the screen and Shift is Go. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
 
 ## Start in Codex or Claude Code
 

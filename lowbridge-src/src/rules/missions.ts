@@ -102,37 +102,53 @@ export function stepTide(t: Tide, you: Vec, speed: number, dt: number): { lamp: 
 // ------------------------------------------------------------ three-point turn
 
 /**
- * Help for a van with its nose against something while the driver is asking to go another
- * way: it backs off, swinging round, then carries on. Pushing straight at a wall gets no help,
- * and Brake/Reverse always overrides it.
+ * Help for a van that's up against something while the driver is asking to go another way.
+ * Nose to a wall: it backs off, swinging round, then carries on. Tail to a wall in steering A,
+ * where pulling back means "go that way": it pulls out forwards instead. Pushing straight at a
+ * wall gets no help, and the Brake/Reverse button always overrides it.
  */
 export interface Unstick {
   /** Seconds spent going nowhere. */
   held: number;
-  /** Seconds of backing-off left. */
+  /** Seconds of the way out left. */
   back: number;
+  /** Which way out: true pulls forwards, because it's the tail that's against something. */
+  forwards?: boolean;
 }
 
-export const UNSTICK = { after: 0.22, back: 0.8, angle: 0.35 };
+/** What the driver is asking for: how far round from the nose, and whether that means reversing. */
+export interface Asking {
+  nose: number;
+  backing: boolean;
+}
 
-/** Returns the steering to back off with, or null to drive normally. `nose` is how far round the driver wants to be. */
-export function stepUnstick(u: Unstick, asking: boolean, nose: number, speed: number, contact: boolean, dt: number): number | null {
-  if (!asking || Math.abs(nose) < UNSTICK.angle) {
+/** `slight` to `angle`: nearly straight, but caught on a corner. That gets help too, after longer. */
+export const UNSTICK = { after: 0.22, back: 0.8, angle: 0.35, slight: 0.15, slightAfter: 0.6 };
+
+/** Returns how to drive out of it, or null to drive normally. */
+export function stepUnstick(u: Unstick, ask: Asking | null, speed: number, contact: boolean, dt: number): { steer: number; forwards: boolean } | null {
+  if (!ask || Math.abs(ask.nose) < UNSTICK.slight) {
     u.held = 0;
     u.back = 0;
     return null;
   }
+  // Backing off swings the nose round with the wheel the other way; pulling forwards, with it.
+  const out = () => {
+    const steer = Math.max(-1, Math.min(1, ask.nose / 0.45));
+    return { steer: u.forwards ? steer : -steer, forwards: u.forwards === true };
+  };
   if (u.back > 0) {
     u.back -= dt;
-    // Backed into something as well: try forwards again from here.
-    if (contact && speed > -2 && u.back < UNSTICK.back - 0.25) u.back = 0;
-    return u.back > 0 ? Math.max(-1, Math.min(1, -nose / 0.45)) : null;
+    // That way is blocked as well: try the other from here.
+    if (contact && Math.abs(speed) < 2 && u.back < UNSTICK.back - 0.25) u.back = 0;
+    return u.back > 0 ? out() : null;
   }
   u.held = Math.abs(speed) < 5 && contact ? u.held + dt : 0;
-  if (u.held < UNSTICK.after) return null;
+  if (u.held < (Math.abs(ask.nose) < UNSTICK.angle ? UNSTICK.slightAfter : UNSTICK.after)) return null;
   u.held = 0;
   u.back = UNSTICK.back;
-  return Math.max(-1, Math.min(1, -nose / 0.45));
+  u.forwards = ask.backing;
+  return out();
 }
 
 // ------------------------------------------------------------------- boost

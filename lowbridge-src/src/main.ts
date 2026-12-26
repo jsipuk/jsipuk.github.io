@@ -50,6 +50,7 @@ import type { Mood } from './music.ts';
 import { createMusic } from './music.ts';
 import { StreetScene } from './scene.ts';
 import { createTitleArt } from './title.ts';
+import type { PadSide } from './settings.ts';
 import { cleanSettings, hasSettings, loadSettings, saveSettings, systemPrefersReducedMotion } from './settings.ts';
 
 const BUILD = __BUILD_ID__;
@@ -124,7 +125,7 @@ const report = (detail: Record<string, unknown>) =>
 
 /** Give the save controller somewhere to go if this browser's storage fails or goes quiet mid-visit. */
 function backUp(c: SaveController): void {
-  c.prefs = () => ({ preset: settings.preset, muted: settings.muted, music: settings.music, reduceMotion: settings.reduceMotion, tips: settings.tips });
+  c.prefs = () => ({ preset: settings.preset, side: settings.side, muted: settings.muted, music: settings.music, reduceMotion: settings.reduceMotion, tips: settings.tips });
   let why = '';
   /** Log the move once, when the first copy has arrived somewhere. */
   const arrived = (to: 'host' | 'device-spare') => {
@@ -560,7 +561,7 @@ function onEvents(events: WorldEvent[]): void {
     if (e.type === 'unlocked') detail.items = e.items;
     if (e.type === 'save_failed') Object.assign(detail, { label: e.label, where: saveWhere, error: saves.lastError.slice(0, 200) });
     if (e.type === 'chat') detail.who = e.id;
-    if (e.type === 'daily_go' || e.type === 'daily_done' || e.type === 'enter') detail.preset = session.preset;
+    if (e.type === 'daily_go' || e.type === 'daily_done' || e.type === 'enter') Object.assign(detail, { preset: session.preset, side: settings.side });
     if (e.type === 'daily_done') Object.assign(detail, { date: e.date, time: e.time, knocks: e.knocks, medal: e.medal });
     if (e.type === 'contest_over') Object.assign(detail, { result: e.result, turns: e.turns });
     if (e.type === 'lamp') Object.assign(detail, { id: e.id, left: e.left });
@@ -587,8 +588,18 @@ function setPreset(preset: SteeringPreset, announce: boolean): void {
   hud.syncSettings(settings);
   input.clear();
   saveCheckpoint();
-  report({ type: 'steering', preset });
+  report({ type: 'steering', preset, side: settings.side });
   if (announce) hud.toast(`Steering: ${PRESETS[preset].name}`, 2.5);
+}
+
+function setSide(side: PadSide): void {
+  if (settings.side === side) return;
+  settings.side = side;
+  saveSettings(settings);
+  hud.syncSettings(settings);
+  input.clear();
+  saveCheckpoint();
+  report({ type: 'steering', preset: settings.preset, side });
 }
 
 function setMuted(muted: boolean): void {
@@ -650,6 +661,9 @@ byId('title-menu').addEventListener('click', () => {
 });
 for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="preset"]')) {
   radio.addEventListener('change', () => radio.checked && setPreset(radio.value as SteeringPreset, false));
+}
+for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="side"]')) {
+  radio.addEventListener('change', () => radio.checked && setSide(radio.value as PadSide));
 }
 const jacketList = byId('jackets');
 for (const j of JACKETS) {

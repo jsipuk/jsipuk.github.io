@@ -24,7 +24,7 @@
   <body>
     <div id="game" aria-hidden="true"></div>
 
-    <div id="hud" data-loco="foot" data-preset="pad" data-touch="0" data-mode="paused">
+    <div id="hud" data-loco="foot" data-preset="pad" data-side="right" data-touch="0" data-mode="paused">
       <div class="job" id="job" role="status" aria-live="polite">
         <span class="job-arrow" id="job-arrow" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 12h12M11 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -186,11 +186,19 @@
         <fieldset class="presets">
           <legend>Steering</legend>
           <div class="preset-row">
+            <label class="preset"><input type="radio" name="preset" value="pad" /><span>One thumb</span></label>
             <label class="preset"><input type="radio" name="preset" value="steer" /><span>Wheel</span></label>
             <label class="preset"><input type="radio" name="preset" value="hybrid" /><span>Point</span></label>
-            <label class="preset"><input type="radio" name="preset" value="pad" /><span>One thumb</span></label>
           </div>
           <p class="note" id="preset-note" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset class="presets sides">
+          <legend>Thumb pad</legend>
+          <div class="preset-row">
+            <label class="preset"><input type="radio" name="side" value="left" /><span>Left, buttons right</span></label>
+            <label class="preset"><input type="radio" name="side" value="right" /><span>Right, buttons left</span></label>
+          </div>
         </fieldset>
 
         <section class="crew" aria-labelledby="crew-title">

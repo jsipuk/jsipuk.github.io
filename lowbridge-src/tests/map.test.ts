@@ -112,6 +112,16 @@ test('the service stair is for people on foot', () => {
   assert.equal(van, false);
 });
 
+test('on the right road with a corner in the way, the arrow leads along the road first', () => {
+  // The Ring Road door by the station: from the west, a straight line clips the building.
+  const door = { x: 640, y: 318 };
+  const from = { x: 554, y: 294 };
+  const aim = nextWaypoint(map, from, door);
+  assert.ok(aim.y < 290, `points at ${aim.x},${aim.y}`);
+  assert.ok(Math.hypot(aim.x - door.x, aim.y - door.y) < 40, 'and stops alongside the door');
+  assert.deepEqual(nextWaypoint(map, { x: 640, y: 262 }, door), door, 'alongside, it points at the door itself');
+});
+
 test('from the quay pavement the arrow leads back to the road, not through the terrace', () => {
   const start = { x: 272, y: 24 };
   const wp = nextWaypoint(map, start, map.nodes.merge);

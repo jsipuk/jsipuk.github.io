@@ -5,7 +5,7 @@ import { NO_INPUT } from '../src/rules/controls.ts';
 import { ALL_GATES, DOORS, DROPS, DROP_REACH, medalFor, parFor, roundFor, shareText } from '../src/rules/daily.ts';
 import { Surface, TILE, buildRiverside, isBlocked, surfaceAt } from '../src/rules/map.ts';
 import { angleDiff } from '../src/rules/math.ts';
-import { BOOST, stepBoost } from '../src/rules/missions.ts';
+import { BOOST, UNSTICK, stepBoost } from '../src/rules/missions.ts';
 import { acceptQ01, finishDaily, initialProgress } from '../src/rules/progress.ts';
 import { nextWaypoint, roadDistance } from '../src/rules/route.ts';
 import type { Session } from '../src/rules/session.ts';
@@ -141,30 +141,111 @@ test('the result card never waits for a save, even one that never comes back', (
   assert.equal(s.outbox.filter((e) => e.type === 'daily_done').length, 1);
 });
 
-test('the default steering gets round: a slow-handed driver finishes, and turns itself off walls', () => {
-  // Thumb moves arrive a fifth of a second late, in steps, and only ever left, right or centre.
-  for (const day of ['2026-12-05', '2026-12-13', '2026-12-26']) {
-    const { s } = harness();
-    s.preset = 'steer';
-    assert.ok(startDaily(s, day));
-    const late: RawInput[] = [];
-    let to = { x: 0, y: 0 };
-    let raw = NO_INPUT;
-    for (let i = 0; i < 180 / STEP && !s.daily!.finished; i++) {
-      const v = s.van;
-      if (i % 6 === 0) {
-        const left = dailyLeft(s.daily!);
-        if (i % 60 === 0 || !left.some((d) => d.at === to)) to = left.map((d) => ({ d, far: roadDistance(s.map, v, d.at, ALL_GATES) })).sort((a, b) => a.far - b.far)[0].d.at;
-        const aim = nextWaypoint(s.map, v, to, ALL_GATES, 40);
-        const off = angleDiff(Math.atan2(aim.y - v.y, aim.x - v.x), v.heading);
-        const limit = Math.abs(off) > 0.5 || Math.hypot(aim.x - v.x, aim.y - v.y) < 60 ? 60 : 100;
-        late.push({ ...NO_INPUT, padX: Math.abs(off) < 0.16 ? 0 : Math.max(-1, Math.min(1, off / 0.7)), goButton: v.speed < limit ? 1 : 0 });
-        if (late.length > 2) raw = late.shift()!;
+for (const preset of ['pad', 'steer', 'hybrid'] as const) {
+  test(`a slow-handed driver finishes the round, and never gets stuck on a wall: ${preset}`, () => {
+    // Thumb moves arrive a fifth of a second late, and in steps. The days include the two that One thumb couldn't finish.
+    for (const day of ['2026-12-11', '2026-12-12', '2026-12-18', '2026-12-26']) {
+      const { s } = harness();
+      s.preset = preset;
+      assert.ok(startDaily(s, day));
+      const late: RawInput[] = [];
+      let to = { x: 0, y: 0 };
+      let raw = NO_INPUT;
+      for (let i = 0; i < 180 / STEP && !s.daily!.finished; i++) {
+        const v = s.van;
+        if (i % 6 === 0) {
+          const left = dailyLeft(s.daily!);
+          if (i % 60 === 0 || !left.some((d) => d.at === to)) to = left.map((d) => ({ d, far: roadDistance(s.map, v, d.at, ALL_GATES) })).sort((a, b) => a.far - b.far)[0].d.at;
+          const aim = nextWaypoint(s.map, v, to, ALL_GATES, 40);
+          const way = Math.atan2(aim.y - v.y, aim.x - v.x);
+          const off = angleDiff(way, v.heading);
+          const go = v.speed < (Math.abs(off) > 0.5 || Math.hypot(aim.x - v.x, aim.y - v.y) < 60 ? 60 : 100) ? 1 : 0;
+          const push = preset === 'pad' && !go ? 0.35 : 1;
+          late.push(
+            preset === 'steer'
+              ? { ...NO_INPUT, padX: Math.abs(off) < 0.16 ? 0 : Math.max(-1, Math.min(1, off / 0.7)), goButton: go }
+              : { ...NO_INPUT, padX: Math.cos(way) * push, padY: Math.sin(way) * push, goButton: preset === 'pad' ? 0 : go },
+          );
+          if (late.length > 2) raw = late.shift()!;
+        }
+        stepSession(s, raw, STEP);
       }
-      stepSession(s, raw, STEP);
+      assert.ok(s.daily!.finished, `${day}: ${dailyLeft(s.daily!).length} left`);
     }
-    assert.ok(s.daily!.finished, `${day}: ${dailyLeft(s.daily!).length} left`);
+  });
+}
+
+test('One thumb: pulling back with the tail against a wall pulls out forwards instead of pressing there', () => {
+  const jams = [[639, 309, 0, -2.32], [584, 292, -2.53, 0.44]];
+  const pushed = ([x, y, heading, push]: number[]) => {
+    const { s } = harness();
+    s.preset = 'pad';
+    s.locomotion = 'van';
+    Object.assign(s.van, { x, y, heading, speed: 0, contact: false });
+    run(s, { ...NO_INPUT, padX: Math.cos(push), padY: Math.sin(push) }, 5);
+    const went = (s.van.x - x) * Math.cos(push) + (s.van.y - y) * Math.sin(push);
+    return went;
+  };
+  for (const pose of jams) assert.ok(pushed(pose) > 40, `from ${pose}: moved ${pushed(pose).toFixed(0)} the way it was pushed`);
+  // Both really are jams: with the rescue switched off, the van just stands there.
+  const { after } = UNSTICK;
+  UNSTICK.after = 1e9;
+  try {
+    for (const pose of jams) assert.ok(Math.abs(pushed(pose)) < 5);
+  } finally {
+    UNSTICK.after = after;
   }
+});
+
+/** Hold the thumb still from many places round the tight corners. Returns the longest the van stood there being asked to turn. */
+function longestStandstill(poses: number): number {
+  let seed = 41;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const start = (x: number, y: number, heading: number) => {
+    const { s } = harness();
+    s.preset = 'pad';
+    s.locomotion = 'van';
+    Object.assign(s.van, { x, y, heading, speed: 0, contact: false });
+    return s;
+  };
+  const push = (a: number) => ({ ...NO_INPUT, padX: Math.cos(a), padY: Math.sin(a) });
+  // A pose that can move both ways isn't already inside something.
+  const free = (x: number, y: number, h: number) =>
+    [{ ...NO_INPUT, brake: true }, push(h)].every((raw) => {
+      const s = start(x, y, h);
+      run(s, raw, 0.1);
+      return Math.hypot(s.van.x - x, s.van.y - y) > 0.05;
+    });
+  let worst = 0;
+  for (const [cx, cy] of [[960, 250], [640, 285], [565, 300]]) {
+    for (let n = 0; n < poses; ) {
+      const [x, y, h, a] = [cx + (rnd() - 0.5) * 110, cy + (rnd() - 0.5) * 80, (rnd() - 0.5) * 6.28, (rnd() - 0.5) * 6.28];
+      if (!free(x, y, h)) continue;
+      n++;
+      const s = start(x, y, h);
+      let idle = 0;
+      for (let t = 0; t < 4; t += STEP) {
+        stepSession(s, push(a), STEP);
+        idle = Math.abs(s.van.speed) < 2 && Math.abs(angleDiff(a, s.van.heading)) > UNSTICK.slight ? idle + STEP : 0;
+        worst = Math.max(worst, idle);
+      }
+    }
+  }
+  return worst;
+}
+
+test('One thumb: wherever the van is, holding a direction never leaves it standing there', () => {
+  const worst = longestStandstill(12);
+  assert.ok(worst < 1.2, `stood for ${worst.toFixed(1)} s`);
+});
+
+test('the Brake/Reverse button is only ever that, with a wall behind', () => {
+  const { s } = harness();
+  s.preset = 'pad';
+  s.locomotion = 'van';
+  Object.assign(s.van, { x: 639, y: 309, heading: 0, speed: 0 });
+  run(s, { ...NO_INPUT, padX: -1, brake: true }, 3);
+  assert.ok(s.van.x <= 640, `crept forward to ${s.van.x}`);
 });
 
 test('the battery and story calls come first; only a better time replaces a best', () => {

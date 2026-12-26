@@ -94,9 +94,18 @@ function roadsAt(graph: RouteGraph, p: Vec): string[] {
  */
 export function nextWaypoint(map: StreetMap, from: Vec, to: Vec, open: OpenGates = NONE, arrivedPx = 32): Vec {
   const { next } = routeFrom(map, from, to, open, arrivedPx);
+  const graph = graphFor(map, open);
+  // On the right road, but the corner of a building is in the way: along the road until it's alongside.
+  if (dist(from, to) > 24 && next.x === to.x && next.y === to.y && !clearRun(map, from, to, open)) {
+    const near = new Set(roadsAt(graph, to));
+    for (const [id, r] of graph.rects) {
+      if (!near.has(id) || !pointInRect(from, r)) continue;
+      const beside = { x: Math.max(r.x + 24, Math.min(r.x + r.w - 24, to.x)), y: Math.max(r.y + 24, Math.min(r.y + r.h - 24, to.y)) };
+      if (dist(from, beside) > 24 && clearRun(map, from, beside, open)) return beside;
+    }
+  }
   if (dist(from, next) < 70) return next;
   // Up on a pavement with a building in the way: back to the road first.
-  const graph = graphFor(map, open);
   if ([...graph.rects.values()].some((r) => pointInRect(from, r)) || clearRun(map, from, next, open)) return next;
   const road = graph.rects.get(roadsAt(graph, from)[0])!;
   const ahead = { x: from.x + Math.sign(next.x - from.x) * 40, y: from.y + Math.sign(next.y - from.y) * 40 };

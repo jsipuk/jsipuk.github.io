@@ -1,18 +1,18 @@
 // Turns raw thumb and key state into semantic movement for the current preset.
 // Every preset drives the same van physics; only the mapping differs.
 //
-// Steering D, "steer" (the default since 26 December 2026): a steering wheel.
-// Left and right turn the van to its own left and right, whichever way it faces
-// on the screen. Go and Brake/Reverse are pedals. With the pad idle the van
-// straightens up along the street, because every road is square to the screen.
-// Steering C, "hybrid": the pad on the left always says which way
-// the front of the van should point, going forwards or backwards. Go only drives
-// forwards; Brake/Reverse is the only way back, and reverses straight with the
-// pad idle.
-// Steering A, "pad": the van moves towards the thumb. Push ahead or to the side
-// and it steers to face that way and drives, faster the further you push. Pull
-// back (well behind where it faces) and it brakes, then reverses with its rear
+// Steering A, "pad" (the default since 26 December 2026, the owner's pick after
+// trying all three on a phone): the van moves towards the thumb. Push ahead or to
+// the side and it steers to face that way and drives, faster the further you push.
+// Pull back (well behind where it faces) and it brakes, then reverses with its rear
 // swinging towards the thumb. Let go and it rolls to a stop.
+// Steering D, "steer": a steering wheel. Left and right turn the van to its own
+// left and right, whichever way it faces on the screen. Go and Brake/Reverse are
+// pedals. With the pad idle the van straightens up along the street, because
+// every road is square to the screen.
+// Steering C, "hybrid": the pad always says which way the front of the van should
+// point, going forwards or backwards. Go only drives forwards; Brake/Reverse is
+// the only way back, and reverses straight with the pad idle.
 // Walking always uses the screen-relative pad.
 //
 // Steering B (left/right buttons, Go, Brake) was tried and retired on
@@ -26,6 +26,11 @@ import type { VehicleControls } from './vehicle.ts';
 export type SteeringPreset = 'steer' | 'hybrid' | 'pad';
 
 export const PRESETS: Record<SteeringPreset, { letter: string; name: string; summary: string }> = {
+  pad: {
+    letter: 'A',
+    name: 'One thumb',
+    summary: 'Push the way you want to go on the screen, and it drives there. Pull back to reverse. Let go to stop.',
+  },
   steer: {
     letter: 'D',
     name: 'Wheel',
@@ -36,14 +41,9 @@ export const PRESETS: Record<SteeringPreset, { letter: string; name: string; sum
     name: 'Point',
     summary: 'Point the pad the way the van should face on the screen. Hold Go to drive.',
   },
-  pad: {
-    letter: 'A',
-    name: 'One thumb',
-    summary: 'Push the way you want to go on the screen, and it drives there. Pull back to reverse. Let go to stop.',
-  },
 };
 
-export const DEFAULT_PRESET: SteeringPreset = 'steer';
+export const DEFAULT_PRESET: SteeringPreset = 'pad';
 export const isPreset = (v: unknown): v is SteeringPreset => typeof v === 'string' && Object.hasOwn(PRESETS, v);
 
 /** Labels for presets that appear in older lap logs but are no longer offered. */

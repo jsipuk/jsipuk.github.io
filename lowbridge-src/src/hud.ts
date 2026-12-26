@@ -662,6 +662,10 @@ export function createHud(h: HudHandlers): Hud {
       for (const input of document.querySelectorAll<HTMLInputElement>('input[name="preset"]')) {
         input.checked = input.value === settings.preset;
       }
+      for (const input of document.querySelectorAll<HTMLInputElement>('input[name="side"]')) {
+        input.checked = input.value === settings.side;
+      }
+      root.dataset.side = settings.side;
       $('preset-note').textContent = PRESETS[settings.preset].summary;
       $<HTMLInputElement>('mute').checked = settings.muted;
       $<HTMLInputElement>('music').checked = settings.music;

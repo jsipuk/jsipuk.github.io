@@ -125,10 +125,13 @@ function player(page) {
         const turn = Math.abs(wrap(ang - v.heading));
         const limit = toArrow < 70 || turn > 0.5 ? 42 : 85;
         const off = wrap(ang - v.heading);
-        // Steering D is a wheel: tap towards the arrow. C and A take a direction on the screen.
+        const slow = v.speed < limit;
+        // Steering A drives towards the keys held. D is a wheel: tap towards the arrow. C points, and Go drives.
         let want = s.preset === 'steer' ? new Set(off > 0.14 ? [K.right] : off < -0.14 ? [K.left] : []) : dirKeys(ang);
-        if (v.speed < limit) want.add(K.go);
-        stuck = Math.abs(v.speed) < 3 && want.has(K.go) ? stuck + 1 : 0;
+        if (s.preset !== 'pad') {
+          if (slow) want.add(K.go);
+        } else if (!slow && (Math.abs(off) < 0.5 || v.speed > limit + 25)) want = new Set();
+        stuck = Math.abs(v.speed) < 3 && slow ? stuck + 1 : 0;
         if (stuck > 30) {
           reversing = 25;
           stuck = 0;
@@ -818,12 +821,21 @@ const scenarios = {
     await start(page);
     const p = player(page);
     const first = (await p.snap()).preset;
-    if (first !== 'steer') throw new Error(`a new player starts with “${first}”`);
+    if (first !== 'pad') throw new Error(`a new player starts with “${first}”`);
+    const padIsOn = () => page.evaluate(() => {
+      const mid = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.left + r.width / 2; };
+      return mid('pad-base') > innerWidth / 2 ? 'right' : 'left';
+    });
+    if ((await padIsOn()) !== 'right') throw new Error('the pad does not start on the right');
     await page.tap('#pause-btn');
     await page.waitForTimeout(600);
-    await page.tap('.preset:nth-child(3)');
-    if ((await p.snap()).preset !== 'pad') throw new Error('the menu did not change the steering');
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('fake-host') ?? '{}').current?.prefs?.preset === 'pad', null, { timeout: 8000 });
+    await page.tap('.preset:has([value="steer"])');
+    await page.tap('.preset:has([value="left"])');
+    if ((await p.snap()).preset !== 'steer') throw new Error('the menu did not change the steering');
+    await page.waitForFunction(() => {
+      const kept = JSON.parse(localStorage.getItem('fake-host') ?? '{}').current?.prefs;
+      return kept?.preset === 'steer' && kept.side === 'left';
+    }, null, { timeout: 8000 });
     await page.goto('about:blank');
     const other = await ctx.newPage();
     await other.goto(`${url}manifest.webmanifest`).catch(() => {});
@@ -838,12 +850,14 @@ const scenarios = {
     await page.goto(url);
     await page.waitForFunction(() => window.lowbridge?.snapshot());
     const back = (await p.snap()).preset;
-    if (back !== 'pad') throw new Error(`after a wipe the steering is “${back}”`);
+    if (back !== 'steer') throw new Error(`after a wipe the steering is “${back}”`);
+    await start(page);
     await page.waitForTimeout(2500);
+    if ((await padIsOn()) !== 'left') throw new Error('the pad went back to the right after a wipe');
     const copy = await page.evaluate(() => JSON.parse(localStorage.getItem('fake-host')).current.prefs.preset);
-    if (copy !== 'pad') throw new Error('the copy lost the choice on the way back');
+    if (copy !== 'steer') throw new Error('the copy lost the choice on the way back');
     await ctx.close();
-    return `starts on the wheel; One thumb chosen, kept with the save, back after a wipe; errors ${errors.length}`;
+    return `starts on One thumb, pad right; Wheel and pad left chosen, kept with the save, back after a wipe; errors ${errors.length}`;
   },
 
   async silent(browser) {

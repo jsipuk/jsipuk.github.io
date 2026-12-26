@@ -213,8 +213,45 @@ body:has(#prompt:not([hidden])) .toast {
   text-shadow: none;
 }
 
+/*
+ * Which thumb gets the pad. Each control sets --x, how far in it sits; these rules pick the edge.
+ * On a computer there's no pad, so nothing swaps.
+ */
+#act-btn,
+#go-btn,
+#brake-btn,
+#horn-btn,
+#boost-btn {
+  right: calc(var(--sa-right) + var(--x));
+}
+
+.pad-base,
+.tip {
+  left: calc(var(--sa-left) + var(--x));
+}
+
+#hud[data-touch='1'][data-side='right'] :is(#act-btn, #go-btn, #brake-btn, #horn-btn, #boost-btn) {
+  right: auto;
+  left: calc(var(--sa-left) + var(--x));
+}
+
+#hud[data-touch='1'][data-side='right'] :is(.pad-base, .tip) {
+  left: auto;
+  right: calc(var(--sa-right) + var(--x));
+}
+
+#hud[data-touch='1'][data-side='right'] .pad-zone {
+  left: auto;
+  right: 0;
+}
+
+#hud[data-touch='1'][data-side='right'] .tip::before {
+  left: auto;
+  right: 60px;
+}
+
 #act-btn {
-  right: calc(var(--sa-right) + 16px);
+  --x: 16px;
   bottom: calc(var(--sa-bottom) + 128px);
   min-width: 132px;
   min-height: 56px;
@@ -246,7 +283,7 @@ body:has(#prompt:not([hidden])) .toast {
 }
 
 #go-btn {
-  right: calc(var(--sa-right) + 16px);
+  --x: 16px;
   bottom: calc(var(--sa-bottom) + 16px);
   width: 100px;
   height: 100px;
@@ -255,7 +292,7 @@ body:has(#prompt:not([hidden])) .toast {
 }
 
 #brake-btn {
-  right: calc(var(--sa-right) + 128px);
+  --x: 128px;
   bottom: calc(var(--sa-bottom) + 16px);
   width: 92px;
   height: 76px;
@@ -263,7 +300,7 @@ body:has(#prompt:not([hidden])) .toast {
 }
 
 #hud[data-preset='pad'] #brake-btn {
-  right: calc(var(--sa-right) + 16px);
+  --x: 16px;
   width: 112px;
   height: 92px;
 }
@@ -278,7 +315,7 @@ body:has(#prompt:not([hidden])) .toast {
 }
 
 #horn-btn {
-  right: calc(var(--sa-right) + 232px);
+  --x: 232px;
   bottom: calc(var(--sa-bottom) + 16px);
   min-width: 64px;
   min-height: 52px;
@@ -286,7 +323,7 @@ body:has(#prompt:not([hidden])) .toast {
 }
 
 #hud[data-preset='pad'] #horn-btn {
-  right: calc(var(--sa-right) + 140px);
+  --x: 140px;
 }
 
 /* Thumb pad: the base re-centres under the thumb, then springs home on release. */
@@ -302,7 +339,7 @@ body:has(#prompt:not([hidden])) .toast {
 
 .pad-base {
   position: absolute;
-  left: calc(var(--sa-left) + 28px);
+  --x: 28px;
   bottom: calc(var(--sa-bottom) + 20px);
   width: 128px;
   height: 128px;
@@ -335,7 +372,7 @@ body:has(#prompt:not([hidden])) .toast {
 
 /* Steering wheel: a sideways slot with an arrow each end, because up and down do nothing here. */
 #hud[data-loco='van'][data-preset='steer'] .pad-base {
-  left: calc(var(--sa-left) + 20px);
+  --x: 20px;
   bottom: calc(var(--sa-bottom) + 36px);
   width: 172px;
   height: 76px;
@@ -370,7 +407,7 @@ body:has(#prompt:not([hidden])) .toast {
   display: block;
 }
 
-#hud[data-loco='van'][data-preset='steer'] .shift-go {
+#hud:not([data-preset='hybrid']) .shift-go {
   display: none;
 }
 
@@ -605,6 +642,17 @@ summary:focus-visible {
   margin: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+.sides .preset-row {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+/* No touch screen, no pad to move. */
+@media not all and (any-pointer: coarse) {
+  .sides {
+    display: none;
+  }
 }
 
 /* Two lines kept free, so switching doesn't make the page jump. */
@@ -1626,7 +1674,7 @@ summary:focus-visible {
 
 #boost-btn {
   --charge: 360deg;
-  right: calc(var(--sa-right) + 232px);
+  --x: 232px;
   bottom: calc(var(--sa-bottom) + 78px);
   width: 92px;
   height: 56px;
@@ -1648,7 +1696,7 @@ summary:focus-visible {
 }
 
 #hud[data-preset='pad'] #boost-btn {
-  right: calc(var(--sa-right) + 140px);
+  --x: 140px;
   bottom: calc(var(--sa-bottom) + 76px);
 }
 
@@ -1926,8 +1974,8 @@ summary:focus-visible {
 .tip {
   position: absolute;
   /* Above the pad, pointing down at it, clear of every button at every size. */
-  left: calc(var(--sa-left) + 20px);
-  bottom: calc(var(--sa-bottom) + 182px);
+  --x: 20px;
+  bottom: calc(var(--sa-bottom) + 154px);
   margin: 0;
   max-width: min(200px, 52vw);
   padding: 9px 13px;
@@ -1952,6 +2000,11 @@ summary:focus-visible {
   display: none !important;
 }
 
+/* The hint takes the place of the pad's little label. */
+.tip:not([hidden]) ~ .pad-zone .pad-label {
+  visibility: hidden;
+}
+
 /* The wheel pad is shallower, so its hint sits lower. */
 #hud[data-loco='van'][data-preset='steer'] .tip {
   bottom: calc(var(--sa-bottom) + 148px);
@@ -1965,20 +2018,20 @@ summary:focus-visible {
  */
 @media (orientation: portrait) and (max-width: 600px) {
   #hud:not([data-preset='pad']) #brake-btn {
-    right: calc(var(--sa-right) + 16px);
+    --x: 16px;
     bottom: calc(var(--sa-bottom) + 126px);
     width: 100px;
     height: 68px;
   }
 
   #hud:not([data-preset='pad']) #boost-btn {
-    right: calc(var(--sa-right) + 124px);
+    --x: 124px;
     bottom: calc(var(--sa-bottom) + 132px);
     width: 88px;
   }
 
   #hud:not([data-preset='pad']) #horn-btn {
-    right: calc(var(--sa-right) + 122px);
+    --x: 122px;
     min-width: 0;
     width: 56px;
     padding: 6px 4px;
@@ -1989,7 +2042,7 @@ summary:focus-visible {
   }
 
   #hud[data-preset='pad'] #boost-btn {
-    right: calc(var(--sa-right) + 16px);
+    --x: 16px;
     bottom: calc(var(--sa-bottom) + 118px);
     width: 112px;
   }
@@ -2003,6 +2056,22 @@ summary:focus-visible {
     bottom: calc(var(--sa-bottom) + 204px);
     max-width: min(200px, 100vw - 206px);
   }
+}
+
+/* On a phone the bottom of the screen is all controls: the patrol warning goes up top. */
+#hud[data-touch='1'] .heat {
+  top: calc(var(--sa-top) + 56px);
+  bottom: auto;
+  width: max-content;
+  max-width: 88vw;
+}
+
+#hud[data-touch='1']:has(.heat:not([hidden])) .caption {
+  top: calc(var(--sa-top) + 104px);
+}
+
+#hud[data-touch='1']:has(.heat:not([hidden])) .toast {
+  top: calc(var(--sa-top) + 160px);
 }
 
 @media (prefers-reduced-motion: reduce) {

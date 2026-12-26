@@ -1516,9 +1516,11 @@ export function stepSession(s: Session, raw: RawInput, dt: number): void {
   if (d) {
     const which = s.locomotion as 'van' | 'express';
     let controls = vehicleControls(raw, s.preset, d.state.heading, d.state.speed);
-    const nose = controls.throttle > 0 && !controls.brake ? askedTurn(raw, s.preset, d.state.heading) : null;
-    const swing = stepUnstick(s.unstick, nose !== null, nose ?? 0, d.state.speed, d.state.contact, dt);
-    if (swing !== null) controls = { throttle: 0, steer: swing, brake: true };
+    // Pulling back in steering A is a direction, so it gets help. The Brake/Reverse button never does.
+    const pressing = !raw.brake && (controls.throttle > 0 || (controls.brake && s.preset === 'pad'));
+    const nose = pressing ? askedTurn(raw, s.preset, d.state.heading) : null;
+    const out = stepUnstick(s.unstick, nose === null ? null : { nose, backing: controls.brake }, d.state.speed, d.state.contact, dt);
+    if (out) controls = { throttle: out.forwards ? 0.7 : 0, steer: out.steer, brake: !out.forwards };
     const speedBefore = d.state.speed;
     const boosting = s.boost.on;
     stepBoost(s.boost, raw.boost === true, boostFitted(s) && d.state.speed > 8, dt);
