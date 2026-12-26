@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b1417" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Lowbridge After Dark</title>
+    <meta name="description" content="Drive nights in a British river town. Deliver, explore, befriend a crab under a bottle cap, and find out why the dead phones are ringing. A free browser game for phones." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Lowbridge After Dark" />
+    <meta property="og:description" content="Night courier in a British river town. One van, eight parcels, the same round for everyone today. Beat my time." />
+    <meta property="og:url" content="https://jsip.uk/lowbridge/" />
+    <meta property="og:image" content="https://jsip.uk/lowbridge/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A cream van crosses a low stone bridge in the rain, the lit windows of Lowbridge behind it." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <script type="module" crossorigin src="/lowbridge/assets/index-CxelLLnY.js"></script>
+    <link rel="stylesheet" crossorigin href="/lowbridge/assets/index-BBtz_y_y.css">
+  </head>
+  <body>
+    <div id="game" aria-hidden="true"></div>
+
+    <div id="hud" data-loco="foot" data-preset="pad" data-side="right" data-touch="0" data-mode="paused">
+      <div class="job" id="job" role="status" aria-live="polite">
+        <span class="job-arrow" id="job-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 12h12M11 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span id="job-text">Walk to the van</span>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+      <button class="hud-btn" id="pause-btn" type="button" tabindex="-1" aria-label="Menu (pauses the game)">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </button>
+      <p class="tip touch-only" id="tip" hidden></p>
+      <div class="caption" id="caption" role="status" aria-live="polite" hidden></div>
+      <div class="heat" id="heat" role="status" aria-live="polite" hidden></div>
+      <div class="savebar" id="savebar" role="alert" hidden>
+        <span>Progress hasn’t saved</span>
+        <button type="button" id="save-retry">Try again</button>
+      </div>
+
+      <div class="pad-zone touch-only" id="pad-zone">
+        <div class="pad-base" id="pad-base">
+          <div class="pad-knob" id="pad-knob"></div>
+          <span class="pad-label" id="pad-label">Walk</span>
+        </div>
+      </div>
+      <button class="hud-btn hold touch-only" id="go-btn" type="button" tabindex="-1">Go</button>
+      <button class="hud-btn hold touch-only" id="brake-btn" type="button" tabindex="-1">Brake<br />Reverse</button>
+      <button class="hud-btn hold touch-only" id="boost-btn" type="button" tabindex="-1" hidden>Boost</button>
+      <button class="hud-btn horn touch-only" id="horn-btn" type="button" tabindex="-1" aria-label="Horn">Horn</button>
+      <button class="hud-btn act" id="act-btn" type="button" tabindex="-1" hidden>
+        <span id="act-verb">Get in</span>
+        <small id="act-reason"></small>
+      </button>
+      <div class="keys desktop-only" aria-hidden="true">
+        <span><kbd>WASD</kbd>/<kbd>arrows</kbd> walk and drive</span>
+        <span class="shift-go"><kbd>Shift</kbd> go</span>
+        <span><kbd>Space</kbd> brake/reverse</span>
+        <span><kbd>E</kbd> act</span>
+        <span><kbd>H</kbd> horn</span>
+        <span id="boost-key" hidden><kbd>B</kbd> boost</span>
+        <span><kbd>Esc</kbd> pause</span>
+      </div>
+    </div>
+
+    <canvas class="finale-art" id="finale-art" aria-hidden="true" hidden></canvas>
+
+    <div class="dialogue" id="prompt" role="dialog" aria-labelledby="prompt-title" hidden>
+      <h2 class="prompt-title" id="prompt-title"></h2>
+      <p class="dlg-speaker" id="prompt-speaker-row"><span id="prompt-speaker"></span> <small id="prompt-role"></small></p>
+      <p class="dlg-text" id="prompt-line"></p>
+      <p class="prompt-text" id="prompt-text"></p>
+      <div class="prompt-extra" id="prompt-extra" hidden></div>
+      <div class="choices" id="prompt-choices"></div>
+    </div>
+
+    <div class="encounter" id="encounter" role="dialog" aria-labelledby="enc-title" hidden>
+      <div class="enc-portrait" id="enc-portrait" aria-hidden="true"></div>
+      <div class="enc-body">
+        <p class="eyebrow" id="enc-turn">Turn 1</p>
+        <h2 id="enc-title">A crab in the coin return</h2>
+        <p class="enc-cue" id="enc-cue" role="status" aria-live="polite"></p>
+        <div class="choices" id="enc-choices">
+          <button type="button" class="primary" data-act="dim">Dim · Wickwing</button>
+          <button type="button" data-act="offer_washer">Offer washer</button>
+          <button type="button" data-act="leave">Leave</button>
+          <button type="button" class="primary" data-act="continue" hidden>Continue</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="contest" id="contest" role="dialog" aria-labelledby="ct-title" hidden>
+      <h2 class="sr-only" id="ct-title">Contest with Ada</h2>
+      <div class="ct-stage" id="ct-stage">
+        <div class="ct-side you" id="ct-you">
+          <div class="ct-pic" id="ct-you-pic" aria-hidden="true"></div>
+          <p class="ct-name"><b id="ct-you-name"></b> <span class="pips" id="ct-you-pips"></span></p>
+        </div>
+        <div class="ct-intent" id="ct-intent"><span class="ct-glyph" id="ct-glyph" aria-hidden="true"></span><span><small>Coming next</small><b id="ct-intent-name"></b><span id="ct-intent-tip"></span></span></div>
+        <div class="ct-side them" id="ct-them">
+          <div class="ct-pic" id="ct-them-pic" aria-hidden="true"></div>
+          <p class="ct-name"><b id="ct-them-name"></b> <span class="pips" id="ct-them-pips"></span></p>
+        </div>
+      </div>
+      <p class="ct-text" id="ct-text" role="status" aria-live="polite"></p>
+      <div class="ct-moves" id="ct-moves">
+        <button type="button" data-move="strike"><b></b><small>Hits for 1</small></button>
+        <button type="button" data-move="special"><b></b><small></small></button>
+        <button type="button" data-move="brace"><b>Brace</b><small>Stops a strike</small></button>
+        <button type="button" data-move="swap"><b>Swap</b><small></small></button>
+        <button type="button" class="quiet" id="ct-leave"><b>Leave</b><small>Come back any time</small></button>
+      </div>
+      <div class="ct-moves" id="ct-end" hidden>
+        <button type="button" class="primary" id="ct-again"><b>Try again</b></button>
+        <button type="button" id="ct-done"><b>Leave</b></button>
+      </div>
+    </div>
+
+    <div class="echo" id="echo" role="dialog" aria-labelledby="echo-title" hidden>
+      <div class="echo-pic" id="echo-pic" aria-hidden="true"></div>
+      <div class="echo-body">
+        <p class="eyebrow" id="echo-round"></p>
+        <h2 id="echo-title">Ring it back</h2>
+        <p class="echo-text" id="echo-text" role="status" aria-live="polite"></p>
+        <div class="echo-pads" id="echo-pads">
+          <button type="button" data-pad="0"><span aria-hidden="true">●</span>Low</button>
+          <button type="button" data-pad="1"><span aria-hidden="true">◆</span>Middle</button>
+          <button type="button" data-pad="2"><span aria-hidden="true">▲</span>High</button>
+        </div>
+        <p class="echo-given" id="echo-given" aria-hidden="true"></p>
+        <div class="choices">
+          <button type="button" id="echo-again">Hear it again</button>
+          <button type="button" id="echo-leave">Not now</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="shop" id="shop" role="dialog" aria-labelledby="shop-title" hidden>
+      <div class="shop-preview" id="shop-preview" aria-hidden="true"></div>
+      <div class="shop-body">
+        <p class="eyebrow" id="shop-eyebrow">Station Road</p>
+        <h2 id="shop-title">Second Thread</h2>
+        <p class="shop-lede" id="shop-lede"></p>
+        <div id="shop-parts"></div>
+        <p class="shop-status" id="shop-status" role="status" aria-live="polite"></p>
+        <div class="choices"><button type="button" class="primary" id="shop-done">Done</button></div>
+      </div>
+    </div>
+
+    <div class="title" id="title" role="dialog" aria-modal="true" aria-labelledby="title-name">
+      <canvas id="title-art" aria-hidden="true"></canvas>
+      <div class="title-body">
+        <h1 id="title-name"><span>Lowbridge</span> <em>After Dark</em></h1>
+        <p class="title-eyebrow" id="title-eyebrow"></p>
+        <p class="title-recap" id="title-recap">Finding your save…</p>
+      </div>
+      <div class="title-foot">
+        <div class="title-actions">
+          <button type="button" class="primary" id="title-play" disabled>Start</button>
+          <button type="button" id="title-daily" disabled>Daily Round</button>
+          <button type="button" class="quiet" id="title-menu" disabled>Menu</button>
+        </div>
+        <p class="title-next" id="title-next"></p>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+      <div class="sheet-body">
+        <p class="eyebrow" id="sheet-eyebrow">Riverside · shift one</p>
+        <h1 id="sheet-title">Lowbridge After Dark</h1>
+        <p class="lede" id="sheet-lede"></p>
+        <p class="lede next" id="sheet-next"></p>
+        <p class="portrait-hint" id="portrait-hint">Sideways shows you more of the street. Upright works too.</p>
+        <button class="primary" id="resume-btn" type="button">Start</button>
+        <div class="row sheet-actions">
+          <button type="button" id="board-btn">Dispatch board</button>
+          <button type="button" id="daily-btn">Daily Round</button>
+          <button type="button" id="daily-quit" hidden>Leave this round</button>
+        </div>
+
+        <fieldset class="presets">
+          <legend>Steering</legend>
+          <div class="preset-row">
+            <label class="preset"><input type="radio" name="preset" value="pad" /><span>One thumb</span></label>
+            <label class="preset"><input type="radio" name="preset" value="steer" /><span>Wheel</span></label>
+            <label class="preset"><input type="radio" name="preset" value="hybrid" /><span>Point</span></label>
+          </div>
+          <p class="note" id="preset-note" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset class="presets sides">
+          <legend>Thumb pad</legend>
+          <div class="preset-row">
+            <label class="preset"><input type="radio" name="side" value="left" /><span>Left, buttons right</span></label>
+            <label class="preset"><input type="radio" name="side" value="right" /><span>Right, buttons left</span></label>
+          </div>
+        </fieldset>
+
+        <section class="crew" aria-labelledby="crew-title">
+          <h2 id="crew-title">Companions</h2>
+          <p class="note" id="crew-note">Two can ride along at a time.</p>
+          <div class="crew-cards" id="crew-cards"></div>
+        </section>
+
+        <section class="journal" aria-labelledby="journal-title">
+          <h2 id="journal-title">Journal</h2>
+          <dl id="journal"></dl>
+        </section>
+
+        <fieldset class="jackets">
+          <legend>Courier jacket</legend>
+          <div class="swatches" id="jackets"></div>
+          <p class="note">More jackets, hats and van paint at Second Thread on Station Road and Body &amp; Paint, just south of it.</p>
+        </fieldset>
+
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="music" /> Music</label>
+          <label class="toggle"><input type="checkbox" id="mute" /> Sound off</label>
+          <label class="toggle"><input type="checkbox" id="reduce-motion" /> Reduce motion</label>
+        </div>
+
+        <p class="note">No sound on iPhone? Check the silent switch on its side.</p>
+
+        <section class="saves" aria-labelledby="saves-title">
+          <h2 id="saves-title">Your save</h2>
+          <p class="note" id="offline-state">Offline play is checked when the game is installed from the website.</p>
+          <button type="button" id="update-btn" hidden>Update ready · restart now</button>
+          <p class="note keep-safe" id="keep-safe" hidden><b>Keep it safe:</b> iPhone clears a website’s saves if you don’t visit for about a week. Share → Add to Home Screen stops that, or send yourself a save link now and then.</p>
+          <div class="row">
+            <button type="button" id="link-btn">Send save link</button>
+            <button type="button" id="export-btn">Export save</button>
+            <button type="button" id="import-btn">Import save</button>
+            <button type="button" id="restore-btn">Restore previous save</button>
+          </div>
+          <p class="note">Safari and a Home Screen icon keep separate saves. Export from one and import into the other to move your progress.</p>
+          <input type="file" id="import-file" accept="application/json,.json" hidden />
+          <div class="save-box" id="export-box" hidden>
+            <p class="note">If no file downloaded, copy this text and keep it somewhere safe. Import accepts the file or this text.</p>
+            <textarea id="export-text" rows="5" readonly aria-label="Exported save"></textarea>
+          </div>
+          <div class="save-box" id="import-box" hidden>
+            <p class="note">Choose a save file, or paste the text from an export.</p>
+            <div class="row"><button type="button" id="import-choose">Choose a file</button></div>
+            <textarea id="import-text" rows="4" placeholder="Paste an exported save here" aria-label="Save to import"></textarea>
+            <div class="row"><button type="button" id="import-check">Check this save</button></div>
+          </div>
+          <p class="note" id="import-result" role="status" aria-live="polite"></p>
+          <div class="row" id="import-confirm" hidden>
+            <button type="button" id="import-yes">Replace my save with this one</button>
+            <button type="button" id="import-no">Keep my current save</button>
+          </div>
+        </section>
+
+        <section class="danger">
+          <button type="button" id="new-game-btn">New game</button>
+          <div class="confirm-row" id="new-game-confirm" hidden>
+            <p>Erase this save on this device and start shift one again?</p>
+            <div class="row">
+              <button type="button" id="new-game-yes">Erase and start again</button>
+              <button type="button" id="new-game-no">Keep my progress</button>
+            </div>
+          </div>
+        </section>
+
+        <details class="keyhelp">
+          <summary>Keyboard</summary>
+          <ul>
+            <li><kbd>W A S D</kbd> or arrows: walk, and point the pad while driving</li>
+            <li><kbd>Shift</kbd>: Go (steering C) · <kbd>Space</kbd>: brake, then reverse</li>
+            <li><kbd>E</kbd> or <kbd>Enter</kbd>: the action on the amber button</li>
+            <li><kbd>Esc</kbd> or <kbd>P</kbd>: pause · <kbd>1</kbd>/<kbd>3</kbd>: steering A/C · <kbd>M</kbd>: sound</li>
+          </ul>
+        </details>
+        <p class="build">Build <span id="build-id"></span> · <span id="save-state">not saved yet</span> · local placeholder art</p>
+      </div>
+    </div>
+
+  </body>
+</html>
