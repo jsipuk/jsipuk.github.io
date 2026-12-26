@@ -435,12 +435,14 @@ The owner's phone log for build 16fc02e: Wheel for 32 s (one bump, patrol shaken
 | Thumb pad | Left or right, for every steering and for walking. Right to start with. The buttons take the other side. Kept with the save. Each control's CSS says how far in it sits (`--x`); one rule picks the edge. A computer ignores it. |
 | Jam: tail to a wall | In One thumb, pulling back with the tail against a wall pressed there for ever. The rescue rule only knew about noses. It now pulls out forwards, swinging round. The Brake/Reverse button is still only that. |
 | Jam: nearly straight, caught on a corner | Under 20° off, there was no help. Now there is, after 0.6 s, for anything over 9°. |
-| Arrow through a corner | On the right road but with a building's corner between, the arrow pointed straight at the door. It now leads along the road until alongside. |
+| The job arrow | It pointed at junction centres, one after another, so near a corner a few pixels could swing it right round, or send it through a building. In One thumb back means reverse, so trusting it meant shuttling to and fro. It now slides along the route to the furthest point a van could drive straight to, and stays with one door when two are about as near (48 px). |
 | Patrol warning | It lay over the pad and Horn. On a phone it's now at the top. |
 
 | Check | Result |
 | --- | --- |
-| Slow-handed driver, 24 Daily Rounds at 0.12, 0.22 and 0.32 s reaction | Before: One thumb finished 60 of 72, Point 68, Wheel 72. After: 72 of 72 each. Average knocks for One thumb: 0.3, 1.7 and 0.9. Medals still fit (median 46.8 to 55.6 s, mostly silver). |
+| Thumb driver with slow hands, 24 Daily Rounds at each of three reaction speeds | Before: One thumb finished 60 of 72, Point 68, Wheel 72. After: every round run (144 at 0.12 and 0.32 s). One thumb's median at 0.32 s fell from 54.4 to 44.4 s. |
+| Arrow-key driver, One thumb | Before the arrow change 17 of 24; after, 48 of 48 at two reaction speeds. The browser suite caught this one: its Daily Round never finished. |
+| Medal times | Unchanged. A simulated careful driver now gets gold on about half the days, but the owner's real best is 1:31.7. Retune when there are more real times. |
 | Holding a direction from 2,880 random poses round the three tight corners | Never stood still for more than 1.2 s. |
 | Layout | 96 combinations (8 sizes, 3 steerings, 2 sides, chase or hint showing): nothing overlaps or leaves the screen. |
 

@@ -230,6 +230,8 @@ export interface Session {
   daily: DailyRun | null;
   boost: Boost;
   unstick: Unstick;
+  /** Which of several doors the job arrow is for, so it doesn't dither between two. */
+  arrowDoor: string;
   /** Knocks a breakable load has left, and when it can next be knocked. */
   glass: number;
   glassReadyAt: number;
@@ -318,6 +320,7 @@ export function createSession(
     daily: null,
     boost: { charge: 1, on: false },
     unstick: { held: 0, back: 0 },
+    arrowDoor: '',
     glass: 3,
     glassReadyAt: 0,
     signal: 0,
@@ -912,12 +915,14 @@ function nearestByRoad(s: Session, places: readonly { id: string; name: string; 
   let best = places[0];
   let far = Infinity;
   for (const p of places) {
-    const d = roadDistance(s.map, body, p.at, open);
+    // Two doors much the same distance away: stay with the one it was pointing at.
+    const d = roadDistance(s.map, body, p.at, open) - (p.id === s.arrowDoor ? 48 : 0);
     if (d < far) {
       far = d;
       best = p;
     }
   }
+  s.arrowDoor = best.id;
   const found = { until: s.simTime + 0.35, key, at: best.at, name: best.name };
   nearestCache.set(s, found);
   return found;
@@ -1640,18 +1645,19 @@ export function objective(s: Session): Objective {
   const map = s.map;
   const body = bodyPos(s);
   const open = openGates(s);
+  const towards = (to: Vec) => nextWaypoint(map, body, to, open);
   if (s.pursuit) return { text: 'Lose the patrol', target: null };
   if (s.daily) {
     const left = dailyLeft(s.daily);
     if (s.daily.count > 0) return { text: `Daily Round · ${Math.max(1, Math.ceil(s.daily.count - 0.4))}…`, target: null };
     if (!left.length) return { text: `Daily Round · ${clock(s.daily.time)}`, target: null };
     const near = nearestByRoad(s, left);
-    return { text: `${DROPS - left.length}/${DROPS} · ${clock(s.daily.time)} · ${near.name}`, target: nextWaypoint(map, body, near.at, open) };
+    return { text: `${DROPS - left.length}/${DROPS} · ${clock(s.daily.time)} · ${near.name}`, target: towards(near.at) };
   }
   const stage = s.progress.story.stage;
   if (stage === 'offered') {
     const phone = { x: map.phone.x, y: map.phone.y };
-    return { text: 'The payphone outside the depot is ringing', target: nextWaypoint(map, body, phone, open) };
+    return { text: 'The payphone outside the depot is ringing', target: towards(phone) };
   }
   if (stage === 'carrying') {
     const options = destinations(s);
@@ -1659,10 +1665,10 @@ export function objective(s: Session): Objective {
       .map((p) => ({ p, d: roadDistance(map, body, map.people[p], open) }))
       .sort((a, b) => a.d - b.d)[0].p;
     const text = options.length > 1 ? 'Battery: Mo at the quay, or Nell at the market' : 'Take the battery to Mo at the ferry quay';
-    return { text, target: nextWaypoint(map, body, map.people[nearest], open) };
+    return { text, target: towards(map.people[nearest]) };
   }
   const qs = quickStep(s.progress);
-  if (qs) return { text: qs.objective, target: nextWaypoint(map, body, qs.at, open) };
+  if (qs) return { text: qs.objective, target: towards(qs.at) };
   const step = currentStep(s);
   if (step?.kind === 'listen') return { text: `${step.objective} · ${signalBars(s.signal)}`, target: null };
   if (step?.kind === 'tail') return { text: step.objective, target: s.tail ? { x: s.tail.x, y: s.tail.y } : null };
@@ -1671,9 +1677,9 @@ export function objective(s: Session): Objective {
     if (!dark.length) return { text: 'All four lamps are burning', target: null };
     const near = nearestByRoad(s, dark);
     const water = Math.round(s.tide.level * 100);
-    return { text: `Lamps ${s.tide.lit.length}/${FLOOD_LAMPS.length} · water ${water}% · ${near.name}`, target: nextWaypoint(map, body, near.at, open) };
+    return { text: `Lamps ${s.tide.lit.length}/${FLOOD_LAMPS.length} · water ${water}% · ${near.name}`, target: towards(near.at) };
   }
-  if (step) return { text: step.objective, target: nextWaypoint(map, body, step.at, open) };
+  if (step) return { text: step.objective, target: towards(step.at) };
   const sh = s.progress.shift;
   if (sh.lead) {
     const b = BEATS[sh.lead];

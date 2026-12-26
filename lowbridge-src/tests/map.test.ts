@@ -122,6 +122,35 @@ test('on the right road with a corner in the way, the arrow leads along the road
   assert.deepEqual(nextWaypoint(map, { x: 640, y: 262 }, door), door, 'alongside, it points at the door itself');
 });
 
+test('the arrow slides round corners: a few pixels never swing it right round', () => {
+  // On 26 December it jumped between junctions. In steering A back means reverse, so the van shuttled to and fro.
+  const pointing = (p: { x: number; y: number }, to: { x: number; y: number }) => {
+    const aim = nextWaypoint(map, p, to, all);
+    return { a: Math.atan2(aim.y - p.y, aim.x - p.x), d: Math.hypot(aim.x - p.x, aim.y - p.y) };
+  };
+  let checked = 0;
+  const jumps: string[] = [];
+  for (const to of [map.people.mo_vale, map.people.nell_price, { x: 640, y: 318 }, { x: 892, y: 546 }]) {
+    for (let y = 6; y < map.h * TILE; y += 14) {
+      for (let x = 6; x < map.w * TILE; x += 14) {
+        if (surfaceAt(map, x, y) !== Surface.Road) continue;
+        const here = pointing({ x, y }, to);
+        for (const q of [{ x: x + 4, y }, { x, y: y + 4 }]) {
+          if (surfaceAt(map, q.x, q.y) !== Surface.Road) continue;
+          const there = pointing(q, to);
+          if (here.d < 48 || there.d < 48) continue; // Right on top of it, any step turns the arrow.
+          const turn = Math.abs(Math.atan2(Math.sin(here.a - there.a), Math.cos(here.a - there.a)));
+          checked++;
+          if (turn > 1.6) jumps.push(`${x},${y} to ${to.x},${to.y}: ${((turn * 180) / Math.PI).toFixed(0)}°`);
+        }
+      }
+    }
+  }
+  assert.ok(checked > 5000, `${checked}`);
+  // Where two ways round are the same length it has to choose one, so a handful is right.
+  assert.ok(jumps.length < checked * 0.004, `${jumps.length} of ${checked}: ${jumps.slice(0, 12).join('; ')}`);
+});
+
 test('from the quay pavement the arrow leads back to the road, not through the terrace', () => {
   const start = { x: 272, y: 24 };
   const wp = nextWaypoint(map, start, map.nodes.merge);

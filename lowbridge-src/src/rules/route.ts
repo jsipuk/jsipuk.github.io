@@ -88,44 +88,65 @@ function roadsAt(graph: RouteGraph, p: Vec): string[] {
 }
 
 /**
- * Where the job arrow should point when heading from `from` to `to`: the target
- * itself if both are on the same road, otherwise the next junction along the
- * shortest road route. A junction the driver is already in is skipped.
+ * Where the job arrow should point when heading from `from` to `to`: the furthest point along the
+ * shortest road route that a van could drive straight to. It slides along the route as the van
+ * moves. Pointing at one junction and then the next made it jump, sometimes right round, while
+ * rounding a corner; in steering A back means reverse, so trusting it meant shuttling to and fro.
  */
 export function nextWaypoint(map: StreetMap, from: Vec, to: Vec, open: OpenGates = NONE, arrivedPx = 32): Vec {
-  const { next } = routeFrom(map, from, to, open, arrivedPx);
   const graph = graphFor(map, open);
-  // On the right road, but the corner of a building is in the way: along the road until it's alongside.
-  if (dist(from, to) > 24 && next.x === to.x && next.y === to.y && !clearRun(map, from, to, open)) {
-    const near = new Set(roadsAt(graph, to));
-    for (const [id, r] of graph.rects) {
-      if (!near.has(id) || !pointInRect(from, r)) continue;
-      const beside = { x: Math.max(r.x + 24, Math.min(r.x + r.w - 24, to.x)), y: Math.max(r.y + 24, Math.min(r.y + r.h - 24, to.y)) };
-      if (dist(from, beside) > 24 && clearRun(map, from, beside, open)) return beside;
+  const points = [...routeFrom(map, from, to, open).path];
+  // A doorstep is off the road: come alongside it first.
+  const road = graph.rects.get(roadsAt(graph, to)[0])!;
+  if (!pointInRect(to, road)) points.push({ x: into(to.x, road.x, road.w), y: into(to.y, road.y, road.h) });
+  points.push(to);
+  const end = points.length - 1;
+
+  // Room to spare if there is any; the bare width of a van if not.
+  for (const side of [12, 8]) {
+    let i = end;
+    while (i >= 0 && !clearRun(map, from, points[i], open, side, i === end ? 24 : 0)) i--;
+    if (i < 0) continue;
+    if (i === end) return to;
+    // Some of the way along the next leg is in view too. Find how much.
+    const [a, b] = [points[i], points[i + 1]];
+    const along = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    let [near, far] = [0, 1];
+    for (let n = 0; n < 6; n++) {
+      const mid = (near + far) / 2;
+      if (clearRun(map, from, along(mid), open, side)) near = mid;
+      else far = mid;
     }
+    const aim = along(near);
+    if (dist(from, aim) >= arrivedPx) return aim;
+    // As good as there: look a little further round the corner.
+    const reach = Math.min(1, near + arrivedPx / (dist(a, b) || 1));
+    return along(reach);
   }
+
+  const next = points.find((p) => dist(from, p) >= arrivedPx) ?? to;
   if (dist(from, next) < 70) return next;
   // Up on a pavement with a building in the way: back to the road first.
-  if ([...graph.rects.values()].some((r) => pointInRect(from, r)) || clearRun(map, from, next, open)) return next;
-  const road = graph.rects.get(roadsAt(graph, from)[0])!;
+  const nearest = graph.rects.get(roadsAt(graph, from)[0])!;
   const ahead = { x: from.x + Math.sign(next.x - from.x) * 40, y: from.y + Math.sign(next.y - from.y) * 40 };
-  const into = (v: number, start: number, size: number) => Math.max(start + 24, Math.min(start + size - 24, v));
   for (const p of [ahead, from]) {
-    const back = { x: into(p.x, road.x, road.w), y: into(p.y, road.y, road.h) };
-    if (clearRun(map, from, back, open)) return back;
+    const back = { x: into(p.x, nearest.x, nearest.w), y: into(p.y, nearest.y, nearest.h) };
+    if (dist(from, back) > 8 && clearRun(map, from, back, open)) return back;
   }
   return next;
 }
 
-/** Whether a van could go straight from one point to another. */
-function clearRun(map: StreetMap, from: Vec, to: Vec, open: OpenGates): boolean {
+/** The nearest value inside a road, a van's length in from its edge. */
+const into = (v: number, start: number, size: number) => Math.max(start + 24, Math.min(start + size - 24, v));
+
+/** Whether a van could go straight from one point to another. `doorstep`: the last few px that don't count. */
+function clearRun(map: StreetMap, from: Vec, to: Vec, open: OpenGates, side = 8, doorstep = 0): boolean {
   const d = dist(from, to);
   const x = (to.x - from.x) / (d || 1);
   const y = (to.y - from.y) / (d || 1);
-  // The far end may be a doorstep, so the last few steps don't count.
-  for (let along = 16; along < d - 24; along += 6) {
-    for (const side of [-8, 0, 8]) {
-      if (isBlocked(map, { x: from.x + x * along - y * side, y: from.y + y * along + x * side }, open)) return false;
+  for (let along = 16; along < d - doorstep; along += 6) {
+    for (const off of [-side, 0, side]) {
+      if (isBlocked(map, { x: from.x + x * along - y * off, y: from.y + y * along + x * off }, open)) return false;
     }
   }
   return true;
@@ -133,45 +154,42 @@ function clearRun(map: StreetMap, from: Vec, to: Vec, open: OpenGates): boolean 
 
 /** Shortest road distance in px from `from` to `to`, or Infinity if unreachable. */
 export function roadDistance(map: StreetMap, from: Vec, to: Vec, open: OpenGates = NONE): number {
-  return routeFrom(map, from, to, open, 0).distance;
+  return routeFrom(map, from, to, open).distance;
 }
 
-function routeFrom(map: StreetMap, from: Vec, to: Vec, open: OpenGates, arrivedPx: number): { next: Vec; distance: number } {
+/** The junctions on the way, in order, and the distance along them. */
+function routeFrom(map: StreetMap, from: Vec, to: Vec, open: OpenGates): { path: Vec[]; distance: number } {
   const graph = graphFor(map, open);
   const fromRoads = roadsAt(graph, from);
   const toRoads = new Set(roadsAt(graph, to));
-  if (fromRoads.some((r) => toRoads.has(r))) return { next: to, distance: dist(from, to) };
+  if (fromRoads.some((r) => toRoads.has(r))) return { path: [], distance: dist(from, to) };
 
   // Dijkstra over junctions, entered from the roads `from` is on.
+  interface Step { j: Junction; d: number; before: Step | null }
   const best = new Map<string, number>();
-  const firstStep = new Map<string, Junction>();
-  const queue: { j: Junction; d: number; first: Junction }[] = [];
+  const queue: Step[] = [];
   for (const road of fromRoads) {
-    for (const j of graph.byRoad.get(road) ?? []) {
-      queue.push({ j, d: dist(from, j.at), first: j });
-    }
+    for (const j of graph.byRoad.get(road) ?? []) queue.push({ j, d: dist(from, j.at), before: null });
   }
-  let finish: { d: number; first: Junction } | null = null;
+  let finish: { d: number; step: Step } | null = null;
   while (queue.length) {
     queue.sort((a, b) => a.d - b.d);
-    const { j, d, first } = queue.shift()!;
+    const step = queue.shift()!;
+    const { j, d } = step;
     if ((best.get(j.id) ?? Infinity) <= d) continue;
     best.set(j.id, d);
-    firstStep.set(j.id, first);
     if (j.roads.some((r) => toRoads.has(r))) {
       const total = d + dist(j.at, to);
-      if (!finish || total < finish.d) finish = { d: total, first };
+      if (!finish || total < finish.d) finish = { d: total, step };
     }
     for (const road of j.roads) {
       for (const k of graph.byRoad.get(road) ?? []) {
-        if (k.id !== j.id) queue.push({ j: k, d: d + dist(j.at, k.at), first });
+        if (k.id !== j.id) queue.push({ j: k, d: d + dist(j.at, k.at), before: step });
       }
     }
   }
-  if (!finish) return { next: to, distance: Infinity };
-  // Already standing in that junction: point at the one after it, or the target.
-  if (arrivedPx > 0 && dist(from, finish.first.at) < arrivedPx) {
-    return { next: routeFrom(map, finish.first.at, to, open, 0).next, distance: finish.d };
-  }
-  return { next: finish.first.at, distance: finish.d };
+  if (!finish) return { path: [], distance: Infinity };
+  const path: Vec[] = [];
+  for (let step: Step | null = finish.step; step; step = step.before) path.unshift(step.j.at);
+  return { path, distance: finish.d };
 }
