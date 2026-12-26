@@ -226,8 +226,12 @@ async function deliver(page, p, who) {
   await p.press('KeyE'); // get out
   let s = await p.snap();
   if (s.locomotion !== 'foot') throw new Error(`could not get out near ${who}: ${s.action.reason}`);
-  await p.walkTo({ x: at.x, y: at.y + 20 }, (x) => x.action.kind === 'give');
-  s = await p.snap();
+  // Stopping on the very edge of someone's reach can leave you a hair outside it: take another step.
+  for (let tries = 0; tries < 3 && s.action.kind !== 'give'; tries++) {
+    await p.walkTo({ x: at.x, y: at.y + 20 }, (x) => x.action.kind === 'give');
+    await page.waitForTimeout(80);
+    s = await p.snap();
+  }
   if (s.action.kind !== 'give') {
     throw new Error(`no handover next to ${who}: ${s.action.verb}; player ${Math.round(s.player.x)},${Math.round(s.player.y)} van ${Math.round(s.van.x)},${Math.round(s.van.y)} h ${s.van.heading.toFixed(2)}`);
   }

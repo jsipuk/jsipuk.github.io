@@ -421,6 +421,8 @@ Steering C set a direction **on the screen**, so with the van coming down the sc
 | Slow-handed driver, 24 Daily Rounds at 0.12, 0.22 and 0.32 s reaction | D finished 72 of 72. C finished 68; four stalled at 0.32 s. Median times within 2.8 s of each other, so the medals still fit. |
 | Layout | 24 combinations (8 sizes, 3 steerings): no control overlaps another or leaves the screen. |
 
+The browser suite now drives with the default steering. Its Daily Round went from bronze with knocks (about 1:02) to gold with none (0:34.7). In the full run 21 of 22 passed; the ferry run stopped 0.2 px outside Mo's reach and gave up. The script now takes another step, as a person would, and every scenario with a handover passed again.
+
 A scripted driver can't say whether steering feels natural. That needs the owner's thumb.
 
 ### Pending
