@@ -385,7 +385,7 @@ Two faults give exactly this log, and both were reproduced in a browser on the s
 - **Silent.** Storage takes the request and never answers. The save queue waited for ever.
 - **Wiped.** The browser clears storage under a running game. Every later save found revision 0 where it expected more, read that as "another tab is ahead", and dropped the save without a word.
 
-The log can't say which one the owner met. Storage on that phone didn't last from 10:25 to 19:29 the same day either, so the "about seven days" explanation for November's loss is probably not the whole story inside the Claude app.
+That log couldn't say which one the owner met. **The 26 December session could: wiped.** Five seconds into the round the game found revision 0 where it expected 3 (`save_repaired`), and storage was empty again when the page was reopened 20 seconds after the last play. Inside the Claude app, treat browser storage as gone at any moment; the host page's copy is the real save there. Safari on a normal website hasn't been tested. Storage on that phone didn't last from 10:25 to 19:29 the same day either, so the "about seven days" explanation for November's loss is probably not the whole story inside the Claude app.
 
 Fixes: the card goes up at the last door whether or not the save has landed; each database call gets 2 seconds and one new connection; after that saves go to a spare (the host page's copy, or `localStorage`) for the rest of the visit; a vanished or older copy of the same game is written again; the next visit picks whichever copy is furthest on. The test page now logs `save_moved` or `save_repaired`, and each `drop`. New checks: six unit tests, and the `silent` and `wiped` browser scenarios.
 
@@ -397,7 +397,7 @@ Also fixed: the yard machine's story caption could appear in the middle of a Dai
 | `node scripts/smoke.mjs` | 21 of 21 scenarios |
 | Test page, emulated 750 × 324 touch screen, storage silent from the title | Card 0.9 s after the last drop; Done by tap; the medal is there next visit, and again after the browser's storage is emptied |
 
-The later style fix was checked by screenshot, with the `daily`, `silent` and `wiped` scenarios. All simulated; the owner's phone hasn't run the fix yet.
+The later style fix was checked by screenshot, with the `daily`, `silent` and `wiped` scenarios. Those checks are simulated. The owner ran build ch1-2026-12-24-bb69c92 on an iPhone on 26 December: the card appeared, and the medal and the battery job were back after closing and reopening the page.
 
 ### Pending
 
