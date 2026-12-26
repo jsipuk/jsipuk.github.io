@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Hill Hill Hill</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d4754">
+<meta name="description" content="An island whose place names wear down over 2,400 years. Tap one to dig through its history and hear it spoken, or leave a word of your own.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jsip.uk/hill/">
+<meta property="og:title" content="Hill Hill Hill">
+<meta property="og:description" content="An island whose place names wear down over 2,400 years. Tap one to dig through its history and hear it spoken, or leave a word of your own.">
+<meta property="og:image" content="https://jsip.uk/hill/icons/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A hand-drawn map of an invented island, crowded with place names in four colours">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d4754'/%3E%3Cpath d='M3 24 10 14l4 5z' fill='%23f8cbc1'/%3E%3Cpath d='M9 24 17 9l7 15z' fill='%23f9e59b'/%3E%3Cpath d='M17 24l6-9 6 9z' fill='%23cbdef6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="sheet" aria-label="Map of the island">
+    <canvas id="map"></canvas>
+    <svg id="names" role="group" aria-label="Place names"></svg>
+    <header>
+      <h1>Hill Hill Hill</h1>
+      <p>Four peoples named this island, one after another, over 2,400 years. Each lot kept names they couldn’t understand. Tap one and dig.</p>
+    </header>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole island">Fit</button></div>
+    <div id="doors" hidden><button id="daily">Today’s dig</button><button id="again" class="quiet">Try a name</button></div>
+    <section id="card" aria-label="Play" hidden>
+      <button id="shut" aria-label="Close">×</button>
+      <form id="ask">
+        <h2>Pick a name, any name</h2>
+        <p>A pet, a street, a football team. Watch 2,200 years wear it down.</p>
+        <div class="go"><input id="any" aria-label="Any name" maxlength="24" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" data-1p-ignore data-lpignore="true"><button>Wear it down</button></div>
+        <p id="no" role="alert" hidden>That needs at least one letter from A to Z.</p>
+        <p class="or">Or try <button type="button" class="link">Rover</button>, <button type="button" class="link">Manchester</button> or <button type="button" class="link">Merry Christmas</button>.</p>
+        <p class="small">It stays on this device unless you send it.</p>
+      </form>
+      <div id="fate" hidden>
+        <p class="kind" id="when2"></p>
+        <p class="big" id="word2"></p>
+        <p id="why2"></p>
+        <p id="told" class="unseen" role="status"></p>
+        <div class="row2"><button id="skip" class="quiet">Skip to today</button><button id="hear2">Hear it</button><button id="send2" class="quiet">Send it</button><button id="more" class="quiet">Try another</button></div>
+        <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
+        <p id="sent2" role="status" hidden></p>
+        <p id="then"><button class="link">Play today’s dig</button>, a new puzzle every day.</p>
+      </div>
+      <div id="dig" hidden>
+        <p class="kind" id="dign"></p>
+        <h2 id="digq"></h2>
+        <p id="hint" role="status"></p>
+        <ol id="beds"></ol>
+        <p class="nosound" role="status" hidden>The sound didn’t start. Tap again.</p>
+        <div id="six" role="group" aria-label="Your guess"></div>
+        <div id="dug" hidden>
+          <div class="row2"><button id="brag">Send your score</button><button id="watch" class="quiet">Watch it happen</button><button id="now" class="quiet">Today’s dig</button></div>
+          <p id="sent3" role="status" hidden></p>
+          <p class="small" id="soon"></p>
+        </div>
+      </div>
+    </section>
+    <div id="wait" role="status"><span id="waitmsg">Raising the land</span></div>
+  </section>
+
+  <section id="clock" aria-label="Timeline">
+    <ol id="key" aria-label="The four peoples, in order of arrival"></ol>
+    <button id="play" aria-label="Play 2,400 years">Play</button>
+    <div id="rail"><input id="year" type="range" min="0" max="2400" step="1" value="2400" aria-label="Year"><div id="ticks" aria-hidden="true"></div></div>
+    <output id="when" for="year"></output>
+    <p id="event" aria-live="off"></p>
+  </section>
+
+  <section id="side" aria-label="Details">
+    <nav role="tablist">
+      <button role="tab" id="t-core" aria-controls="core">This name</button>
+      <button role="tab" id="t-finds" aria-controls="finds">Finds</button>
+      <button role="tab" id="t-real" aria-controls="real">Real ones</button>
+      <button role="tab" id="t-folk" aria-controls="folk">Peoples</button>
+      <button role="tab" id="t-leave" aria-controls="leave">Leave a word</button>
+    </nav>
+    <div id="core" role="tabpanel" aria-labelledby="t-core"></div>
+    <div id="finds" role="tabpanel" aria-labelledby="t-finds" hidden></div>
+    <div id="real" role="tabpanel" aria-labelledby="t-real" hidden></div>
+    <div id="folk" role="tabpanel" aria-labelledby="t-folk" hidden></div>
+    <div id="leave" role="tabpanel" aria-labelledby="t-leave" hidden>
+      <h2>Leave a word</h2>
+      <p>Type a name. The people living there will say it as best they can, and the centuries will do the rest.</p>
+      <form id="drop">
+        <label for="word">Your word</label>
+        <input id="word" maxlength="24" autocomplete="off" spellcheck="false" value="Merry Christmas">
+        <label for="dropyear">Left in year <b id="dropshow">200</b></label>
+        <input id="dropyear" type="range" min="0" max="2300" step="10" value="200">
+        <p id="where"></p>
+        <button id="dropgo">Leave it here</button>
+        <p id="kept">Kept on this device. To keep it for good, or share it, send the link.</p>
+      </form>
+      <div id="dropped"></div>
+    </div>
+    <footer>
+      <form id="isle"><button type="button" id="next">Another island</button><label for="seed">or number</label><input id="seed" inputmode="numeric" maxlength="7" autocomplete="off"><button>Go</button></form>
+      <p id="about">Every sound change here is a simplified copy of one that happened to a real language. The island’s words, peoples and places are made up, by the page, as it loads.</p>
+    </footer>
+  </section>
+</main>
+<script src="sounds.js"></script>
+<script src="land.js"></script>
+<script src="history.js"></script>
+<script src="speak.js"></script>
+<script src="tongues.js"></script>
+<script src="real.js"></script>
+<script src="digs.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+<script src="offline.js"></script>
+</body>
+</html>

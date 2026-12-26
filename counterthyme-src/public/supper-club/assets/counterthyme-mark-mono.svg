@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="CounterThyme Rewind Plate">
+  <path d="M21.47721 23.40206 A39 39 0 1 0 50 11" stroke="#284C3E" stroke-width="4.7" stroke-linecap="round"/>
+  <path d="M58 4 L50 11 L58 18" stroke="#284C3E" stroke-width="4.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(50 50) rotate(-145)" stroke="#284C3E" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1.8 0 H18 M28 -5.3 H21 L18 -2 L18 2 L21 5.3 H28 M28 0 H18.5"/>
+  </g>
+  <g transform="translate(50 50) rotate(-36)">
+    <path d="M1.8 0 H14" stroke="#284C3E" stroke-width="4.4" stroke-linecap="round"/>
+    <path d="M12 -4.1 H25 C27.5 -4.1 28.6 -2.7 28.6 -0.5 C27 1 24 1.8 20 1.8 H12 Z" fill="#284C3E"/>
+  </g>
+  <circle cx="50" cy="50" r="2.6" fill="#284C3E"/>
+</svg>

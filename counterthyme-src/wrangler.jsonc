@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "counterthyme",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "routes": [{ "pattern": "counterthyme.com", "custom_domain": true }],
+  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "counterthyme_events" }],
+  "ratelimits": [{ "name": "RL_EVENTS", "namespace_id": "8201", "simple": { "limit": 60, "period": 60 } }],
+  // Errors only. Request logs stay off so visitors' addresses aren't kept.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

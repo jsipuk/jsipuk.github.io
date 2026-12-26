@@ -1,0 +1,458 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font: 400 1rem/1.5 var(--font-ui);
+}
+
+h1, h2, p, ol {
+  margin: 0;
+}
+
+.page {
+  width: calc(100% - 2 * var(--space-4));
+  max-width: var(--content-max);
+  container-type: inline-size;
+  margin-inline: auto;
+  padding-bottom: var(--space-7);
+}
+
+.masthead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand picture, .brand img {
+  display: block;
+}
+
+.wordmark {
+  font: 700 clamp(1.75rem, 3vw, 2rem)/1 var(--font-display);
+  font-size: min(clamp(1.75rem, 3vw, 2rem), calc((100cqi - 48px) / 7));
+  color: var(--primary);
+}
+
+.wordmark i {
+  color: var(--accent);
+}
+
+.descriptor {
+  display: none;
+  font-size: .875rem;
+  color: var(--text-muted);
+}
+
+.current-clock:not([hidden]) {
+  display: inline-grid;
+  justify-items: center;
+  gap: 3px;
+  margin-inline-start: auto;
+  padding: 5px var(--space-3) 7px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+#current-time svg {
+  display: block;
+  width: 3.8rem;
+  height: auto;
+  fill: currentColor;
+  color: var(--accent-tint);
+}
+
+@media (prefers-color-scheme: dark) {
+  .current-clock:not([hidden]) {
+    background: var(--surface);
+    color: var(--text-muted);
+  }
+  #current-time svg { color: var(--accent); }
+}
+
+.intro {
+  margin: var(--space-4) 0;
+}
+
+h1, h2 {
+  color: var(--primary);
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.intro p {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+
+h2 {
+  margin-bottom: var(--space-2);
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+/* The compact layout leads straight into the serving-time field. */
+#plan-title, .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.panel {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.dish-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.dish-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(5.25rem, 28%);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--space-1);
+}
+
+label, .field-error, small, #notice {
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+label {
+  font-weight: 700;
+}
+
+input, button, textarea {
+  min-width: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+}
+
+input, textarea {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+}
+
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+input[type="time"], time {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="time"] {
+  /* Stretch the outer box so native picker padding fits inside the form. */
+  width: auto;
+  justify-self: stretch;
+  min-inline-size: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="time"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: start;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  background: var(--text-muted);
+  cursor: wait;
+}
+
+:where(button, input, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.field-error {
+  overflow-wrap: anywhere;
+  padding: var(--space-2);
+  border-inline-start: 2px solid var(--accent);
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+.add-dish, .primary-action {
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+#notice {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+#notice:not(:empty) {
+  margin: var(--space-2) var(--space-1) 0;
+}
+
+.ticket {
+  padding: var(--space-2);
+}
+
+#empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-2) var(--space-5);
+  color: var(--text-muted);
+}
+
+#order {
+  padding: 0;
+  list-style: none;
+}
+
+.cooking-row, .serving-row {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, max-content) minmax(0, 1fr) max-content;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+}
+
+.cooking-row + .cooking-row {
+  border-top: 1px solid var(--rule);
+}
+
+.cooking-row strong, .cooking-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.cooking-row strong {
+  line-height: 1.25;
+}
+
+.cooking-row small, .dish-notes {
+  color: var(--text-muted);
+}
+
+.dish-notes {
+  margin-top: var(--space-1);
+  font-size: .875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.row-actions, .dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cooking-row button {
+  scroll-margin-block: var(--space-1);
+}
+
+.edit, #reset-meal, .dialog-actions button:not(.primary-action) {
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: .875rem;
+}
+
+.edit {
+  padding-inline: var(--space-1);
+  border-color: transparent;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+#reset-meal {
+  margin-block-start: var(--space-2);
+}
+
+#edit-dialog {
+  width: min(30rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+}
+
+#edit-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+#edit-dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+textarea {
+  resize: vertical;
+}
+
+.dialog-actions {
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+time {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.serving-row {
+  grid-template-columns: minmax(4.25rem, max-content) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  min-height: 48px;
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (hover: hover) {
+  .add-dish:hover {
+    background: color-mix(in srgb, var(--primary), var(--canvas) 9%);
+  }
+  .remove:hover, .edit:hover, #reset-meal:hover {
+    background: color-mix(in srgb, var(--surface), var(--text) 9%);
+    color: var(--text);
+  }
+}
+
+.add-dish:active {
+  background: color-mix(in srgb, var(--primary), var(--canvas) 12%);
+}
+
+.remove:active, .edit:active, #reset-meal:active {
+  background: color-mix(in srgb, var(--surface), var(--text) 12%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .wordmark { color: #FFFCF5; }
+  .wordmark i { color: #F3DCC8; }
+}
+
+@media (min-width: 640px) {
+  .page { width: calc(100% - 2 * var(--space-5)); }
+  .masthead { padding-block: var(--space-5); }
+  .intro { margin: var(--space-6) 0 var(--space-5); }
+  h1 { font-size: 2.5rem; }
+  .planner { gap: var(--space-5); }
+  .dish-form { padding: var(--space-5); }
+  .ticket { padding: var(--space-3); }
+}
+
+@container (min-width: 37rem) {
+  .descriptor { display: block; }
+}
+
+@container (min-width: 52rem) {
+  .intro { margin: var(--space-7) 0 var(--space-6); }
+  h1 { font-size: 2.75rem; }
+  .planner {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    gap: var(--space-6);
+  }
+  #plan-title {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  h2 { margin-bottom: var(--space-3); }
+}
+
+/* Extra reflow space for magnified phone layouts. */
+@media (max-width: 270px) {
+  .page { width: calc(100% - 2 * var(--space-2)); }
+  .brand { flex-wrap: wrap; }
+}
+
+@container (width < 18rem) {
+  .dish-form { padding: var(--space-3); }
+  .dish-fields, .serving-row { grid-template-columns: minmax(0, 1fr); }
+  .cooking-row { display: flex; flex-wrap: wrap; }
+  .cooking-row > div:not(.row-actions) { order: 1; flex: 1 1 100%; min-width: 0; }
+  .cooking-row > .remove, .row-actions { margin-inline-start: auto; }
+}
