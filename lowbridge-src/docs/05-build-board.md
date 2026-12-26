@@ -366,7 +366,7 @@ Simulated with reaction lags up to a third of a second: 144 of 144 delivery driv
 | `npm test` | 116 pass, 0 fail |
 | `node scripts/smoke.mjs` | 19 of 19 scenarios, no page errors. Three lanes side by side; anything else heavy on the machine makes it flaky. |
 | Test page | Built page opened on an emulated 750 × 324 touch screen: walks by touch, writes events and the backup save. Bundle checksum matches the one online. |
-| Release helper | `npm run release` dry run only. `/lowbridge/` does not exist on `main` yet. |
+| Release helper | `npm run release`, dry run at the time. First used for real on 26 December 2026. |
 
 All simulated. The scripted driver isn't a person, and nobody has heard the music.
 
@@ -446,7 +446,13 @@ The owner's phone log for build 16fc02e: Wheel for 32 s (one bump, patrol shaken
 | Holding a direction from 2,880 random poses round the three tight corners | Never stood still for more than 1.2 s. |
 | Layout | 96 combinations (8 sizes, 3 steerings, 2 sides, chase or hint showing): nothing overlaps or leaves the screen. |
 
+### Release, 26 December 2026
+
+The owner said "Release it" after the One thumb build went to the test page. `npm run release -- --write` made `/lowbridge/` and the home page card; `main` was merged into the branch first. No phone session was logged on that last build before the release.
+
+The live game and the claude.ai test page keep separate saves, because they're different sites. Menu → Your save → export and import moves one across.
+
 ### Pending
 
-Physical iPhone play of all of the above; five fresh players for the first job; the seven-day return test (T14), which now has a mechanism to pass it; the jsip.uk release.
+Physical iPhone play of all of the above; five fresh players for the first job; the seven-day return test (T14), which now has a mechanism to pass it; A11 (offline) and the Home Screen on a real iPhone, from jsip.uk.
 

@@ -2,7 +2,7 @@
 
 A single-player, top-down iPhone game set in a British river town. You work the night shift as a courier. The roads belong to rival crews. Some of the things living beside them will ride with you.
 
-**Status** • Chapter one, Riverside, is complete: three shifts from the first phone call to the flood, a boss contest, three companions, the Daily Round (the same eight doors for everyone, each day), free play, an original generated score and an ending. Unit tests and scripted browser runs pass. Physical iPhone checks and the release to jsip.uk are pending; see the [build board](docs/05-build-board.md).
+**Status** • Chapter one, Riverside, is complete: three shifts from the first phone call to the flood, a boss contest, three companions, the Daily Round (the same eight doors for everyone, each day), free play, an original generated score and an ending. Unit tests and scripted browser runs pass. First released to https://jsip.uk/lowbridge/ on 26 December 2026. Still to do on a real iPhone: the offline and Home Screen checks; see the [build board](docs/05-build-board.md).
 
 ## Run it
 
