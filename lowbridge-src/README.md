@@ -28,6 +28,11 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 
 `node scripts/share-image.mjs` redraws the link preview and icons from the title art (preview server running).
 
+The 30-second trailer is made from the released game in `/lowbridge/`, one frame at a time, so it's smooth on any machine. The cut, captions and timing are in [scripts/trailer/edit.js](scripts/trailer/edit.js); what each clip shows is in [clips.mjs](scripts/trailer/clips.mjs). It needs ffmpeg, Playwright and about 1 GB of space outside the repository:
+
+1. `node scripts/trailer/record.mjs <dir> <clip>` for each clip.
+2. `node scripts/trailer/cut.mjs <dir> frames 0 1800`, then `sound`, then `encode trailer.mp4`.
+
 **Keyboard:** WASD or arrows walk. In the van with the default steering they're the way to go on the screen, and pressing away from where it faces reverses it. Space brakes then reverses, B boosts where the van has it, H is the horn, E or Enter does the action on the amber button, Esc pauses, M mutes. 1, 2 and 3 switch steering: One thumb (A), Wheel (D) and Point (C). In Wheel, left and right turn the van and up and down are the pedals. In Point, the arrows set where the van should face on the screen and Shift is Go. A read-only `window.lowbridge.snapshot()` reports state for agents, and a `lowbridge:lap` window event fires when a lap is logged.
 
 ## Start in Codex or Claude Code
