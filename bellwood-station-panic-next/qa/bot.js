@@ -14,31 +14,35 @@ window.__bot=(()=>{
   for(let r=sr-1;r<=sr+1;r++)for(let c=sc-1;c<=sc+1;c++){if(c<0||r<0||c>=COLS||r>=ROWS)continue;const[x,y]=ctr(c,r);if(!ok(x,y))continue;let clear=true;for(let k=1;k<=4;k++)if(!ok(player.x+(x-player.x)*k/4,player.y+(y-player.y)*k/4))clear=false;if(!clear)continue;const i=idx(c,r);g[i]=Math.hypot(x-player.x,y-player.y);starts.add(i);push(g[i],i);}
   while(heap.length){const[,i]=pop();if(done[i])continue;done[i]=1;const c=i%COLS,r=(i-c)/COLS,[x,y]=ctr(c,r);if(Math.hypot(x-gx,y-gy)<=G*.8){best=i;break;}
    for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=COLS||nr>=ROWS)continue;const[nx,ny]=ctr(nc,nr);if(!ok(nx,ny)||!ok(nx,y)||!ok(x,ny))continue;const j=idx(nc,nr);if(done[j])continue;const step=Math.hypot(dc,dr)*G;let cost=step;
-    if(avoid){const t=Math.min(2.5,(g[i]+step)/speed);for(const n of[...commuters,...waves]){const v=n.axis?[n.axis==='x'?n.dir*n.speed:0,n.axis==='y'?n.dir*n.speed:0]:[0,n.speed];const px=n.x+v[0]*t,py=n.y+v[1]*t;const ddx=Math.abs(px-nx),ddy=Math.abs(py-ny);if(ddx<22&&ddy<18)cost+=60;else if(ddx<34&&ddy<28)cost+=10;}for(const e of events)if(e.phase==='warning'&&overlap(rectFeet(nx,ny),rect(e.rect)))cost+=40;}
+    if(avoid){const t=Math.min(2.5,(g[i]+step)/speed);for(const n of[...commuters,...waves]){if(!seen(n))continue;const v=n.axis?[n.axis==='x'?n.dir*n.speed:0,n.axis==='y'?n.dir*n.speed:0]:[0,n.speed];const px=n.x+v[0]*t,py=n.y+v[1]*t;const ddx=Math.abs(px-nx),ddy=Math.abs(py-ny);if(ddx<22&&ddy<18)cost+=60;else if(ddx<34&&ddy<28)cost+=10;}for(const e of events)if(e.phase==='warning'&&overlap(rectFeet(nx,ny),rect(e.rect)))cost+=40;}
     if(g[i]+cost<g[j]){g[j]=g[i]+cost;from[j]=i;push(g[j]+Math.hypot(nx-gx,ny-gy),j);}}}
   if(best<0)return null;const out=[[gx,gy]];for(let i=best;i>=0;i=from[i]){const c=i%COLS;out.push(ctr(c,(i-c)/COLS));}return out.reverse();}
  function length(p){let l=0,x=player.x,y=player.y;for(const[a,b]of p){l+=Math.hypot(a-x,b-y);x=a;y=b;}return l;}
- const DOORSPOT=[729,150];
+ const DOORSPOT=()=>[door().x+15,150];
+ // In fog a person only sees nearby commuters, so the bot does too.
+ const seen=n=>mode!=='story'||!station.fog||Math.hypot(n.x-player.x,n.y-player.y)<station.fog*.85;
  // Rough seconds left in a Rush Hour run: straight lines through the remaining bags to the door.
  function runLeft(){let l=0,x=player.x,y=player.y;for(const p of[...bags.filter(b=>!b.found),{x:729,y:150}]){l+=Math.hypot(p.x-x,p.y-y);x=p.x;y=p.y;}return l/84;}
  function goals(strategy){const q=station.quest,list=[];const rush=typeof mode!=='undefined'&&mode==='rush';
-  if(rush){const b=nextBag();return b?[{k:'bag',x:b.x,y:b.y}]:[{k:'door',x:DOORSPOT[0],y:DOORSPOT[1]}];}
+  if(rush){const b=nextBag();return b?[{k:'bag',x:b.x,y:b.y}]:[{k:'door',x:DOORSPOT()[0],y:DOORSPOT()[1]}];}
   if(questStep===0){const a=q.giver?actors.find(a=>a.id===q.giver):null;list.push({k:'quest',x:a?a.x:q.pickup[0],y:a?a.y:q.pickup[1]});}
   if(questStep===1){const a=actors.find(a=>a.id===q.receiver);list.push({k:'quest',x:a.x,y:a.y});}
-  bags.filter(b=>!b.found).forEach(b=>list.push({k:'bag',x:b.x,y:b.y}));
-  if(!list.length)list.push({k:'door',x:DOORSPOT[0],y:DOORSPOT[1]});
+  bags.forEach((b,i)=>{if(!b.found)list.push({k:'bag'+i,x:b.x,y:b.y});});
+  if(!list.length)list.push({k:'door',x:DOORSPOT()[0],y:DOORSPOT()[1]});
   if(strategy==='marker'){const t=objectiveTarget();return [list.sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y))[0]];}
   return list;}
  // opts: strategy nearest|marker, route diagonal|line (diagonal first then along the bag's row, or dead straight at it), avoid (false ignores the crowd), dog (pet it when panicking), react (seconds between decisions), hesitate (s pause after each pickup), slip (chance of a wrong turn), seed
- function run(opts={}){const o={strategy:'nearest',avoid:true,react:.1,hesitate:0,slip:0,dog:false,route:'diagonal',seed:1,limit:200,...opts};const rnd=rng(o.seed);const dt=1/60;let sticky=null,lineFrom=null,wp=null,think=0,wait=0,bumps=0,pets=0,lastInv=0,found=0,frames=0,dialogs=0,minPanic=panic,maxPanic=panic;
+ function run(opts={}){const o={strategy:'nearest',avoid:true,react:.1,hesitate:0,slip:0,dog:false,route:'diagonal',seed:1,limit:200,breathe:0,...opts};const rnd=rng(o.seed);const dt=1/60;let sticky=null,lineFrom=null,wp=null,think=0,wait=0,bumps=0,pets=0,lastInv=0,found=0,frames=0,dialogs=0,minPanic=panic,maxPanic=panic;
   const press=set=>{keys.clear();set.forEach(k=>keys.add(k));};
   while(frames<o.limit*60){frames++;
-   if(state==='dialogue'){dialogs++;action('interact');continue;}
+   if(['dialogue','briefing','scene'].includes(state)){dialogs++;action('interact');continue;}
    if(state!=='playing'){keys.clear();if(state==='departing'){update(dt);continue;}break;}
    think-=dt;wait-=dt;
+   // Story: pet the dog when it is ready, and stop to breathe once panic passes the chosen level.
+   if(mode==='story'&&o.breathe&&!awaitingFirstAction&&breath<=0&&panic>o.breathe){const t=target();if((!t&&clock>8)||t?.id==='dog'){if(t)pets++;action('interact');}}
    if(wait>0&&!awaitingFirstAction){press([]);}
-   else if(think<=0){think=o.react;let gs=goals(o.strategy);if(o.dog&&mode==='rush'&&panic>55&&dogCooldown<=0){const d=actors.find(a=>a.id==='dog');if(d){if(Math.hypot(d.x-player.x,d.y-player.y)<28){action('interact');pets++;}else if(Math.hypot(d.x-player.x,d.y-player.y)<70||panic+runLeft()*rush().rise>92)gs=[{k:'dog',x:d.x,y:d.y+12}];}}let pick=null,pl=Infinity,pp=null;for(const g of gs){const p=path(g.x,g.y,o.avoid);if(!p)continue;const l=length(p)-(sticky===g.k+g.x+g.y?80:0);if(l<pl){pl=l;pick=g;pp=p;}}
-    if(pick)sticky=pick.k+pick.x+pick.y;
+   else if(think<=0){think=o.react;let gs=goals(o.strategy);if(o.dog&&mode==='rush'&&panic>55&&dogCooldown<=0){const d=actors.find(a=>a.id==='dog');if(d){if(Math.hypot(d.x-player.x,d.y-player.y)<28){action('interact');pets++;}else if(Math.hypot(d.x-player.x,d.y-player.y)<70||panic+runLeft()*rush().rise>92)gs=[{k:'dog',x:d.x,y:d.y+12}];}}let pick=null,pl=Infinity,pp=null;for(const g of gs){const p=path(g.x,g.y,o.avoid);if(!p)continue;const id=/^bag/.test(g.k)?g.k:g.k+g.x+g.y,l=length(p)-(sticky===id?80:0);if(l<pl){pl=l;pick=g;pp=p;}}
+    if(pick)sticky=/^bag/.test(pick.k)?pick.k:pick.k+pick.x+pick.y;
     if(!pick)return{x:player.x,y:player.y,ok:false,why:'NO PATH to '+JSON.stringify(gs),station:station.name};
     if(pick.k==='quest'&&Math.hypot(pick.x-player.x,pick.y-player.y)<27){const t=target();if(t&&t.id!=='dog'){press([]);action('interact');continue;}}
     // Look ahead to the furthest point in a clear straight line, as a person would.

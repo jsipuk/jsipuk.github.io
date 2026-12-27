@@ -6,12 +6,12 @@
 
 | Item | Result |
 |---|---|
-| Build | v2.1.0 TEST COPY 4 (the label is on the title screen) |
-| Rush Hour mode | Built, all 5 stations open from the start |
-| Automated checks | 221 passed, 0 failed, on 5 window sizes and 7 phone or tablet layouts |
-| Story mode | Same maps, times, errands and dialogue. 75 bot runs gave the same times as v2.0.2 at every station |
+| Build | v2.1.0 TEST COPY 5 (the label is on the title screen) |
+| Story mode | Rebuilt: new premise, opening, five new maps, a twist per station, carriage scenes, a finale and a hook |
+| Rush Hour mode | Rules, maps and crowds identical to test copy 4, checked by fingerprint |
+| Automated checks | 265 passed, 0 failed, on 5 window sizes and 7 phone or tablet layouts |
 | Not tested | A real phone, Safari, Firefox, and sound by ear. Everything ran in Chromium |
-| Not proven | That the difficulty feels right. A bot set the times, not people |
+| Not proven | That the difficulty and the story land. Bots set the numbers, and only people can judge the rest |
 
 ## 2. Rush Hour
 
@@ -89,17 +89,42 @@ Still open: walking straight at each bag beats Lakeside 58 to 80% of the time. J
 
 Still in the live game, fixed in test copy 3: with two tabs open, pressing MUTE in the older tab wipes story progress made in the other.
 
-## 4. Changes you will notice in story mode
+## 4. Story mode in test copy 5
 
-| Change | Why |
+**Premise.** Last year you froze at Bellwood, the last train left, and Gran lit the Lantern Festival alone. Tonight her lanterns are in your four cases.
+
+| Station | Chapter | Twist | Seconds | Start panic | Crowd |
+|---|---|---|---|---|---|
+| 1 Bellwood | The same platform | Last year's crowd. The dog joins you | 43 | 34 | 10 |
+| 2 Lakeside Halt | The fog | You see about 128 pixels. The train is at the west end | 47 | 36 | 8 |
+| 3 Market Junction | Too loud | One case rides on a barrow. A trolley blocks the middle | 46 | 38 | 10 |
+| 4 Hillcrest | The change | The train swaps ends once you are ready. The conductor adds 10 seconds | 51 | 40 | 10 |
+| 5 Lantern Terminus | Lights out | A blackout until the host gets matches. The crowd carries lights | 60 | 42 | 12 |
+
+| New | How it works |
 |---|---|
-| Upright phones show almost the whole platform | It used to be blank bars above and below |
-| The view drops a little once you move | You could only see about 35 pixels below you, so commuters appeared late |
-| Walking up beside the train door slides you in | The doorway is only 18 pixels wide |
-| The Hillcrest commuter now walks | Bug 1. Hillcrest is slightly harder as a result |
-| New title screen with two cards | Story on the left, Rush Hour on the right |
+| BREATHE | Replaces the greyed-out INTERACT. Holds you still for 2.4 seconds and takes 16 off panic. A bump breaks it |
+| The dog | Follows you after Bellwood. A pet takes 15 off panic, every 14 seconds |
+| The worry | Speaks at 45, 65 and 85 panic. At the last station your friends speak instead |
+| Feeling it | A heartbeat from 50, the edges closing in, strangers turning to look. Rush Hour has a lighter version |
+| Bumps | 20 to 22 panic, and you stop for 0.8 seconds to apologise |
+| A kinder clock | After two failed tries at a station the train is held 5 seconds, then 10, then 15 |
 
-Tried and removed: pointing the BAG marker at the nearest bag. It was 1 to 2 seconds quicker at three stations and about 2 slower at the other two.
+Share of runs won, 30 per cell. `qa/balance.js 30 story` reprints it.
+
+| Station | Careful | Never breathes | Average | Clumsy | Ignores the crowd |
+|---|---|---|---|---|---|
+| 1 | 100% | 87% | 97% | 73% | 60 to 67% |
+| 2 | 100% | 63% | 87% | 80% | 57 to 90% |
+| 3 | 93% | 53% | 87% | 63% | 67 to 77% |
+| 4 | 100% | 53% | 87% | 50% | 50 to 57% |
+| 5 | 93% | 30% | 90% | 67% | 70 to 83% |
+
+The crowd-ignoring bots here still breathe and pet the dog, which is what saves them. Story mode is meant to forgive more than Rush Hour does.
+
+All story text and maps sit in one block of `index.html`, between `const BREATH` and the end of `FINALE`. `STORY-BRIEF.md` is a ready-made prompt for getting new story ideas in the right shape.
+
+**Saves.** The old story's progress starts again, because this is a new story. The mute choice is kept.
 
 ## 5. Feedback log and plan
 
@@ -107,30 +132,30 @@ John's phone comments of 27 December 2026. He first played the **live v2.0.2** b
 
 | # | Comment | What we found | Status |
 |---|---|---|---|
-| F1 | Bellwood is a bit easy. Lantern is OK | Bots agree: ignoring the crowd won about 93% there | Rush Hour retuned. Story waits for the plan |
-| F2 | Can complete quickly and easily | Story mode was built gentle: 60 to 80 seconds, panic from 25 | Story plan |
-| F3 | The levels are a bit samey | All five stations share one floor plan | Story plan |
-| F4 | Items and bags in similar places | True. Each of the four bags sits within about 40 pixels of the same spot at every station | Story plan |
-| F5 | It doesn't feel like an anxiety game. Not much to cause anxiety | Panic is a bar and a number. The bar turns red above 75, and nothing else on screen or in the sound changes | Story plan |
-| F6 | I don't remember the premise | The live title screen doesn't give one. The opening briefing does, but it is never shown | Story plan |
-| F7 | No story from title, to opening, to each level, to the finale | The five station briefings are written but never shown | Story plan |
-| F8 | The last screen is a let-down. Everyone stood in a row, no pay-off, no hook for another series | True. It is one still scene with one message | Story plan |
+| F1 | Bellwood is a bit easy. Lantern is OK | Bots agree: ignoring the crowd won about 93% there | Rush Hour retuned in test copy 4, story in test copy 5 |
+| F2 | Can complete quickly and easily | Story mode was gentle: 60 to 80 seconds, panic from 25, and bots that ignored everyone still won | Built in test copy 5, needs John's verdict |
+| F3 | The levels are a bit samey | All five stations share one floor plan | Built in test copy 5, needs John's verdict |
+| F4 | Items and bags in similar places | True. Each of the four bags sits within about 40 pixels of the same spot at every station | Built in test copy 5, needs John's verdict |
+| F5 | It doesn't feel like an anxiety game. Not much to cause anxiety | Panic is a bar and a number. The bar turns red above 75, and nothing else on screen or in the sound changes | Built in test copy 5, needs John's verdict |
+| F6 | I don't remember the premise | The live title screen doesn't give one. The opening briefing does, but it is never shown | Built in test copy 5, needs John's verdict |
+| F7 | No story from title, to opening, to each level, to the finale | The five station briefings are written but never shown | Built in test copy 5, needs John's verdict |
+| F8 | The last screen is a let-down. Everyone stood in a row, no pay-off, no hook for another series | True. It is one still scene with one message | Built in test copy 5, needs John's verdict |
 | F9 | The game screen should be taller | Live fills 52% of an iPhone 13 held upright. The test copy already fills 74%. Sideways is 47% in both | Closed by John after the retest |
 | F10 | No sound on iPhone Safari | See section 2 | Changed, needs John's ears |
 | F11 | Arrows on the right, buttons on the left | | Done |
 | F12 | Play logs, like Lowbridge | | Done |
-| F13 | Still didn't see a crowd | Story stations have 3 to 5 commuters. Rush Hour had 5 to 8 | Bellwood Rush Hour now has 12. The rest wait for John's view of that one |
+| F13 | Still didn't see a crowd | Story stations have 3 to 5 commuters. Rush Hour had 5 to 8 | Story now has 8 to 12 walking, plus 10 waiting by the building and faces in the train windows. Bellwood Rush Hour has 12 |
 | F14 | No pause or home button? | Both existed, but home was hidden behind PAUSE as MENU | Now says HOME |
 
 | Order | Job | Size |
 |---|---|---|
-| 1 | John agrees the story premise (section 9) | Small |
-| 2 | Build the story and anxiety plan, covering F1 to F8 | Large |
-| 3 | If John likes the Bellwood crowd, do the same at stations 2 to 5 | Small |
-| 4 | Release v2.1.0 (section 6), before or after job 2. John to choose | Small |
+| 1 | John plays the story start to finish on his phone, about 10 minutes | Small |
+| 2 | Read the play log, then fix what his verdict names | Small |
+| 3 | Release v2.1.0 (section 6) once he approves | Small |
+| 4 | If he likes the Bellwood crowd, do the same for Rush Hour stations 2 to 5 | Small |
 | 5 | Make the small HUD line bigger on phones. It is about 6 pixels tall on an iPhone 13 | Small |
 | 6 | Let finished players replay any story station. CONTINUE only offers station 5 | Small |
-| 7 | Make the market trolley roll in. It currently appears from nowhere | Medium |
+| 7 | The Winter Line, the next story | Large |
 
 ## 6. Release steps, after approval
 
@@ -148,8 +173,8 @@ From the repo root, with Node and Playwright installed:
 NODE_PATH=$(npm root -g) node bellwood-station-panic-next/qa/test.js
 ```
 
-It takes about 15 seconds. `qa/balance.js` prints the Rush Hour win rates and takes about 25.
-The suite was checked against faults added on purpose and against the first test copy, and it caught every one.
+`qa/balance.js` prints the Rush Hour win rates, and `qa/balance.js 30 story` prints the story ones in about 90 seconds.
+For test copy 5, eight faults were added on purpose. Seven were caught at once; the eighth (progress not saving) showed a gap in one suite, which now has a check for it.
 
 ## 8. Play log
 
@@ -157,28 +182,8 @@ The game sends nothing anywhere. It fires a `bellwood:log` event inside the page
 
 | Collection | One row per | Holds |
 |---|---|---|
-| `trips` | Attempt at a station | Mode, station, attempt number, result, seconds, bumps, dog pets, peak panic, when each bag was found, where each bump happened, and the player's path twice a second |
-| `events` | Start-up, sound change or mute press | Screen size, version, saved progress, whether the sound engine is running |
+| `trips` | Attempt at a station | Mode, station, attempt number, result, seconds, bumps, dog pets, breaths, extra seconds given, peak panic, when each bag was found, where each bump happened, and the player's path twice a second |
+| `events` | Start-up, sound change, mute press or skipped scene | Screen size, version, saved progress, whether the sound engine is running |
 | `errors` | Page error | The message |
 
 Every row also has the time, a random visit ID, and the browser name. Build the page with `node bellwood-station-panic-next/qa/test-page/build.js <file>`.
-
-## 9. Story plan (proposed, not approved, nothing built)
-
-**Premise.** Last year you froze at Bellwood, the last train left, and Gran lit the Lantern Festival alone. Tonight you are carrying her lanterns, four cases of them, and you have promised to be there. The panic bar is the thing that beat you last time.
-
-| Station | What goes wrong | Who helps |
-|---|---|---|
-| 1 Bellwood | The same crowd as last year | The dog, who follows you from here |
-| 2 Lakeside Halt | Fog. You can only see a few steps ahead | Mira, looking for her brother |
-| 3 Market Junction | Noise and trolleys. Bags get moved | The vendor and the porter |
-| 4 Hillcrest | A late change: your train leaves from the other end | The conductor |
-| 5 Lantern Terminus | The lights go out | Everyone you helped |
-
-**Feeling it.** As panic climbs: a heartbeat, the edges of the view closing in, and passers-by turning to stare. The dog and each person you help push it back.
-
-**Finale.** Gran is waiting in the dark. Each person you helped lights one lantern, and the panic bar empties for good.
-
-**Hook.** A fifth case is left on the platform. Nobody packed it, and the tag has your name on it.
-
-This would change story mode's rules, which have been frozen until now, so it needs John's yes first.
