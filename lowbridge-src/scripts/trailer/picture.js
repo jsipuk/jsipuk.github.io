@@ -161,8 +161,8 @@ function promo(t) {
     g.letterSpacing = '0px';
     g.globalAlpha = 1;
   }
-  const b = spring((k - 1.5) / 0.4);
-  if (k > 1.5) {
+  const b = spring((k - 1) / 0.4);
+  if (k > 1) {
     const pulse = 1 + 0.018 * Math.max(0, Math.sin((k - 2) * Math.PI)) ** 6;
     g.save();
     g.translate(W / 2, 822);
@@ -179,9 +179,9 @@ function promo(t) {
     g.fillText(LINK ?? 'PLAY ON YOUR PHONE', 0, 36, 770);
     g.restore();
   }
-  const f = out((k - 2) / 0.3);
+  const f = out((k - 1.5) / 0.3);
   text('FREE.  NO ADVERTS.  NO ACCOUNTS.', W / 2, 985 + (1 - f) * 30, 62, CREAM, f, 940, 600);
-  const s = out((k - 2.5) / 0.3);
+  const s = out((k - 2) / 0.3);
   text('TAKE THE NIGHT SHIFT', W / 2, 1540 + (1 - s) * 30, 92, CREAM, s, 940);
 }
 
@@ -226,7 +226,9 @@ export async function draw(n) {
   }
   if (shot?.beacon) {
     // The patrol's light, coming up from behind.
-    const [bx, by] = shot.beacon;
+    const [x0, y0, x1, y1] = shot.beacon;
+    const swing = clamp((t - shot.at) / (shot.to - shot.at));
+    const [bx, by] = [x0 + (x1 - x0) * swing, y0 + (y1 - y0) * swing];
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 4 - 1);
     const b = g.createRadialGradient(W * bx, H * by, 40, W * bx, H * by, 1050);
     b.addColorStop(0, `rgba(70,140,255,${0.62 * pulse})`);

@@ -7,23 +7,23 @@ const SIX = 0.125;
 const BASE = { bpm: 120, pad: 0.5, keys: 0, bass: 1, drums: 1, arp: 0.7, tone: 9000, level: 1 };
 /** Bars of the score: when, how many sixteenths, which bar of the game's loop, which mood, how it's played. */
 const BARS = [
-  [0, 12, 0, 'chase', {}],
-  [2, 8, 0, 'quiet', { bass: 0, drums: 0, arp: 0, pad: 1.7, tone: 1400 }],
+  [0, 20, 0, 'chase', {}],
+  [3, 8, 0, 'quiet', { bass: 0, drums: 0, arp: 0, pad: 1.7, tone: 1400 }],
   // The call, and off in the van.
-  [3, 24, 0, 'contest', { arp: 0, keys: 0.6, drums: 0.45, bass: 0.8 }],
-  [6, 24, 2, 'contest', { arp: 0.35, keys: 0.7 }],
+  [4, 20, 0, 'contest', { arp: 0, keys: 0.6, drums: 0.45, bass: 0.8 }],
+  [6.5, 24, 2, 'contest', { arp: 0.35, keys: 0.7 }],
   // The red car, and the patrol.
-  [9, 20, 0, 'contest', { arp: 0.5, keys: 0.7 }],
-  [11.5, 24, 4, 'chase', { arp: 1, bass: 1.1 }],
-  // The crab, and what it's good for.
-  [15, 24, 0, 'contest', { arp: 0, keys: 0.9, drums: 0.5 }],
-  [18, 24, 2, 'contest', { arp: 0.5, keys: 0.8 }],
+  [9.5, 20, 0, 'contest', { arp: 0.5, keys: 0.7 }],
+  [12, 20, 4, 'chase', { arp: 1, bass: 1.1 }],
+  // Stuck; then the crab, and what it's good for.
+  [15, 16, 0, 'quiet', { bass: 0, drums: 0, arp: 0, pad: 1.6, keys: 0.8, tone: 2600 }],
+  [17, 20, 0, 'contest', { arp: 0, keys: 0.9, drums: 0.5 }],
+  [19.5, 20, 2, 'contest', { arp: 0.5, keys: 0.8 }],
   // Home.
-  [21, 16, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.8, drums: 0.3, arp: 0, tone: 6000 }],
-  [23, 16, 2, 'dawn', { pad: 1.2, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0.2, tone: 8000 }],
-  [25, 16, 0, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0, tone: 7000 }],
-  [27, 16, 2, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.8, drums: 0.7, arp: 0, tone: 7000 }],
-  [29, 8, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.9, drums: 0.4, arp: 0, tone: 7000 }],
+  [22, 16, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.8, drums: 0.3, arp: 0, tone: 6000 }],
+  [24, 16, 2, 'dawn', { pad: 1.2, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0.2, tone: 8000 }],
+  [26, 16, 0, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0, tone: 7000 }],
+  [28, 16, 2, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.8, drums: 0.7, arp: 0, tone: 7000 }],
 ];
 
 export async function render() {
@@ -60,7 +60,7 @@ export async function render() {
   const m = music.gain;
   m.setValueAtTime(0.8, 0);
   // The crash takes the band out, both times.
-  for (const [at, v, over] of [[1.5, 0.0001, 0.05], [2, 0.32, 0.4], [2.97, 0.9, 0.02], [8.97, 1, 0.02], [14.5, 0.0001, 0.05], [14.97, 0.9, 0.02], [28.7, 0.0001, 1.25]]) {
+  for (const [at, v, over] of [[2.5, 0.0001, 0.05], [3, 0.32, 0.4], [3.97, 0.9, 0.02], [9.47, 1, 0.02], [14.5, 0.0001, 0.05], [15, 0.7, 0.2], [16.97, 0.9, 0.02], [28.7, 0.0001, 1.25]]) {
     m.setValueAtTime(m.last ?? 0.8, at);
     m.linearRampToValueAtTime(v, at + over);
     m.last = v;
@@ -171,23 +171,25 @@ export async function render() {
   boom(0, 0.9);
   burst(0, 0.6, 0.4, 'highpass', 4000);
   // The wall: a thump, bent metal, and bits still landing. You hear it twice.
-  for (const at of [1.5, 14.5]) {
+  for (const at of [2.5, 14.5]) {
     boom(at, 1.15, 1.3);
     burst(at, 0.5, 1.9, 'bandpass', 2100, 0.4);
     burst(at, 0.35, 0.8, 'highpass', 4500);
     for (const [i, f] of [311, 523, 787, 1187, 1693].entries()) ping(at + i * 0.004, f, 0.42 - i * 0.05, 0.16);
     for (let i = 0; i < 9; i++) ping(at + 0.12 + i * 0.045 + ((i * 7) % 5) * 0.006, 2300 + ((i * 577) % 2600), 0.07, 0.11);
   }
-  whoosh(6, 0.35, 0.2);
-  whoosh(9, 0.5, 0.3);
-  boom(9, 0.6, 0.8);
-  whoosh(11.5, 0.3, 0.24);
-  boom(11.5, 0.6, 0.8);
+  whoosh(2.5, 1.2, 0.26, 250, 6500);
+  whoosh(6.5, 0.35, 0.2);
+  whoosh(9.5, 0.5, 0.3);
+  boom(9.5, 0.6, 0.8);
+  whoosh(12, 0.3, 0.24);
+  boom(12, 0.6, 0.8);
   whoosh(14.5, 1.4, 0.28, 250, 6500);
-  boom(15, 0.35, 0.5);
-  whoosh(18, 0.3, 0.2);
-  boom(18, 0.4, 0.6);
-  whoosh(21, 0.6, 0.24, 200, 3000);
+  whoosh(17, 0.3, 0.18);
+  boom(17, 0.35, 0.5);
+  whoosh(19.5, 0.3, 0.2);
+  boom(19.5, 0.4, 0.6);
+  whoosh(22, 0.6, 0.24, 200, 3000);
   whoosh(TITLE, 1.1, 0.34, 250, 7000);
   boom(TITLE, 1.2, 2);
   burst(TITLE, 1.8, 0.5, 'highpass', 3600);
