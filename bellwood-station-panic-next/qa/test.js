@@ -1,0 +1,115 @@
+// Bellwood Station Panic checks. Needs Node and Playwright with Chromium.
+// Run from the repo root:  NODE_PATH=$(npm root -g) node bellwood-station-panic-next/qa/test.js [folder]
+const {chromium,devices}=require('playwright'),fs=require('fs'),path=require('path'),http=require('http');
+const ROOT=path.join(__dirname,'..','..'),DIR=process.argv[2]||path.basename(path.join(__dirname,'..')),LIVE='bellwood-station-panic';
+const BOT=fs.readFileSync(path.join(__dirname,'bot.js'),'utf8');
+let failed=0,passed=0;const ok=(c,name,extra='')=>{c?passed++:failed++;if(!c||process.env.VERBOSE)console.log((c?'  ok   ':'  FAIL ')+name+(extra!==''?'  ['+extra+']':''));};
+const server=http.createServer((q,a)=>{let f=path.join(ROOT,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,d)=>{a.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});a.end(e?'':d);});});
+const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L=devices['iPhone 13 landscape'];
+(async()=>{
+ await new Promise(r=>server.listen(0,r));const base=`http://localhost:${server.address().port}/`,browser=await chromium.launch();
+ const problems=[];
+ const open=async(o=DESK,dir=DIR)=>{const c=await browser.newContext(o),p=await c.newPage();p.on('pageerror',e=>problems.push(dir+': '+e.message));p.on('console',m=>m.type()==='error'&&!/favicon|404/.test(m.text())&&problems.push(dir+': '+m.text()));p.on('request',r=>{if(!r.url().startsWith(base+dir)&&!/favicon/.test(r.url()))problems.push('network request '+r.url());});await p.goto(base+dir+'/');await p.evaluate(BOT);return p;};
+ const st=p=>p.evaluate(()=>state);const wait=(p,ms)=>p.waitForTimeout(ms);
+ const KEY=await(async()=>{const p=await open();const k=await p.evaluate(()=>SAVE_KEY);await p.context().close();return k;})();
+
+ const suites={
+ async 'Story: every station can be finished'(){const p=await open();
+  for(let i=0;i<5;i++)for(const o of[{strategy:'marker',react:.2,hesitate:.3},{strategy:'nearest',react:.1}]){const r=await p.evaluate(([i,o])=>{mode='story';freshStation(i);return __bot.run(o);},[i,o]);ok(r.ok&&r.state===(i===4?'journey-complete':'station-complete'),`story ${i+1} finishes (${o.strategy})`,JSON.stringify(r));}
+  ok(await p.evaluate(()=>save.unlocked===4&&save.complete),'story progress saved');ok(await p.evaluate(()=>best.every(b=>b===null)),'story never writes Rush Hour times');await p.context().close();},
+
+ async 'Story: same as the live version, frame by frame'(){const a=await open(DESK,LIVE),b=await open();
+  ok(await a.evaluate(()=>JSON.stringify([STATIONS,PATROLS]))===await b.evaluate(()=>JSON.stringify([STATIONS,PATROLS])),'maps, times, errands and dialogue identical');
+  // The same scripted key presses must give the same positions, clock and panic on both builds.
+  const trace=([i,seed])=>{freshStation(i);awaitingFirstAction=false;let s=seed;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,out=[];for(let f=0;f<60*45;f++){if(f%20===0){keys.clear();if(rnd()<.92)keys.add('ad'[+(rnd()<.5)]);if(rnd()<.6)keys.add('s');else if(player.y>200)keys.add('w');}update(1/60);if(state!=='playing')break;if(f%15===0)out.push([player.x,player.y,clock,panic,...commuters.flatMap(n=>[n.x,n.y])].map(v=>+v.toFixed(3)).join());}return out;};
+  for(let i=0;i<5;i++){if(i===3)continue;for(const seed of[11,222,3333]){const x=await a.evaluate(trace,[i,seed]),y=await b.evaluate(trace,[i,seed]);const d=x.findIndex((v,k)=>v!==y[k]);ok(x.length>20&&x.length===y.length&&d<0,`story ${i+1} trace matches live (seed ${seed})`,x.length+' samples, first difference '+d);}}
+  const stuck=()=>{freshStation(3);awaitingFirstAction=false;const n=commuters[1],x=n.x;let far=0;for(let f=0;f<300;f++){player.x=400;player.y=440;invulnerable=9;update(1/60);far=Math.max(far,Math.abs(n.x-x));}return far;};
+  ok(await a.evaluate(stuck)===0,'live Hillcrest commuter is stuck in the bench (known v2.0.2 bug)');ok(await b.evaluate(stuck)>100,'Hillcrest commuter now walks');
+  await a.context().close();await b.context().close();},
+
+ async 'Story: door, failing and retry'(){const p=await open();
+  const door=async set=>p.evaluate(set=>{mode='story';freshStation(1);awaitingFirstAction=false;commuters=[];if(set.bags)bags.forEach(b=>b.found=true);if(set.quest)questStep=2;player.x=729;player.y=170;keys.add('w');for(let f=0;f<60&&state==='playing';f++)update(1/60);return state;},set);
+  ok(await door({})==='dialogue','door refuses with nothing done');ok(await door({bags:true})==='dialogue','door refuses without the errand');ok(await door({quest:true})==='dialogue','door refuses without the bags');ok(await door({bags:true,quest:true})==='departing','door opens when both are done');
+  for(const m of['story','rush'])for(const how of['time','panic']){const r=await p.evaluate(([m,how])=>{mode=m;freshStation(2);awaitingFirstAction=false;if(how==='time')clock=.01;else panic=99.999;for(let f=0;f<5;f++)update(1/60);const a=state,text=pages[0];action('retry');return[a,text,state,stationIndex,mode,awaitingFirstAction];},[m,how]);ok(r[0]==='failed'&&r[1].includes(how==='time'?'train has left':'Panic')&&r[2]==='playing'&&r[3]===2&&r[4]===m&&r[5],`${m}: fail by ${how}, retry restarts the same station`,r.join('|'));}
+  for(const x of[708,714,729,744,750]){const r=await p.evaluate(x=>{mode='story';freshStation(0);awaitingFirstAction=false;commuters=[];bags.forEach(b=>b.found=true);questStep=2;player.x=x;player.y=175;keys.add('w');for(let f=0;f<120&&state==='playing';f++)update(1/60);return state;},x);ok(r==='departing',`door assist from x=${x}`,r);}
+  await p.context().close();},
+
+ async 'Rush Hour: rules'(){const p=await open();
+  for(let i=0;i<5;i++){const r=await p.evaluate(i=>{mode='rush';freshStation(i);awaitingFirstAction=false;commuters=[];events=[];const res=[actors.map(a=>a.id).join(),bags.map(b=>b.number).join('')];
+    const last=bags[3];player.x=last.x;player.y=last.y;keys.add('d');update(1/60);res.push(last.found,notice);
+    keys.clear();player.x=729;player.y=160;keys.add('w');for(let f=0;f<30;f++)update(1/60);res.push(state,notice);keys.clear();
+    for(const b of bags){player.x=b.x;player.y=b.y;update(1/60);res.push(b.found);}res.push(objective());return res;},i);
+   ok(r[0]==='dog'&&r[1]==='1234','rush '+(i+1)+': dog only, bags numbered 1 to 4',r.slice(0,2).join('|'));ok(r[2]===false&&/BAG 4.*BAG 1 FIRST/.test(r[3]),'rush '+(i+1)+': bag 4 refused first, and says why',r[3]);ok(r[4]==='playing'&&/BAG 1/.test(r[5]),'rush '+(i+1)+': door refuses, no dialogue',r[4]+'|'+r[5]);ok(r.slice(6,10).every(Boolean)&&/TRAIN/.test(r[10]),'rush '+(i+1)+': bags collect in order');}
+  const bump=await p.evaluate(()=>{freshStation(0);awaitingFirstAction=false;commuters=[{x:player.x,y:player.y,axis:'x',min:0,max:800,dir:1,speed:0}];const c=clock,q=panic;update(1/60);return[c-clock,panic-q,notice];});ok(Math.abs(bump[0]-2)<.05&&Math.abs(bump[1]-12)<.05,'bump costs 2 seconds and 12 panic',bump.join('|'));
+  const dog=await p.evaluate(()=>{freshStation(0);awaitingFirstAction=false;const d=actors[0];player.x=d.x;player.y=d.y;panic=60;action('interact');const a=[state,panic,notice];action('interact');return[...a,panic,notice];});ok(dog[0]==='playing'&&dog[1]===40&&dog[3]===40,'dog calms you without dialogue, with a cooldown',dog.join('|'));
+  ok(await p.evaluate(()=>{freshStation(0);const c=clock;for(let f=0;f<120;f++)update(1/60);return clock===c;}),'clock waits for the first move');
+  ok(await p.evaluate(()=>{const o=[];for(let i=0;i<5;i++){freshStation(i);commuters.forEach(n=>{if(!passable(n.x,n.y))o.push(i);if(Math.hypot(n.x-player.x,n.y-player.y)<40)o.push('near'+i);});}return !o.length;}),'no commuter starts stuck or on top of the player');
+  await p.context().close();},
+
+ async 'Rush Hour: all five finish, best times save'(){const p=await open();const times=[];
+  for(let i=0;i<5;i++){const rs=await p.evaluate(i=>{const out=[];for(let s=1;s<=10;s++){mode='rush';freshStation(i);const r=__bot.run({react:.2,hesitate:.25,slip:.04,seed:s*31});if(r.ok)out.push(rushResult.time);else out.push(null);}return out;},i);const wins=rs.filter(Boolean);ok(wins.length>=8,`rush ${i+1} finishes`,wins.length+'/10');times.push(Math.min(...wins));}
+  ok(JSON.stringify(await p.evaluate(()=>best))===JSON.stringify(times),'best is the fastest run',JSON.stringify(times));
+  ok(await p.evaluate(()=>save.unlocked===0&&!save.complete&&localStorage.getItem(SAVE_KEY)===null),'Rush Hour never touches story progress');
+  await p.reload();ok(JSON.stringify(await p.evaluate(()=>best))===JSON.stringify(times),'best times survive a reload');
+  const r=await p.evaluate(()=>{mode='rush';freshStation(0);awaitingFirstAction=false;clock=1;board();for(let f=0;f<120;f++)update(1/60);return[rushResult.record,best[0],state,pages[0]];});ok(!r[0]&&r[1]===times[0]&&r[2]==='rush-complete','a slower run does not replace the best',r.join('|'));
+  ok(await p.evaluate(()=>{action('interact');const a=stationIndex;freshStation(4);board();for(let f=0;f<120;f++)update(1/60);action('interact');return a===1&&stationIndex===0&&mode==='rush';}),'NEXT STOP moves on, and loops after station 5');await p.evaluate(b=>{best=b;persistBest();},times);
+  await p.evaluate(()=>{action('menu');action('menu');save.unlocked=3;action('new');action('interact');});ok(JSON.stringify(await p.evaluate(()=>JSON.parse(localStorage.getItem(RUSH_KEY)).best))===JSON.stringify(times)&&await p.evaluate(()=>save.unlocked===0&&mode==='story'),'New Journey clears the story, keeps best times');
+  await p.context().close();},
+
+ async 'Saves: old, damaged and blocked'(){const p=await open();const load=async(k,v)=>{await p.evaluate(([k,v])=>{localStorage.clear();localStorage.setItem(k,v);},[k,v]);await p.reload();return p.evaluate(()=>({u:save.unlocked,c:save.complete,m:save.muted,best}));};
+  let r=await load(KEY,'{"version":1,"unlocked":3,"complete":false,"muted":true}');ok(r.u===3&&r.m===true,'a v2.0.2 save still loads',JSON.stringify(r));await p.keyboard.press('Enter');ok(await p.evaluate(()=>stationIndex===3&&mode==='story'&&state==='playing'),'CONTINUE resumes at the saved station');
+  for(const bad of['','{','null','{"version":2,"unlocked":3}','{"version":1,"unlocked":9,"complete":false,"muted":false}']){r=await load(KEY,bad);ok(r.u===0,'damaged story save ignored: '+bad);}
+  for(const bad of['{','null','{"version":1}','{"version":1,"best":[-1,"x",null,1e999]}']){r=await load(KEY+'-rush',bad);ok(r.best.length===5&&r.best.every(b=>b===null),'damaged best times ignored: '+bad);}
+  const c=await browser.newContext(DESK);await c.addInitScript(()=>{Storage.prototype.getItem=Storage.prototype.setItem=()=>{throw new Error('blocked');};});const q=await c.newPage();q.on('pageerror',e=>problems.push('blocked storage: '+e.message));await q.goto(base+DIR+'/');await q.keyboard.press('h');await q.keyboard.press('Enter');ok(await st(q)==='playing','plays with storage blocked');await c.close();
+  await p.context().close();},
+
+ async 'Keyboard'(){const p=await open();const k=async(...a)=>{for(const x of a)await p.keyboard.press(x);};
+  await k('h');ok(await st(p)==='rush-menu','H opens Rush Hour');await k('ArrowRight','d');ok(await p.evaluate(()=>rushPick)===2,'right moves the choice');await k('ArrowLeft');ok(await p.evaluate(()=>rushPick)===1,'left moves the choice');await k('ArrowLeft','ArrowLeft');ok(await p.evaluate(()=>rushPick)===4,'choice wraps');await k('4');ok(await p.evaluate(()=>rushPick)===3,'number keys choose');
+  await k('Escape');ok(await st(p)==='start','Esc goes back');await k('h','Space');ok(await p.evaluate(()=>state==='playing'&&mode==='rush'&&stationIndex===3),'Space starts it');
+  await p.keyboard.down('a');await wait(p,250);const x=await p.evaluate(()=>player.x);ok(x<400,'A moves left',x);await k('p');ok(await st(p)==='paused','P pauses');await k('Escape');const y=await p.evaluate(()=>player.x);await wait(p,200);ok(await p.evaluate(()=>player.x)<y-5,'a held key keeps working after a pause');await p.keyboard.up('a');await wait(p,60);const z=await p.evaluate(()=>player.x);await wait(p,150);ok(await p.evaluate(()=>player.x)===z,'releasing stops you');
+  await k('r');ok(await p.evaluate(()=>state==='playing'&&awaitingFirstAction&&stationIndex===3),'R retries');await k('p','q');ok(await st(p)==='rush-menu','Q leaves to the station list');await k('q');ok(await st(p)==='start','Q again reaches the title');
+  await k('Enter');ok(await p.evaluate(()=>mode==='story'&&stationIndex===0&&actors.length===2),'Enter starts the story after Rush Hour');
+  ok(!await p.evaluate(()=>{const e=new KeyboardEvent('keydown',{key:'r',ctrlKey:true,cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),'Ctrl+R reaches the browser');
+  await p.focus('#mute');await k('Enter');ok(await p.evaluate(()=>save.muted&&state==='playing'),'Enter on a focused MUTE button mutes');await p.reload();ok(await p.evaluate(()=>save.muted),'mute survives a reload');
+  await p.focus('#pause');await k('Enter');ok(await st(p)==='rush-menu','Tab and Enter opens Rush Hour');await k('Enter');ok(await st(p)==='playing','the next Enter starts the station');
+  await k('p');await p.click('#action');ok(await st(p)==='rush-menu','MENU button leaves a paused run');
+  await p.context().close();},
+
+ async 'Mouse, tab switching'(){const p=await open();const at=async(x,y)=>{const r=await(await p.$('#game')).boundingBox();const v=await p.evaluate(()=>[W,H,menuShift()]);await p.mouse.click(r.x+x*r.width/v[0],r.y+(y+v[2])*r.height/v[1]);};
+  await at(350,220);ok(await st(p)==='rush-menu','clicking the Rush Hour card');await at(240,180);ok(await p.evaluate(()=>rushPick)===2,'clicking station 3 selects it');await at(240,180);ok(await p.evaluate(()=>state==='playing'&&stationIndex===2),'clicking it again starts it');
+  await p.evaluate(()=>dispatchEvent(new Event('blur')));ok(await st(p)==='paused','losing focus pauses');await p.keyboard.press('p');await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});ok(await st(p)==='paused','hiding the tab pauses');await p.context().close();
+  const q=await open();const r=await(await q.$('#game')).boundingBox();await q.mouse.click(r.x+r.width*.25,r.y+r.height*.6);ok(await q.evaluate(()=>state==='playing'&&mode==='story'),'clicking the Story card');await q.context().close();},
+
+ async 'Touch'(){for(const[name,o]of[['portrait',PHONE],['landscape',PHONE_L]]){const p=await open(o),cdp=await p.context().newCDPSession(p);const mid=async id=>{const r=await(await p.$(id)).boundingBox();return{x:r.x+r.width/2,y:r.y+r.height/2};};const t=(type,...pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts});
+   const g=await(await p.$('#game')).boundingBox(),v=await p.evaluate(()=>[W,H,menuShift()]);await p.touchscreen.tap(g.x+350*g.width/v[0],g.y+(220+v[2])*g.height/v[1]);ok(await st(p)==='rush-menu',name+': tapping the Rush Hour card');
+   await p.tap('#pause');ok(await st(p)==='start',name+': BACK');await p.tap('#pause');ok(await st(p)==='rush-menu',name+': RUSH HOUR button');
+   await t('touchStart',await mid('#right'));await t('touchEnd');ok(await p.evaluate(()=>rushPick)===1,name+': pad chooses a station');await p.tap('#action');ok(await p.evaluate(()=>state==='playing'&&mode==='rush'&&stationIndex===1),name+': GO');
+   const pos=()=>p.evaluate(()=>[player.x,player.y]);await p.evaluate(()=>{commuters=[];});
+   const L=await mid('#left'),D=await mid('#down'),a=await pos();await t('touchStart',L);await wait(p,250);const b=await pos();await t('touchMove',D);await wait(p,250);const c=await pos();ok(b[0]<a[0]-8&&Math.abs(b[1]-a[1])<1&&c[1]>b[1]+8,name+': thumb slides from LEFT to DOWN',[a,b,c].join(' / '));
+   await t('touchMove',{x:L.x,y:D.y});await wait(p,250);const d=await pos();ok(d[0]<c[0]-4&&d[1]>c[1]+4,name+': diagonal');await t('touchEnd');await wait(p,60);const e=await pos();await wait(p,150);ok(''+e===''+await pos(),name+': lifting the thumb stops you');
+   ok(await p.evaluate(()=>getComputedStyle(document.getElementById('move')).touchAction==='none'&&getComputedStyle(document.getElementById('actions')).touchAction==='manipulation'),name+': double-tap zoom off');
+   await p.context().close();}
+  const p=await open(PHONE);await p.tap('#action');await p.setViewportSize({width:750,height:342});await wait(p,80);ok(await p.evaluate(()=>state==='playing'&&H===BASE_H&&canvas.height===H),'rotating to landscape mid-game');await p.setViewportSize({width:390,height:664});await wait(p,80);ok(await p.evaluate(()=>H>BASE_H&&canvas.height===H&&VH===H-BASE_H+BASE_VH),'rotating back');await p.context().close();},
+
+ async 'Layout and text'(){const sizes=[['desktop',DESK],['small laptop',{viewport:{width:1024,height:600}}],['iPhone 13',PHONE],['iPhone 13 landscape',PHONE_L],['iPhone SE',devices['iPhone SE']],['iPhone SE landscape',devices['iPhone SE landscape']],['Pixel 7',devices['Pixel 7']],['iPad',devices['iPad (gen 7)']],['iPad landscape',devices['iPad (gen 7) landscape']]];
+  await Promise.all(sizes.map(async([name,o])=>{const p=await open(o);const r=await p.evaluate(()=>{const bad=new Set();const original=wrap;
+    window.__drawn=[];const text=drawPixelText;drawPixelText=function(s,x,y,sc,...rest){for(const ch of String(s).toUpperCase())if(!FONT[ch])bad.add('no glyph '+ch+' in '+s);const align=rest[2],w=measurePixelText(String(s),sc);if(__panel){const l=align==='right'?x-w:align==='center'?x-w/2:x;if(l<0||l+w>W)bad.add('off canvas: '+s);}return text.call(this,s,x,y,sc,...rest);};
+    let __panel=false;const op=panel,oh=hud,ot=titleScene,om=rushMenuScene;const flag=f=>function(){__panel=true;f();__panel=false;};panel=flag(op);hud=flag(oh);titleScene=flag(ot);rushMenuScene=flag(om);
+    wrap=function(s,w){const l=original(s,w);if(w===TEXT_WIDTH&&l.length>TEXT_LINES)bad.add('text cut in '+state+': '+s);return l;};
+    const layout=()=>{const vw=innerWidth,vh=innerHeight,game=canvas.getBoundingClientRect(),bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);for(const b of bs){const q=b.getBoundingClientRect();if(q.left<-1||q.top<-1||q.right>vw+1||q.bottom>vh+1)bad.add('button off screen '+b.id+' in '+state);if(q.width<44||q.height<44)bad.add('small button '+b.id);if(q.left<game.right-1&&q.right>game.left+1&&q.top<game.bottom-1&&q.bottom>game.top+1)bad.add('button over game '+b.id);const c=b.querySelector('canvas');if(c&&c.getBoundingClientRect().width>q.width)bad.add('label wider than button '+b.id+' '+b.dataset.label);}if(game.bottom>vh+1||game.right>vw+1)bad.add('game off screen');};
+    const see=()=>{render();layout();};
+    for(const done of[false,true]){save.unlocked=done?4:0;save.complete=done;best=best.map(()=>done?44.4:null);setState('start');see();for(let i=0;i<5;i++){save.unlocked=i;see();}storageOK=false;see();storageOK=true;
+     save.unlocked=2;action('new');see();action('retry');action('rush');for(let i=0;i<5;i++){rushPick=i;see();}action('menu');
+     for(const m of['story','rush'])for(let i=0;i<5;i++){const go=()=>{mode=m;freshStation(i);};go();see();awaitingFirstAction=false;see();
+       for(const n of[...station.events.map(e=>e.label+' IN TWO SECONDS. WATCH THE MARKED AREA.'),'BUMP! 12 PANIC. FIND A GAP OR TAKE THE OUTER PATH.','BUMP! 12 PANIC AND 2 SECONDS LOST.','THAT IS BAG 4. YOU NEED BAG 1 FIRST.','NOT YET. YOU STILL NEED BAG 1.','GOOD DOG. 20 LESS PANIC.','ALL FOUR BAGS! RUN FOR THE TRAIN.']){announce(n);see();}noticeTime=0;
+       for(const[x,y]of[[30,440],[770,440],[400,170],[770,170]]){player.x=x;player.y=y;updateCamera();see();}
+       action('pause');see();action('pause');clock=0;fail('The train has left. Take a breath.');see();go();fail('Panic caught up with you. Take a breath.');see();
+       go();awaitingFirstAction=false;board();see();for(let f=0;f<200;f++)update(1/60);see();
+       if(m==='story')for(const list of[station.briefing,station.giverLines,station.pickupLines,station.missingLines,station.receiverLines,...Object.values(station.optional)]){if(!list)continue;go();openDialogue('FESTIVAL HOST',list);while(state==='dialogue'){see();advanceDialogue();}}}}
+    return[...bad];});ok(!r.length,name+': text fits, buttons on screen',r.slice(0,4).join(' ;; '));await p.context().close();}));}
+ };
+ // Separate pages, so the suites run side by side.
+ const only=process.env.ONLY;await Promise.all(Object.entries(suites).filter(([n])=>!only||n.includes(only)).map(async([name,run])=>{const f=failed;try{await run();}catch(e){failed++;console.log('  FAIL '+name+' crashed: '+e.message.split('\n').slice(0,3).join(' '));}console.log((failed===f?'PASS ':'---- ')+name);}));
+ ok(!problems.length,'no page errors or outside requests',[...new Set(problems)].slice(0,5).join(' ;; '));
+ console.log(`\n${passed} passed, ${failed} failed`);await browser.close();server.close();process.exit(failed?1:0);
+})();
