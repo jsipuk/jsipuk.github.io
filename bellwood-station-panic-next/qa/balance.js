@@ -9,6 +9,7 @@ const KINDS={
  'average          ':{react:.25,hesitate:.35,slip:.06,avoid:true,dog:true},
  'clumsy           ':{react:.35,hesitate:.6,slip:.12,avoid:true,dog:true},
  'ignores crowd    ':{...base,avoid:false},
+ 'ignores, straight':{...base,react:.225,slip:.1,avoid:false,route:'line'},
  'ignores, pets dog':{...base,avoid:false,dog:true}};
 KINDS['careful         ']={...base,avoid:true,dog:true};
 (async()=>{const b=await chromium.launch(),rows=Array.from({length:5},()=>({}));const jobs=[];for(let i=0;i<5;i++)for(const k in KINDS)jobs.push([i,k]);

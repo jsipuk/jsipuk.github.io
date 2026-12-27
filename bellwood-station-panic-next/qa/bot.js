@@ -29,8 +29,8 @@ window.__bot=(()=>{
   if(!list.length)list.push({k:'door',x:DOORSPOT[0],y:DOORSPOT[1]});
   if(strategy==='marker'){const t=objectiveTarget();return [list.sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y))[0]];}
   return list;}
- // opts: strategy nearest|marker, avoid (false ignores the crowd), dog (pet it when panicking), react (seconds between decisions), hesitate (s pause after each pickup), slip (chance of a wrong turn), seed
- function run(opts={}){const o={strategy:'nearest',avoid:true,react:.1,hesitate:0,slip:0,dog:false,seed:1,limit:200,...opts};const rnd=rng(o.seed);const dt=1/60;let sticky=null,wp=null,think=0,wait=0,bumps=0,pets=0,lastInv=0,found=0,frames=0,dialogs=0,minPanic=panic,maxPanic=panic;
+ // opts: strategy nearest|marker, route diagonal|line (diagonal first then along the bag's row, or dead straight at it), avoid (false ignores the crowd), dog (pet it when panicking), react (seconds between decisions), hesitate (s pause after each pickup), slip (chance of a wrong turn), seed
+ function run(opts={}){const o={strategy:'nearest',avoid:true,react:.1,hesitate:0,slip:0,dog:false,route:'diagonal',seed:1,limit:200,...opts};const rnd=rng(o.seed);const dt=1/60;let sticky=null,lineFrom=null,wp=null,think=0,wait=0,bumps=0,pets=0,lastInv=0,found=0,frames=0,dialogs=0,minPanic=panic,maxPanic=panic;
   const press=set=>{keys.clear();set.forEach(k=>keys.add(k));};
   while(frames<o.limit*60){frames++;
    if(state==='dialogue'){dialogs++;action('interact');continue;}
@@ -45,7 +45,12 @@ window.__bot=(()=>{
     const los=(x,y)=>{const n=Math.ceil(Math.hypot(x-player.x,y-player.y)/3);for(let k=1;k<=n;k++)if(!passable(player.x+(x-player.x)*k/n,player.y+(y-player.y)*k/n))return false;return true;};
     let i=0;while(i<pp.length-1&&(Math.hypot(pp[i][0]-player.x,pp[i][1]-player.y)<9))i++;let far=i;for(let k=i;k<Math.min(pp.length,i+4);k++)if(los(...pp[k]))far=k;wp=pp[far];const dx=wp[0]-player.x,dy=wp[1]-player.y,s=[];
     // Approach the door from directly underneath.
-    if(Math.abs(dx)>2.5)s.push(dx>0?'d':'a');if(Math.abs(dy)>2.5)s.push(dy>0?'s':'w');if(!s.length)s.push('w');
+    // People cut across open floor differently. With clear sight of the goal, follow the chosen route shape.
+    let tx=dx,ty=dy;if(o.route!=='diagonal'){const last=pp[pp.length-1],lx=last[0]-player.x,ly=last[1]-player.y;const clear=(x,y)=>{const n=Math.ceil(Math.hypot(x,y)/4);for(let k=1;k<=n;k++)if(!passable(player.x+x*k/n,player.y+y*k/n))return false;return true;};
+     if(clear(lx,ly)&&!o.avoid){const ax=Math.abs(lx),ay=Math.abs(ly);
+      if(o.route==='line'){// pick the 8-way key set that keeps closest to the straight line drawn when this goal was chosen
+       if(!lineFrom||lineFrom.key!==sticky)lineFrom={key:sticky,x:player.x,y:player.y};const ex=last[0]-lineFrom.x,ey=last[1]-lineFrom.y,L=Math.hypot(ex,ey)||1;let bestS=null,bestE=1e9;for(const vx of[-1,0,1])for(const vy of[-1,0,1]){if(!vx&&!vy)continue;const m=Math.hypot(vx,vy),qx=player.x+vx/m*84*o.react,qy=player.y+vy/m*84*o.react;const off=Math.abs((qx-lineFrom.x)*ey-(qy-lineFrom.y)*ex)/L,left=Math.hypot(last[0]-qx,last[1]-qy);const e=off*1.2+left;if(e<bestE){bestE=e;bestS=[vx,vy];}}tx=bestS[0]*99;ty=bestS[1]*99;if(ax<6)tx=0;if(ay<6)ty=0;}}}
+    if(Math.abs(tx)>2.5)s.push(tx>0?'d':'a');if(Math.abs(ty)>2.5)s.push(ty>0?'s':'w');if(!s.length)s.push('w');
     if(o.slip&&rnd()<o.slip){s.length=0;s.push('wasd'[Math.floor(rnd()*4)]);}
     press(s);}
    update(dt);if(invulnerable>lastInv+.5)bumps++;lastInv=invulnerable;maxPanic=Math.max(maxPanic,panic);const f=bags.filter(b=>b.found).length;if(f>found){found=f;wait=o.hesitate*(.4+1.2*rnd());think=0;}
