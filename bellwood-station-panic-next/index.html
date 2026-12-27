@@ -5,7 +5,7 @@
 <meta name="description" content="Five stations, four suitcases, one festival. A tiny pixel-art train adventure, with a Rush Hour mode for best times.">
 <title>Bellwood Station Panic v2.1.0 - A Five-Station Journey</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071f27;color:#fff0b9}body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#shell{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr) 48px;gap:4px;padding:4px}#stage{min-width:0;min-height:0;display:grid;place-items:center}canvas{display:block;image-rendering:pixelated}#game{outline:none;box-shadow:0 4px 30px #0008;touch-action:none}button{appearance:none;border:2px solid #fff0b9;border-radius:5px;background:#14505a;min-height:44px;min-width:44px;padding:8px;display:grid;place-items:center;touch-action:none;color:#fff0b9;user-select:none;-webkit-user-select:none}button canvas{pointer-events:none;max-width:100%}button:active,button.held{background:#805528}button:focus-visible{outline:3px solid #ffc94f;outline-offset:2px}button:disabled{opacity:.4}#actions{display:flex;justify-content:center;gap:6px}#actions button{width:128px}#move{display:none}body.touch #shell{grid-template-columns:144px minmax(0,1fr) 132px;grid-template-rows:minmax(0,1fr)}body.touch #stage{grid-column:2;grid-row:1}body.touch #move{display:grid;place-items:center;grid-column:1;grid-row:1;touch-action:none}#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}#up{grid-area:1/2}#left{grid-area:2/1}#right{grid-area:2/3}#down{grid-area:3/2}body.touch #actions{grid-column:3;grid-row:1;flex-direction:column;align-items:center;justify-content:center}body.touch #actions button{width:128px;min-height:48px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071f27;color:#fff0b9}body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#shell{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 48px;gap:4px;padding:4px}#stage{min-width:0;min-height:0;display:grid;place-items:center}canvas{display:block;image-rendering:pixelated}#game{outline:none;box-shadow:0 4px 30px #0008;touch-action:none}button{appearance:none;border:2px solid #fff0b9;border-radius:5px;background:#14505a;min-height:44px;min-width:44px;padding:8px;display:grid;place-items:center;touch-action:none;color:#fff0b9;user-select:none;-webkit-user-select:none}button canvas{pointer-events:none;max-width:100%}button:active,button.held{background:#805528}button:focus-visible{outline:3px solid #ffc94f;outline-offset:2px}button:disabled{opacity:.4}#actions{display:flex;justify-content:center;gap:6px}#actions button{flex:0 1 128px;min-width:0;width:128px}#move{display:none}body.touch #shell{grid-template-columns:144px minmax(0,1fr) 132px;grid-template-rows:minmax(0,1fr)}body.touch #stage{grid-column:2;grid-row:1}body.touch #move{display:grid;place-items:center;grid-column:1;grid-row:1;touch-action:none}#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}#up{grid-area:1/2}#left{grid-area:2/1}#right{grid-area:2/3}#down{grid-area:3/2}body.touch #actions{grid-column:3;grid-row:1;flex-direction:column;align-items:center;justify-content:center}body.touch #actions button{width:128px;min-height:48px}
 @media(orientation:portrait){body.touch #shell{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 150px}body.touch #stage{grid-column:1/-1;grid-row:1}body.touch #move{grid-column:1;grid-row:2}body.touch #actions{grid-column:2;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:4px}body.touch #actions button{width:100%;min-width:0;height:64px;padding:4px}body:not(.touch) #actions button{width:23%;min-width:0;padding:4px}}
 /* Disable double-tap zoom even over disabled controls and gaps; keep pinch zoom available. */
 html,body,#shell,#stage,#actions{touch-action:manipulation}
@@ -20,7 +20,8 @@ html,body,#shell,#stage,#actions{touch-action:manipulation}
 'use strict';
 // RENDERING PRIMITIVES: native resolution and embedded font keep this file asset-free.
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const touchMode=matchMedia('(any-pointer: coarse), (max-width: 900px)').matches||navigator.maxTouchPoints>0;
+// Touch controls depend on the device, never the window width: a narrow desktop window still has a keyboard.
+const touchMode=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const VERSION='V2.1.0';
 // BASE_H is the smallest canvas. Phones held upright get a taller world view, set in resize().
 const W=480,BASE_H=touchMode?440:360,HUD=44,BASE_VH=236;let H=BASE_H,VH=BASE_VH;
@@ -197,19 +198,16 @@ const STATIONS=[
   optional:{traveller:['You made it! My brother loved the postcard. Thank you for bringing a little piece of home.'],host:['The square is ready. Your last shuttle leaves through the open doorway.'],conductor:['One last departure, old friend. The dog and I saved you a seat.']}}
 ];
 // RUSH HOUR DATA: the same five maps, bags in a fixed order, a busier platform. order lists indexes into the station's bags.
-// speed is the base commuter speed (v1's 32-51, scaled to this larger map). Bumps also take BUMP_SECONDS off the clock.
-const RUSH_PATROLS=[...PATROLS,
- {x:560,y:385,axis:'x',min:60,max:740,dir:-1},
- {x:120,y:300,axis:'y',min:172,max:430,dir:1},
- {x:300,y:432,axis:'x',min:140,max:760,dir:1}
-];
-const BUMP_SECONDS=2;
+// lanes: [axis, fixed position, min, max, start, direction]. They follow the lines between the bags, so walking straight
+// at the next bag meets someone coming the other way, and stepping aside gets you past. qa/balance.js checks that.
+// speed is the base commuter speed. Bumps also take BUMP_SECONDS off the clock.
+const BUMP_SECONDS=4;
 const RUSH=[
- {time:35,panic:30,rise:1,bump:12,speed:37,patrols:[0,1,2,4],order:[2,0,1,3]},
- {time:32,panic:32,rise:1.1,bump:12,speed:44,patrols:[0,2,3,4,5],order:[0,1,2,3]},
- {time:40,panic:30,rise:1.1,bump:12,speed:48,patrols:[0,1,2,4,5,6],order:[1,2,0,3]},
- {time:44,panic:28,rise:1.1,bump:12,speed:52,patrols:[0,1,2,3,4,6,7],order:[0,3,1,2]},
- {time:46,panic:28,rise:1.1,bump:12,speed:56,patrols:[0,1,2,3,4,5,6,7],order:[3,1,2,0]}
+ {time:35,panic:40,rise:1.3,bump:18,speed:37,order:[2,0,1,3],lanes:[['x',188,100,450,110,1],['y',168,212,350,340,-1],['x',395,205,700,690,-1],['y',731,195,365,200,1],['x',206,80,520,90,1]]},
+ {time:35,panic:43,rise:1.3,bump:18,speed:44,order:[0,1,2,3],lanes:[['x',194,105,450,110,1],['y',190,215,385,380,-1],['x',352,100,700,490,-1],['y',570,165,425,410,-1],['y',735,190,360,200,1]]},
+ {time:43,panic:38,rise:1.3,bump:18,speed:48,order:[1,2,0,3],lanes:[['x',190,110,440,120,1],['x',408,220,700,600,-1],['y',185,200,385,380,-1],['y',570,165,425,410,-1],['x',345,100,700,200,1],['y',733,190,375,200,1]]},
+ {time:46,panic:36,rise:1.3,bump:18,speed:52,order:[0,3,1,2],lanes:[['x',186,100,445,110,1],['x',406,225,700,240,1],['x',396,225,700,690,-1],['y',570,205,425,410,-1],['y',345,175,425,190,1],['x',208,515,700,690,-1],['y',735,190,375,200,1]]},
+ {time:52,panic:40,rise:1.35,bump:18,speed:56,order:[3,1,2,0],lanes:[['x',190,105,455,110,1],['x',418,230,700,240,1],['x',408,230,700,690,-1],['y',570,205,425,410,-1],['y',345,175,425,190,1],['x',188,525,690,680,-1],['y',735,190,375,200,1],['x',240,340,700,350,1]]}
 ];
 // Stable map geometry: an open southern bypass and side corridors surround the obstacles.
 const DOOR={x:714,y:128,w:30,h:26},THRESHOLD={x:720,y:143,w:18,h:9};
@@ -225,8 +223,13 @@ try{const stored=JSON.parse(localStorage.getItem(SAVE_KEY));if(stored&&stored.ve
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch{storageOK=false;}}
 // Rush Hour best times live under their own key, so story saves keep their v2.0 format and New Journey never clears them.
 const RUSH_KEY=SAVE_KEY+'-rush';let best=STATIONS.map(()=>null);
-try{const stored=JSON.parse(localStorage.getItem(RUSH_KEY));if(stored&&stored.version===1&&Array.isArray(stored.best))best=best.map((_,i)=>Number.isFinite(stored.best[i])&&stored.best[i]>0?stored.best[i]:null);}catch{}
-function persistBest(){try{localStorage.setItem(RUSH_KEY,JSON.stringify({version:1,best}));}catch{storageOK=false;}}
+// Another tab may have saved since we last looked, so merge the faster time per station before showing or writing.
+function syncBest(){try{const stored=JSON.parse(localStorage.getItem(RUSH_KEY));if(stored&&stored.version===1&&Array.isArray(stored.best))best=best.map((mine,i)=>{const theirs=stored.best[i];return Number.isFinite(theirs)&&theirs>0&&(mine===null||theirs<mine)?theirs:mine;});}catch{}}
+function persistBest(){syncBest();try{localStorage.setItem(RUSH_KEY,JSON.stringify({version:1,best}));}catch{storageOK=false;}}
+syncBest();
+// Browsers pass saves between tabs a moment late, so two near-simultaneous saves can cross. If a list arrives without our
+// faster time, save the merged list again. Times only ever go down, so the tabs settle.
+addEventListener('storage',e=>{if(e.key!==RUSH_KEY||!e.newValue)return;syncBest();let theirs=[];try{theirs=JSON.parse(e.newValue).best||[];}catch{}if(best.some((b,i)=>b!==null&&b!==theirs[i]))persistBest();});
 // AUDIO: created only from a user gesture, no audio files or network requests.
 let audio=null;
 function unlockAudio(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!audio&&Audio)audio=new Audio();if(audio?.state==='suspended')audio.resume().catch(()=>{});}catch{}}
@@ -235,12 +238,13 @@ function clearInput(){keys.clear();pointers.clear();document.querySelectorAll('.
 // Held keys survive dialogue and pauses. Anything that needs a fresh press calls clearInput() itself.
 function setState(next){player.moving=false;state=next;syncControls();}
 const rush=()=>RUSH[stationIndex],nextBag=()=>bags.find(b=>!b.found),runTime=()=>rush().time-clock,seconds=n=>n.toFixed(1);
-function freshStation(index){
- clearInput();stationIndex=index;station=STATIONS[index];const run=mode==='rush'?RUSH[index]:null;clock=run?run.time:station.time;panic=run?run.panic:25;elapsed=0;rushResult=null;anim=0;departureAnim=0;
+// Retry passes keepHeld, so a held arrow or thumb carries straight on. A new station waits for a fresh press.
+function freshStation(index,keepHeld=false){
+ if(!keepHeld)clearInput();stationIndex=index;station=STATIONS[index];const run=mode==='rush'?RUSH[index]:null;clock=run?run.time:station.time;panic=run?run.panic:25;elapsed=0;rushResult=null;anim=0;departureAnim=0;
  player.x=station.spawn[0];player.y=station.spawn[1];player.facing='up';
  bags=station.bags.map(([x,y],i)=>({x,y,found:false,color:[C.brown,C.green,C.red,'#17698d'][i]}));if(run)bags=run.order.map((from,i)=>({...bags[from],number:i+1}));
  actors=station.npcs.filter(n=>!run||n[0]==='dog').map(([id,name,x,y,coat])=>({id,name,x,y,coat,facing:'down'}));
- commuters=(run?run.patrols:station.patrols).map((i,j)=>({...RUSH_PATROLS[i],...(run?{speed:run.speed*(.9+j%4*.07)}:{}),id:'commuter'+j,coat:[C.green,C.pink,'#738cad'][j%3],facing:'down'}));
+ commuters=(run?run.lanes.map(([axis,at,min,max,from,dir],j)=>({axis,min,max,dir,x:axis==='x'?from:at,y:axis==='x'?at:from,speed:run.speed*(.9+j%4*.07)})):station.patrols.map(i=>PATROLS[i])).map((n,j)=>({...n,id:'commuter'+j,coat:[C.green,C.pink,'#738cad'][j%3],facing:'down'}));
  events=station.events.map(e=>({...e,next:e.first,phase:'idle',end:0}));waves=[];
  // A lane can clip this station's furniture (Hillcrest's bench did): step down until the commuter can walk.
  for(const n of commuters)for(let i=0;i<12&&!passable(n.x,n.y);i++)n.y++;
@@ -271,9 +275,9 @@ function rect(data){return{x:data[0],y:data[1],w:data[2],h:data[3]};}
 function passable(x,y){if(x<24||x>776||y>446)return false;if(y<158&&!(x>=DOOR.x+6&&x<=DOOR.x+DOOR.w-6&&y>=147))return false;const f=rectFeet(x,y);if(station.solids.some(r=>overlap(f,rect(r))))return false;if(events.some(e=>e.type==='trolley'&&e.phase==='active'&&overlap(f,rect(e.rect))))return false;return true;}
 function move(dx,dy){if(passable(player.x+dx,player.y))player.x+=dx;if(passable(player.x,player.y+dy))player.y+=dy;}
 function held(k){return keys.has(k)||[...pointers.values()].some(v=>v.includes(k));}
-function fail(reason){clearInput();departureAnim=0;speaker='YOU';pages=[reason+(touchMode?' Tap RETRY to try again. ':' Press SPACE or R to try this station again. ')+(mode==='rush'?'Your best times are safe.':'Your earlier stops are safe.')];pageIndex=0;setState('failed');}
-function board(){clearInput();departureAnim=0;sound('whistle');
- if(mode==='rush'){const time=Math.round(runTime()*10)/10,previous=best[stationIndex];rushResult={time,previous,record:previous===null||time<previous};if(rushResult.record){best[stationIndex]=time;persistBest();}}
+function fail(reason){departureAnim=0;speaker='YOU';pages=[reason+(touchMode?' Tap RETRY to try again. ':' Press SPACE or R to try this station again. ')+(mode==='rush'?'Your best times are safe.':'Your earlier stops are safe.')];pageIndex=0;setState('failed');}
+function board(){departureAnim=0;sound('whistle');
+ if(mode==='rush'){syncBest();const time=Math.round(runTime()*10)/10,previous=best[stationIndex];rushResult={time,previous,record:previous===null||time<previous};if(rushResult.record){best[stationIndex]=time;persistBest();}}
  setState('departing');}
 function completeRush(){const r=rushResult;speaker='CONDUCTOR';pages=[station.name+' in '+seconds(r.time)+' seconds. '+(r.previous===null?'That is your first time here. Can you beat it?':r.record?'You beat '+seconds(r.previous)+'.':r.time===r.previous?'That equals your best.':'Your best is '+seconds(r.previous)+'.')];if(r.record)sound('record');setState('rush-complete');}
 function completeStation(){if(mode==='rush'){completeRush();return;}save.unlocked=Math.max(save.unlocked,Math.min(4,stationIndex+1));if(stationIndex===4)save.complete=true;persist();speaker='CONDUCTOR';pages=[stationIndex===4?'You made it. Mira, the porter, the host, and one very good dog are waiting beneath the lanterns. Thank you for making the journey.':'Departure caught! '+Math.ceil(clock)+' seconds to spare. Next stop: '+STATIONS[stationIndex+1].name+'.'];pageIndex=0;setState(stationIndex===4?'journey-complete':'station-complete');}
@@ -308,11 +312,11 @@ function update(dt){
 function updateCamera(){camera.x=Math.round(Math.max(0,Math.min(WORLD.w-W,player.x-W/2)));camera.y=Math.round(Math.max(0,Math.min(WORLD.h-VH,player.y-VH*viewRatio)));}
 // INPUT / STATE TRANSITIONS: every UI action has the same keyboard and touch path.
 function action(kind){unlockAudio();if(kind==='mute'){save.muted=!save.muted;persist();syncControls();return;}
- if(kind==='rush'){if(state==='start'){mode='rush';setState('rush-menu');}return;}
- if(kind==='menu'){if(state==='rush-menu'||(mode==='story'&&['paused','failed','station-complete'].includes(state))){mode='story';setState('start');}else if(['paused','failed','rush-complete'].includes(state)){rushPick=stationIndex;setState('rush-menu');}clearInput();return;}
+ if(kind==='rush'){if(state==='start'){mode='rush';syncBest();setState('rush-menu');}return;}
+ if(kind==='menu'){if(state==='rush-menu'||(mode==='story'&&['paused','failed','station-complete'].includes(state))){mode='story';setState('start');}else if(['paused','failed','rush-complete'].includes(state)){rushPick=stationIndex;syncBest();setState('rush-menu');}clearInput();return;}
  if(kind==='pause'){if(state==='paused')setState(previousState);else if(['rush-menu','failed','station-complete','rush-complete'].includes(state))action('menu');else if(state==='confirm-new')setState(previousState);else if(['playing','dialogue','briefing'].includes(state)){previousState=state;setState('paused');}return;}
  if(kind==='new'){mode='story';if(save.unlocked>0||save.complete){previousState=state;setState('confirm-new');}else{save.unlocked=0;save.complete=false;freshStation(0);}return;}
- if(kind==='retry'){if(state==='confirm-new'){setState(previousState);return;}if(state==='rush-menu'){pickStation(rushPick+1);return;}if(state==='start'||state==='journey-complete'){action('new');return;}if(state!=='departing')freshStation(stationIndex);return;}
+ if(kind==='retry'){if(state==='confirm-new'){setState(previousState);return;}if(state==='rush-menu'){pickStation(rushPick+1);return;}if(state==='start'||state==='journey-complete'){action('new');return;}if(state!=='departing')freshStation(stationIndex,true);return;}
  if(kind!=='interact')return;
  if(state==='confirm-new'){save.unlocked=0;save.complete=false;persist();freshStation(0);}
  else if(state==='start'){mode='story';freshStation(save.unlocked);}
@@ -321,7 +325,7 @@ function action(kind){unlockAudio();if(kind==='mute'){save.muted=!save.muted;per
  else if(state==='briefing'||state==='dialogue')advanceDialogue();
  else if(state==='playing')interact();
  else if(state==='paused')setState(previousState);
- else if(state==='failed')freshStation(stationIndex);
+ else if(state==='failed')freshStation(stationIndex,true);
  else if(state==='station-complete')freshStation(stationIndex+1);
  else if(state==='journey-complete')setState('start');syncControls();
 }
@@ -343,9 +347,9 @@ function label(button,text){if(button.dataset.label===text)return;button.dataset
 function syncControls(){
  const $=id=>document.getElementById(id),t=state==='playing'?target():null,more=pageIndex<pages.length-1;
  document.querySelectorAll('[data-direction]').forEach(b=>{b.disabled=state!=='playing'&&!(state==='rush-menu'&&'ad'.includes(b.dataset.direction));});
- const main={start:save.unlocked>0?'CONTINUE':'START',briefing:more?'NEXT':'BEGIN',dialogue:more?'NEXT':'CLOSE',paused:'MENU',departing:'BOARDING',failed:'RETRY','station-complete':'CONTINUE','journey-complete':'MENU','confirm-new':'YES, NEW','rush-menu':'GO','rush-complete':'NEXT STOP'}[state];
+ const main={start:save.unlocked>0?'CONTINUE':'START',briefing:more?'NEXT':'BEGIN',dialogue:more?'NEXT':'CLOSE',paused:'MENU',departing:'BOARDING',failed:'INTERACT','station-complete':'CONTINUE','journey-complete':'MENU','confirm-new':'YES, NEW','rush-menu':'GO','rush-complete':'NEXT STOP'}[state];
  label($('action'),main||(t?.id==='dog'?(dogCooldown>0?'REST':'PET'):t?.id==='item'?'PICK UP':t?'TALK':'INTERACT'));
- $('action').disabled=state==='departing'||(state==='playing'&&!t);
+ $('action').disabled=state==='departing'||state==='failed'||(state==='playing'&&!t);
  label($('pause'),{start:'RUSH HOUR',paused:'RESUME','rush-menu':'BACK',failed:'MENU','station-complete':'MENU','rush-complete':'STATIONS'}[state]||'PAUSE');
  $('pause').disabled=['departing','journey-complete','confirm-new'].includes(state);
  label($('retry'),{start:'NEW JOURNEY','journey-complete':'NEW JOURNEY','confirm-new':'CANCEL','rush-menu':'PICK NEXT','rush-complete':'AGAIN'}[state]||'RETRY');
@@ -437,13 +441,13 @@ function hud(){box(2,2,476,40,C.cream,C.ink);
  drawPixelText('BAGS '+bags.filter(b=>b.found).length+'/'+bags.length,10,9,2,C.cream);drawPixelText('TRAIN '+Math.ceil(clock),143,9,2,clock<(mode==='rush'?10:15)?C.pink:C.cream);drawPixelText('PANIC',282,9,1,C.cream);box(318,7,91,14,C.cream,C.navy);px(321,10,85*panic/100,8,panic>75?C.red:C.gold);drawPixelText(Math.ceil(panic)+'%',466,10,1,C.cream,null,'right');drawPixelText((mode==='rush'?'RUSH HOUR ':'')+(stationIndex+1)+'/'+STATIONS.length+' '+station.name,10,29,1,C.gold);}
 function panel(){ctx.save();ctx.translate(0,VH-BASE_VH);box(2,282,476,BASE_H-284,C.cream,C.ink);box(7,287,466,BASE_H-294,C.ink,C.cream2);const talking=['briefing','dialogue'].includes(state);let title=talking?speaker:'YOU',message=noticeTime>0?notice:mode==='rush'?(nextBag()?'Follow the gold marker. Dodge the crowd. Pet the dog if panic climbs.':'All aboard! Walk UP into the open train door.'):'Collect four suitcases and finish the station errand. The gold marker points to your next objective.';
  if(state==='playing'&&awaitingFirstAction){title='READY TO GO';message=touchMode?'Hold an arrow to move. Collect four bags. Follow TASK for your errand. The clock starts when you move.':'WASD or arrows move. Collect four bags. Follow TASK for your errand. The clock starts when you move.';}
- if(mode==='rush'&&state==='playing'&&awaitingFirstAction)message='Bags 1 to 4 in order, then the train. A bump costs '+BUMP_SECONDS+' seconds. The clock starts when you move.';
+ if(mode==='rush'&&state==='playing'&&awaitingFirstAction)message='Bags 1 to 4 in order, then the train. A bump costs '+BUMP_SECONDS+' seconds and '+rush().bump+' panic. The clock starts when you move.';
  if(talking)message=pages[pageIndex];
  if(state==='paused'){title='PAUSED';message=touchMode?'Tap RESUME to carry on. MENU leaves this station.':'SPACE or P carries on. R restarts this station. Q leaves for the menu.';}
  if(state==='failed'){title=clock<=0?'MISSED DEPARTURE':'TOO MUCH PANIC';message=pages[0];}
  if(state==='station-complete'){title='TRAIN CAUGHT';message=pages[0];}
  if(state==='rush-complete'){title=rushResult.record?'NEW BEST TIME':'TRAIN CAUGHT';message=pages[0];}
- if(state==='rush-menu'){const run=RUSH[rushPick],record=best[rushPick];title=STATIONS[rushPick].name;message=run.time+' seconds. '+run.patrols.length+' commuters. '+(record===null?'No best time yet.':'Best '+seconds(record)+'.')+(touchMode?' Tap GO to start.':' Bags 1 to 4 in order, then the train. LEFT and RIGHT choose a station. SPACE starts. ESC goes back.');}
+ if(state==='rush-menu'){const run=RUSH[rushPick],record=best[rushPick];title=STATIONS[rushPick].name;message=run.time+' seconds. '+run.lanes.length+' commuters. '+(record===null?'No best time yet.':'Best '+seconds(record)+'.')+(touchMode?' Tap GO to start.':' Bags 1 to 4 in order, then the train. LEFT and RIGHT choose a station. SPACE starts. ESC goes back.');}
  if(state==='journey-complete'){title='YOU MADE IT';message=pages[0];}
  if(state==='departing'){title='CONDUCTOR';message='Doors closing. Next stop, another little adventure.';}
  if(state==='start'){title='FIVE STATIONS. ONE FESTIVAL.';message='SPACE plays the story: four bags and an errand at each stop. H opens Rush Hour: numbered bags against the clock. '+(storageOK?'Progress saves on this device.':'Saving is unavailable here, but you can still play.');}
@@ -455,7 +459,7 @@ function panel(){ctx.save();ctx.translate(0,VH-BASE_VH);box(2,282,476,BASE_H-284
 function menuBackdrop(){px(0,44,480,VH,'#314c59');for(let y=44;y<44+VH;y+=8)px(0,y,480,4,'#385460');for(let x=25;x<480;x+=45){px(x,48,1,14,C.ink);box(x-6,58,14,20,C.brown,x%2?C.gold:C.pink);}}
 function titleScene(){
  menuBackdrop();ctx.save();ctx.translate(0,menuShift());
- drawPixelText('BELLWOOD',242,90,4,C.cream,null,'center');drawPixelText('STATION PANIC',241,125,2,C.gold,null,'center');drawPixelText('A FIVE-STATION JOURNEY - '+VERSION+(SAVE_KEY.endsWith('-next')?' TEST COPY':''),240,149,1,C.cream,null,'center');
+ drawPixelText('BELLWOOD',242,90,4,C.cream,null,'center');drawPixelText('STATION PANIC',241,125,2,C.gold,null,'center');drawPixelText('A FIVE-STATION JOURNEY - '+VERSION+(SAVE_KEY.endsWith('-next')?' TEST COPY 2':''),240,149,1,C.cream,null,'center');
  const card=([x,y,w,h],title,lines,fill,ink)=>{box(x,y,w,h,C.ink,fill);px(x+4,y+4,w-8,24,C.ink);drawPixelText(title,x+w/2+1,y+9,2,ink,null,'center');lines.forEach(([text,dy,scale])=>drawPixelText(text,x+w/2,y+dy,scale,C.cream,null,'center'));};
  card(CARDS.story,'STORY',[[save.complete?'FESTIVAL REACHED':save.unlocked?'NEXT STOP '+STATIONS[save.unlocked].name:'YOUR TRAIN IS WAITING',69,1],[touchMode?'TAP TO PLAY':'SPACE TO PLAY',84,touchMode?2:1]],'#3f6a62',C.cream);
  const [sx,sy]=CARDS.story,gap=212/STATIONS.length;STATIONS.forEach((_,i)=>{box(sx+7+i*gap,sy+35,gap-6,26,C.ink,i<=save.unlocked?'#6b997b':'#49616a');drawPixelText(i+1,sx+5+(i+.5)*gap,sy+41,2,C.cream,null,'center');});

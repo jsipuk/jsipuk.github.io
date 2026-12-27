@@ -40,7 +40,7 @@ const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L
     keys.clear();player.x=729;player.y=160;keys.add('w');for(let f=0;f<30;f++)update(1/60);res.push(state,notice);keys.clear();
     for(const b of bags){player.x=b.x;player.y=b.y;update(1/60);res.push(b.found);}res.push(objective());return res;},i);
    ok(r[0]==='dog'&&r[1]==='1234','rush '+(i+1)+': dog only, bags numbered 1 to 4',r.slice(0,2).join('|'));ok(r[2]===false&&/BAG 4.*BAG 1 FIRST/.test(r[3]),'rush '+(i+1)+': bag 4 refused first, and says why',r[3]);ok(r[4]==='playing'&&/BAG 1/.test(r[5]),'rush '+(i+1)+': door refuses, no dialogue',r[4]+'|'+r[5]);ok(r.slice(6,10).every(Boolean)&&/TRAIN/.test(r[10]),'rush '+(i+1)+': bags collect in order');}
-  const bump=await p.evaluate(()=>{freshStation(0);awaitingFirstAction=false;commuters=[{x:player.x,y:player.y,axis:'x',min:0,max:800,dir:1,speed:0}];const c=clock,q=panic;update(1/60);return[c-clock,panic-q,notice];});ok(Math.abs(bump[0]-2)<.05&&Math.abs(bump[1]-12)<.05,'bump costs 2 seconds and 12 panic',bump.join('|'));
+  const bump=await p.evaluate(()=>{freshStation(0);awaitingFirstAction=false;commuters=[{x:player.x,y:player.y,axis:'x',min:0,max:800,dir:1,speed:0}];const c=clock,q=panic;update(1/60);return[c-clock,panic-q,notice];});ok(Math.abs(bump[0]-4)<.05&&Math.abs(bump[1]-18)<.05&&/18 PANIC AND 4 SECONDS/.test(bump[2]),'bump costs 4 seconds and 18 panic, and the notice says so',bump.join('|'));
   const dog=await p.evaluate(()=>{freshStation(0);awaitingFirstAction=false;const d=actors[0];player.x=d.x;player.y=d.y;panic=60;action('interact');const a=[state,panic,notice];action('interact');return[...a,panic,notice];});ok(dog[0]==='playing'&&dog[1]===40&&dog[3]===40,'dog calms you without dialogue, with a cooldown',dog.join('|'));
   ok(await p.evaluate(()=>{freshStation(0);const c=clock;for(let f=0;f<120;f++)update(1/60);return clock===c;}),'clock waits for the first move');
   ok(await p.evaluate(()=>{const o=[];for(let i=0;i<5;i++){freshStation(i);commuters.forEach(n=>{if(!passable(n.x,n.y))o.push(i);if(Math.hypot(n.x-player.x,n.y-player.y)<40)o.push('near'+i);});}return !o.length;}),'no commuter starts stuck or on top of the player');
@@ -66,7 +66,7 @@ const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L
  async 'Keyboard'(){const p=await open();const k=async(...a)=>{for(const x of a)await p.keyboard.press(x);};
   await k('h');ok(await st(p)==='rush-menu','H opens Rush Hour');await k('ArrowRight','d');ok(await p.evaluate(()=>rushPick)===2,'right moves the choice');await k('ArrowLeft');ok(await p.evaluate(()=>rushPick)===1,'left moves the choice');await k('ArrowLeft','ArrowLeft');ok(await p.evaluate(()=>rushPick)===4,'choice wraps');await k('4');ok(await p.evaluate(()=>rushPick)===3,'number keys choose');
   await k('Escape');ok(await st(p)==='start','Esc goes back');await k('h','Space');ok(await p.evaluate(()=>state==='playing'&&mode==='rush'&&stationIndex===3),'Space starts it');
-  await p.keyboard.down('a');await wait(p,250);const x=await p.evaluate(()=>player.x);ok(x<400,'A moves left',x);await k('p');ok(await st(p)==='paused','P pauses');await k('Escape');const y=await p.evaluate(()=>player.x);await wait(p,200);ok(await p.evaluate(()=>player.x)<y-5,'a held key keeps working after a pause');await p.keyboard.up('a');await wait(p,60);const z=await p.evaluate(()=>player.x);await wait(p,150);ok(await p.evaluate(()=>player.x)===z,'releasing stops you');
+  await p.keyboard.down('a');await wait(p,250);const x=await p.evaluate(()=>player.x);ok(x<400,'A moves left',x);await k('p');ok(await st(p)==='paused','P pauses');await k('Escape');const y=await p.evaluate(()=>player.x);ok(await p.waitForFunction(y=>player.x<y-5,y,{timeout:4000,polling:30}).then(()=>true,()=>false),'a held key keeps working after a pause');await p.keyboard.up('a');await wait(p,60);const z=await p.evaluate(()=>player.x);await wait(p,150);ok(await p.evaluate(()=>player.x)===z,'releasing stops you');
   await k('r');ok(await p.evaluate(()=>state==='playing'&&awaitingFirstAction&&stationIndex===3),'R retries');await k('p','q');ok(await st(p)==='rush-menu','Q leaves to the station list');await k('q');ok(await st(p)==='start','Q again reaches the title');
   await k('Enter');ok(await p.evaluate(()=>mode==='story'&&stationIndex===0&&actors.length===2),'Enter starts the story after Rush Hour');
   ok(!await p.evaluate(()=>{const e=new KeyboardEvent('keydown',{key:'r',ctrlKey:true,cancelable:true});dispatchEvent(e);return e.defaultPrevented;}),'Ctrl+R reaches the browser');
@@ -91,7 +91,41 @@ const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L
    await p.context().close();}
   const p=await open(PHONE);await p.tap('#action');await p.setViewportSize({width:750,height:342});await wait(p,80);ok(await p.evaluate(()=>state==='playing'&&H===BASE_H&&canvas.height===H),'rotating to landscape mid-game');await p.setViewportSize({width:390,height:664});await wait(p,80);ok(await p.evaluate(()=>H>BASE_H&&canvas.height===H&&VH===H-BASE_H+BASE_VH),'rotating back');await p.context().close();},
 
- async 'Layout and text'(){const sizes=[['desktop',DESK],['small laptop',{viewport:{width:1024,height:600}}],['iPhone 13',PHONE],['iPhone 13 landscape',PHONE_L],['iPhone SE',devices['iPhone SE']],['iPhone SE landscape',devices['iPhone SE landscape']],['Pixel 7',devices['Pixel 7']],['iPad',devices['iPad (gen 7)']],['iPad landscape',devices['iPad (gen 7) landscape']]];
+ async 'Rush Hour: dodging matters'(){await Promise.all([0,1,2,3,4].map(async i=>{const p=await open();const r=await p.evaluate(i=>{const wins=o=>{let w=0;for(let s=1;s<=20;s++){mode='rush';freshStation(i);if(__bot.run({react:.15,hesitate:.2,slip:.02,...o,seed:s*104729+i}).ok)w++;}return w;};return[wins({avoid:true,dog:true}),wins({avoid:false})];},i);ok(r[0]>=17,`rush ${i+1}: careful play wins`,r[0]+'/20');ok(r[1]<=8,`rush ${i+1}: ignoring the crowd usually loses`,r[1]+'/20 won');await p.context().close();}));},
+
+ async 'Retry keeps held input, one RETRY button'(){const p=await open();
+  // Wait for the condition itself, so a slow machine cannot cause a false failure.
+  const until=(q,f)=>q.waitForFunction(f,null,{timeout:4000,polling:30}).then(()=>true,()=>false);
+  const moved=q=>until(q,()=>state==='playing'&&!awaitingFirstAction&&player.x<395),out=q=>until(q,()=>state==='failed'&&document.getElementById('pause').dataset.label==='MENU');
+  for(const m of['rush','story']){await p.evaluate(m=>{mode=m;freshStation(0);},m);await p.keyboard.down('ArrowLeft');ok(await moved(p),m+': arrow moves');
+   await p.keyboard.press('r');ok(await p.evaluate(()=>elapsed<.5)&&await moved(p),m+': held arrow moves straight after R mid-run');
+   for(const[how,go]of[['R',()=>p.keyboard.press('r')],['Space',()=>p.keyboard.press('Space')],['the RETRY button',()=>p.click('#retry')]]){await p.evaluate(()=>{clock=.001;});const failed=await out(p);
+    const labels=await p.evaluate(()=>[...document.querySelectorAll('#actions button')].map(b=>b.dataset.label));ok(failed&&labels.filter(l=>l==='RETRY').length===1&&labels.includes('MENU'),m+': fail screen has one RETRY, and MENU',labels.join());
+    await go();ok(await moved(p),m+': held arrow survives a fail, then '+how);}
+   await p.keyboard.up('ArrowLeft');await until(p,()=>!keys.size);await wait(p,60);const a=await p.evaluate(()=>player.x);await wait(p,150);ok(await p.evaluate(()=>player.x)===a,m+': letting go still stops you');}
+  await p.evaluate(()=>{mode='story';freshStation(0);});await p.keyboard.down('ArrowLeft');await p.evaluate(()=>{board();for(let f=0;f<200;f++)update(1/60);});await p.keyboard.press('Space');await wait(p,200);ok(await p.evaluate(()=>stationIndex===1&&awaitingFirstAction&&player.x===400),'story: a new station still waits for a fresh press');await p.keyboard.up('ArrowLeft');await p.context().close();
+  // A real thumb stays on the pad while a separate pointer clicks RETRY.
+  const q=await open(PHONE),cdp=await q.context().newCDPSession(q);const mid=async(id,n)=>{const r=await(await q.$(id)).boundingBox();return{x:r.x+r.width/2,y:r.y+r.height/2,id:n};};const touch=(type,...pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts});const L=await mid('#left',1),R=await mid('#retry',2);
+  await q.evaluate(()=>{mode='rush';freshStation(0);window.__taps=0;document.getElementById('retry').addEventListener('click',()=>__taps++);});await touch('touchStart',L);ok(await moved(q),'touch: thumb moves');
+  for(const failFirst of[false,true]){if(failFirst){await q.evaluate(()=>{clock=.001;});ok(await out(q),'touch: failed with a thumb down');}
+   const before=await q.evaluate(()=>__taps);await q.mouse.click(R.x,R.y);const real=await q.evaluate(()=>__taps)===before+1;
+   ok(real&&await q.evaluate(()=>pointers.size===1)&&await moved(q),'touch: held thumb moves straight after RETRY'+(failFirst?' from a fail':''),'RETRY clicked: '+real);}
+  await touch('touchEnd');await q.context().close();},
+
+ async 'Two tabs keep both records'(){const c=await browser.newContext(DESK),a=await c.newPage(),b=await c.newPage();for(const p of[a,b]){p.on('pageerror',e=>problems.push('tabs: '+e.message));await p.goto(base+DIR+'/');}
+  const set=(p,i,t)=>p.evaluate(([i,t])=>{mode='rush';freshStation(i);clock=RUSH[i].time-t;board();return[rushResult.record,rushResult.previous,...best];},[i,t]);
+  await set(a,0,22.5);await wait(b,60);await set(b,3,31.4);await wait(a,60);await a.reload();await b.reload();for(const p of[a,b])ok(await p.evaluate(()=>best[0]===22.5&&best[3]===31.4),'records from both tabs survive a reload');
+  await set(a,1,20);await wait(b,60);const r=await set(b,1,25);ok(!r[0]&&r[1]===20&&r[3]===20,'a slower time in a second tab is not called a record',r.join('|'));await set(b,1,19);await set(a,2,30);await a.reload();
+  const settles=(p,want)=>p.waitForFunction(w=>JSON.stringify(best)===w&&JSON.stringify(JSON.parse(localStorage.getItem(RUSH_KEY)).best)===w,want,{timeout:4000,polling:30}).then(()=>true,()=>false);
+  for(const p of[a,b])ok(await settles(p,'[22.5,19,30,31.4,null]'),'the faster time wins per station',await p.evaluate(()=>JSON.stringify(best)));
+  await a.evaluate(()=>localStorage.setItem(RUSH_KEY,'{"version":1,"best":[22.5,99,30,null,null]}'));for(const p of[b,a])ok(await settles(p,'[22.5,19,30,31.4,null]'),'a stale list from another tab is repaired',await p.evaluate(()=>localStorage.getItem(RUSH_KEY)));
+  await set(a,4,40);await b.evaluate(()=>{action('menu');setState('start');action('rush');});ok(await settles(b,'[22.5,19,30,31.4,40]'),'the station list shows times from the other tab');await c.close();},
+
+ async 'Touch mode follows the device'(){const mode=async o=>{const p=await open(o);const r=await p.evaluate(()=>{const said=[];const d=drawPixelText;drawPixelText=function(s,...a){said.push(String(s));return d.call(this,s,...a);};render();return[touchMode,said.join(' '),getComputedStyle(document.getElementById('move')).display];});await p.context().close();return r;};
+  for(const w of[800,900,600]){const r=await mode({viewport:{width:w,height:700}});ok(!r[0]&&/SPACE TO PLAY/.test(r[1])&&/PRESS H/.test(r[1])&&!/TAP/.test(r[1])&&r[2]==='none',w+'px desktop window shows keyboard hints',r[0]+' '+r[2]);}
+  for(const n of['iPhone 13','iPhone SE','Pixel 7','iPad (gen 7) landscape']){const r=await mode(devices[n]);ok(r[0]&&/TAP TO PLAY/.test(r[1])&&r[2]!=='none',n+' still gets touch controls',r[0]+' '+r[2]);}},
+
+ async 'Layout and text'(){const sizes=[['desktop',DESK],['small laptop',{viewport:{width:1024,height:600}}],['800px window',{viewport:{width:800,height:700}}],['tall window',{viewport:{width:640,height:900}}],['tiny window',{viewport:{width:500,height:420}}],['iPhone 13',PHONE],['iPhone 13 landscape',PHONE_L],['iPhone SE',devices['iPhone SE']],['iPhone SE landscape',devices['iPhone SE landscape']],['Pixel 7',devices['Pixel 7']],['iPad',devices['iPad (gen 7)']],['iPad landscape',devices['iPad (gen 7) landscape']]];
   await Promise.all(sizes.map(async([name,o])=>{const p=await open(o);const r=await p.evaluate(()=>{const bad=new Set();const original=wrap;
     window.__drawn=[];const text=drawPixelText;drawPixelText=function(s,x,y,sc,...rest){for(const ch of String(s).toUpperCase())if(!FONT[ch])bad.add('no glyph '+ch+' in '+s);const align=rest[2],w=measurePixelText(String(s),sc);if(__panel){const l=align==='right'?x-w:align==='center'?x-w/2:x;if(l<0||l+w>W)bad.add('off canvas: '+s);}return text.call(this,s,x,y,sc,...rest);};
     let __panel=false;const op=panel,oh=hud,ot=titleScene,om=rushMenuScene;const flag=f=>function(){__panel=true;f();__panel=false;};panel=flag(op);hud=flag(oh);titleScene=flag(ot);rushMenuScene=flag(om);
@@ -101,15 +135,18 @@ const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L
     for(const done of[false,true]){save.unlocked=done?4:0;save.complete=done;best=best.map(()=>done?44.4:null);setState('start');see();for(let i=0;i<5;i++){save.unlocked=i;see();}storageOK=false;see();storageOK=true;
      save.unlocked=2;action('new');see();action('retry');action('rush');for(let i=0;i<5;i++){rushPick=i;see();}action('menu');
      for(const m of['story','rush'])for(let i=0;i<5;i++){const go=()=>{mode=m;freshStation(i);};go();see();awaitingFirstAction=false;see();
-       for(const n of[...station.events.map(e=>e.label+' IN TWO SECONDS. WATCH THE MARKED AREA.'),'BUMP! 12 PANIC. FIND A GAP OR TAKE THE OUTER PATH.','BUMP! 12 PANIC AND 2 SECONDS LOST.','THAT IS BAG 4. YOU NEED BAG 1 FIRST.','NOT YET. YOU STILL NEED BAG 1.','GOOD DOG. 20 LESS PANIC.','ALL FOUR BAGS! RUN FOR THE TRAIN.']){announce(n);see();}noticeTime=0;
+       for(const n of[...station.events.map(e=>e.label+' IN TWO SECONDS. WATCH THE MARKED AREA.'),'BUMP! 12 PANIC. FIND A GAP OR TAKE THE OUTER PATH.','BUMP! 18 PANIC AND 4 SECONDS LOST.','THAT IS BAG 4. YOU NEED BAG 1 FIRST.','NOT YET. YOU STILL NEED BAG 1.','GOOD DOG. 20 LESS PANIC.','ALL FOUR BAGS! RUN FOR THE TRAIN.']){announce(n);see();}noticeTime=0;
        for(const[x,y]of[[30,440],[770,440],[400,170],[770,170]]){player.x=x;player.y=y;updateCamera();see();}
        action('pause');see();action('pause');clock=0;fail('The train has left. Take a breath.');see();go();fail('Panic caught up with you. Take a breath.');see();
        go();awaitingFirstAction=false;board();see();for(let f=0;f<200;f++)update(1/60);see();
        if(m==='story')for(const list of[station.briefing,station.giverLines,station.pickupLines,station.missingLines,station.receiverLines,...Object.values(station.optional)]){if(!list)continue;go();openDialogue('FESTIVAL HOST',list);while(state==='dialogue'){see();advanceDialogue();}}}}
     return[...bad];});ok(!r.length,name+': text fits, buttons on screen',r.slice(0,4).join(' ;; '));await p.context().close();}));}
  };
- // Separate pages, so the suites run side by side.
- const only=process.env.ONLY;await Promise.all(Object.entries(suites).filter(([n])=>!only||n.includes(only)).map(async([name,run])=>{const f=failed;try{await run();}catch(e){failed++;console.log('  FAIL '+name+' crashed: '+e.message.split('\n').slice(0,3).join(' '));}console.log((failed===f?'PASS ':'---- ')+name);}));
+ // Separate pages, so suites run side by side. The ones that press real keys in real time go second,
+ // because the bot suites use every CPU core and would starve them.
+ const only=process.env.ONLY,live=['Keyboard','Mouse, tab switching','Touch','Retry keeps held input, one RETRY button'];
+ const go=list=>Promise.all(list.filter(([n])=>!only||n.includes(only)).map(async([name,run])=>{const f=failed;try{await run();}catch(e){failed++;console.log('  FAIL '+name+' crashed: '+e.message.split('\n').slice(0,3).join(' '));}console.log((failed===f?'PASS ':'---- ')+name);}));
+ const all=Object.entries(suites);await go(all.filter(([n])=>!live.includes(n)));await go(all.filter(([n])=>live.includes(n)));
  ok(!problems.length,'no page errors or outside requests',[...new Set(problems)].slice(0,5).join(' ;; '));
  console.log(`\n${passed} passed, ${failed} failed`);await browser.close();server.close();process.exit(failed?1:0);
 })();
