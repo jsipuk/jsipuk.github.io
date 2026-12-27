@@ -1,19 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VOID</title>
-<!-- Short address: jsip.uk/void sends people to the game at /m/void/ -->
-<meta http-equiv="refresh" content="0; url=/m/void/">
-<link rel="canonical" href="https://jsip.uk/m/void/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOID has moved</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://playvoid.co.uk/">
+<script>
+// Browsers keep storage separate for each domain, so hand the player's best time over.
+var best=0;
+try { best=Math.round(+localStorage.getItem('void_v4_hi'))||0; } catch(e) {}
+location.replace('https://playvoid.co.uk/'+(best>0&&best<1e8?'#best='+best:''));
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://playvoid.co.uk/"></noscript>
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://jsip.uk/m/void/">
+<meta property="og:url" content="https://playvoid.co.uk/">
 <meta property="og:title" content="VOID">
 <meta property="og:description" content="Drag to survive, nova to destroy. How long can you last?">
-<meta property="og:image" content="https://jsip.uk/m/void/og.png">
+<meta property="og:image" content="https://playvoid.co.uk/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<style>body{background:#00000f;color:#8df;font-family:monospace;padding:2rem}a{color:#0cf}</style>
+<style>body{margin:0;padding:15vh 24px;background:#00000f;color:#dff3ff;font:18px/1.5 monospace}a{color:#0cf}</style>
 </head>
-<body><a href="/m/void/">Play VOID</a></body>
+<body><p>VOID has moved to <a href="https://playvoid.co.uk/">playvoid.co.uk</a>.</p></body>
 </html>
