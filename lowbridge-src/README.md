@@ -28,7 +28,7 @@ Needs Node 22.18 or later (`.nvmrc` says 22) and npm. Run everything from this f
 
 `node scripts/share-image.mjs` redraws the link preview and icons from the title art (preview server running).
 
-The 30-second trailer is made from the released game in `/lowbridge/`, one frame at a time, so it's smooth on any machine. The cut, captions and timing are in [scripts/trailer/edit.js](scripts/trailer/edit.js); what each clip shows is in [clips.mjs](scripts/trailer/clips.mjs). It needs ffmpeg, Playwright and about 1 GB of space outside the repository:
+The 30-second trailer is made from the released game in `/lowbridge/`, one frame at a time, so it's smooth on any machine. The story, cut, captions and the web address on the end screen (`LINK`) are in [scripts/trailer/edit.js](scripts/trailer/edit.js); what each clip shows is in [clips.mjs](scripts/trailer/clips.mjs). It needs ffmpeg, Playwright and about 1 GB of space outside the repository:
 
 1. `node scripts/trailer/record.mjs <dir> <clip>` for each clip.
 2. `node scripts/trailer/cut.mjs <dir> frames 0 1800`, then `sound`, then `encode trailer.mp4`.

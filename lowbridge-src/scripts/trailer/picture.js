@@ -1,6 +1,5 @@
 // Draws any frame of the trailer on a 1080 x 1920 canvas.
-import { CAPTIONS, CARDS, FPS, HITS, SHOTS } from './edit.js';
-import { drawPortrait } from '/src/portraits.ts';
+import { CAPTIONS, FPS, HITS, LINK, QUOTES, SHOTS, TITLE } from './edit.js';
 
 const W = 1080;
 const H = 1920;
@@ -14,11 +13,6 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const out = (k) => 1 - (1 - clamp(k)) ** 3;
 /** Overshoots a little, then settles. */
 const spring = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.exp(-7 * k) * Math.cos(k * 9));
-const rand = (n) => {
-  const x = Math.sin(n * 127.1) * 43758.5453;
-  return x - Math.floor(x);
-};
-
 const cache = new Map();
 async function frame(clip, n) {
   const key = `${clip}/${String(n).padStart(4, '0')}.jpg`;
@@ -29,69 +23,6 @@ async function frame(clip, n) {
     cache.set(key, await createImageBitmap(await r.blob()));
   }
   return cache.get(key);
-}
-
-const portraits = {};
-function portrait(who, pose) {
-  Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
-  return (portraits[`${who}-${pose}`] ??= drawPortrait(who, pose, 700));
-}
-
-function rain(t, alpha, n = 70) {
-  g.strokeStyle = `rgba(200,225,235,${alpha})`;
-  g.lineWidth = 2.5;
-  g.beginPath();
-  for (let i = 0; i < n; i++) {
-    const v = 1500 + rand(i) * 900;
-    const x = rand(i + 99) * (W + 200) - 60;
-    const y = ((rand(i + 7) * 2200 + t * v) % 2200) - 140;
-    const len = 46 + rand(i + 31) * 50;
-    g.moveTo(x, y);
-    g.lineTo(x - len * 0.16, y + len);
-  }
-  g.stroke();
-}
-
-function card(who, t) {
-  const k = CARDS[who];
-  const bg = g.createRadialGradient(W / 2, 800, 60, W / 2, 860, 1250);
-  bg.addColorStop(0, k.light);
-  bg.addColorStop(1, k.dark);
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
-  g.save();
-  g.translate(W / 2, 800);
-  g.rotate(t * 0.22);
-  g.fillStyle = 'rgba(255,236,196,0.07)';
-  for (let i = 0; i < 12; i++) {
-    g.rotate(Math.PI / 6);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(1700, -190);
-    g.lineTo(1700, 190);
-    g.fill();
-  }
-  g.restore();
-  rain(t, 0.22);
-  const p = portrait(who, k.poses[t < 0.5 ? 0 : 1]);
-  const up = spring(t / 0.42);
-  const beat = t >= 0.5 ? 1 + 0.07 * Math.exp(-(t - 0.5) * 11) : 1;
-  const w = 960 * beat;
-  const h = (w * p.height) / p.width;
-  g.save();
-  g.translate(W / 2, 1180 + (1 - up) * 900);
-  g.fillStyle = 'rgba(0,0,0,0.32)';
-  g.beginPath();
-  g.ellipse(0, -30, 330, 40, 0, 0, Math.PI * 2);
-  g.fill();
-  g.rotate(Math.sin(t * 9) * 0.018);
-  g.drawImage(p, -w / 2, -h, w, h);
-  g.restore();
-  g.textAlign = 'center';
-  const name = out((t - 0.08) / 0.16);
-  text(k.name.toUpperCase(), W / 2 + (1 - name) * -260, 1360, 176, CREAM, name, 1000);
-  const line = out((t - 0.24) / 0.16);
-  text(k.line, W / 2 + (1 - line) * 200, 1450, 74, AMBER, line, 1000, 600);
 }
 
 function text(str, x, y, size, colour, alpha = 1, max = 0, weight = 800) {
@@ -118,7 +49,7 @@ function captions(t) {
     if (t < cap.at || t >= cap.to) continue;
     const leave = clamp((cap.to - t) / 0.12);
     const size = cap.quiet ? 130 : 186;
-    const top = cap.quiet ? 1500 : cap.low ? (cap.low === true ? 1370 : cap.low) : 330;
+    const top = cap.top ?? 330;
     const lead = size * 0.9;
     const shade = g.createLinearGradient(0, top - size * 1.7, 0, top + lead * 2.2);
     const dark = (cap.quiet ? 0.3 : 0.62) * leave * clamp((t - cap.at) / 0.15);
@@ -153,30 +84,53 @@ function captions(t) {
   }
 }
 
-/** A thumb on the pad, so it's clear one is all you need. */
-function thumbRing(t) {
-  if (t < 4.1 || t > 5.9) return;
-  const k = ((t - 4) % 0.5) / 0.5;
-  g.strokeStyle = `rgba(255,179,71,${(1 - k) * 0.95 * clamp((5.9 - t) / 0.2)})`;
-  g.lineWidth = 12 * (1 - k) + 3;
-  g.beginPath();
-  g.arc(...PAD, 205 + k * 110, 0, Math.PI * 2);
-  g.stroke();
-}
-const PAD = [798, 1662];
-
-function tag(str, x, y, size) {
-  g.font = `800 ${size}px "Barlow Condensed"`;
-  g.textAlign = 'center';
-  const w = g.measureText(str).width;
-  g.fillStyle = CREAM;
-  g.fillRect(x - w / 2 - 22, y - size * 0.86, w + 44, size * 1.16);
-  g.fillStyle = '#0d1b20';
-  g.fillText(str, x, y);
+/** What someone says, in a box. */
+function quotes(t) {
+  for (const q of QUOTES) {
+    if (t < q.at || t >= q.to) continue;
+    const k = out((t - q.at) / 0.22) * clamp((q.to - t) / 0.14);
+    const size = 78;
+    const lead = 88;
+    g.font = `600 ${size}px "Barlow Condensed"`;
+    const wrap = (max) => {
+      const rows = [''];
+      for (const word of q.text.split(' ')) {
+        const next = `${rows.at(-1)} ${word}`.trim();
+        if (g.measureText(next).width > max) rows.push(word);
+        else rows[rows.length - 1] = next;
+      }
+      return rows;
+    };
+    // Even rows: as narrow as it goes without needing another one.
+    let max = 850;
+    const lines = wrap(max);
+    while (wrap(max - 10).length === lines.length) lines.splice(0, lines.length, ...wrap((max -= 10)));
+    const h = 150 + lines.length * lead;
+    g.save();
+    g.globalAlpha = k;
+    g.translate(0, (q.top ?? 1730 - h) + (1 - k) * 50);
+    g.fillStyle = 'rgba(9,24,30,0.93)';
+    g.beginPath();
+    g.roundRect(60, 0, 960, h, 30);
+    g.fill();
+    g.fillStyle = AMBER;
+    g.fillRect(60, 34, 10, h - 68);
+    g.textAlign = 'left';
+    g.font = '800 58px "Barlow Condensed"';
+    g.fillText(q.who.toUpperCase(), 112, 84);
+    const w = g.measureText(q.who.toUpperCase()).width;
+    g.font = '600 48px "Barlow Condensed"';
+    g.fillStyle = 'rgba(239,228,200,0.65)';
+    g.fillText(q.role, 112 + w + 22, 83);
+    g.font = `600 ${size}px "Barlow Condensed"`;
+    g.fillStyle = CREAM;
+    lines.forEach((l, i) => g.fillText(l, 112, 172 + i * lead));
+    g.restore();
+  }
 }
 
 function promo(t) {
-  const k = t - 24;
+  const k = t - TITLE;
   if (k < 0) return;
   const top = g.createLinearGradient(0, 0, 0, 1150);
   top.addColorStop(0, 'rgba(4,13,19,0.55)');
@@ -221,8 +175,8 @@ function promo(t) {
     g.fill();
     g.shadowBlur = 0;
     g.fillStyle = '#0d1b20';
-    g.font = '800 112px "Barlow Condensed"';
-    g.fillText('jsip.uk/lowbridge', 0, 36);
+    g.font = `800 ${LINK ? 112 : 104}px "Barlow Condensed"`;
+    g.fillText(LINK ?? 'PLAY ON YOUR PHONE', 0, 36, 770);
     g.restore();
   }
   const f = out((k - 2) / 0.3);
@@ -252,22 +206,17 @@ export async function draw(n) {
   if (shot) {
     const local = t - shot.at;
     g.save();
-    if (shot.clip) {
-      const im = await frame(shot.clip, Math.round((shot.from + local * (shot.speed ?? 1)) * FPS) + 1);
-      const k = local / (shot.to - shot.at);
-      const [fx, fy] = shot.focus ?? [0.5, 0.5];
-      // Never show the edge of the picture, even mid-jolt.
-      const need = 1 + (Math.max(Math.abs(jx) / W, Math.abs(jy) / H) * 2.2);
-      const z = Math.max(need, shot.push[0] + (shot.push[1] - shot.push[0]) * k + (shot.punch ?? 0) * (1 - out(local / 0.3)));
-      const x = clamp(-(z - 1) * fx * W + jx, -(z - 1) * W, 0);
-      const y = clamp(-(z - 1) * fy * H + jy, -(z - 1) * H, 0);
-      g.drawImage(im, x, y, W * z, H * z);
-    } else {
-      g.translate(W / 2 + jx * 0.6, H / 2 + jy * 0.6);
-      g.scale(1.04, 1.04);
-      g.translate(-W / 2, -H / 2);
-      card(shot.card, local);
-    }
+    const im = await frame(shot.clip, Math.round((shot.from + local * (shot.speed ?? 1)) * FPS) + 1);
+    const k = local / (shot.to - shot.at);
+    const [fx, fy] = shot.focus ?? [0.5, 0.5];
+    // Never show the edge of the picture, even mid-jolt.
+    const need = 1 + Math.max(Math.abs(jx) / W, Math.abs(jy) / H) * 2.2;
+    const z = Math.max(need, shot.push[0] + (shot.push[1] - shot.push[0]) * k + (shot.punch ?? 0) * (1 - out(local / 0.3)));
+    // A tall clip hangs from the top and loses its bottom edge.
+    const tall = (W * im.height) / im.width;
+    const x = clamp(-(z - 1) * fx * W + jx, -(z - 1) * W, 0);
+    const y = clamp(-(z - 1) * fy * H + jy, H - tall * z, 0);
+    g.drawImage(im, x, y, W * z, tall * z);
     g.restore();
     const v = g.createRadialGradient(W / 2, H / 2, 620, W / 2, H / 2, 1240);
     v.addColorStop(0, 'rgba(2,8,12,0)');
@@ -275,12 +224,11 @@ export async function draw(n) {
     g.fillStyle = v;
     g.fillRect(0, 0, W, H);
   }
-  if (shot?.clip === 'daily' && t < 6) thumbRing(t);
-  if (t >= 23.25 && t < 24) tag('HONK', W / 2, 940, 92 * (1 + 0.25 * Math.exp(-(((t - 23.25) % 0.25) * 20))));
   if (shot?.beacon) {
     // The patrol's light, coming up from behind.
+    const [bx, by] = shot.beacon;
     const pulse = 0.5 + 0.5 * Math.sin(t * Math.PI * 4 - 1);
-    const b = g.createRadialGradient(W * 0.72, H * 1.04, 40, W * 0.72, H * 1.04, 1050);
+    const b = g.createRadialGradient(W * bx, H * by, 40, W * bx, H * by, 1050);
     b.addColorStop(0, `rgba(70,140,255,${0.62 * pulse})`);
     b.addColorStop(1, 'rgba(70,140,255,0)');
     g.globalCompositeOperation = 'screen';
@@ -290,6 +238,7 @@ export async function draw(n) {
   }
   promo(t);
   captions(t);
+  quotes(t);
   if (flash > 0.01) {
     g.fillStyle = `rgba(255,240,214,${clamp(flash)})`;
     g.fillRect(0, 0, W, H);

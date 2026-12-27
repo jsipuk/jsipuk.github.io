@@ -80,6 +80,17 @@
     Object.defineProperty(ctx, 'currentTime', { get: () => (now - t0) / 1000 });
     Object.defineProperty(ctx, 'state', { get: () => 'running' });
     ctx.resume = ctx.suspend = async () => undefined;
+    // The phone's bell is the only 400 Hz tone: note when each ring starts.
+    const make = ctx.createOscillator.bind(ctx);
+    ctx.createOscillator = () => {
+      const o = make();
+      const start = o.start.bind(o);
+      o.start = (t) => {
+        if (o.frequency.value === 400) window.reel.rings++;
+        start(t);
+      };
+      return o;
+    };
     audio = { ctx, t0 };
     return ctx;
   };
@@ -121,6 +132,7 @@
   const tap = (code) => (key(code), key(code, false));
 
   window.reel = {
+    rings: 0,
     push, key, tap, keys,
     /** Points to steer through; `boost` is a test on the snapshot. */
     path(points, { reach = 20, boost = () => false, pace = () => true, then = null } = {}) {

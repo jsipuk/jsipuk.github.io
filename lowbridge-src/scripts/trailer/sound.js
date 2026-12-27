@@ -1,7 +1,6 @@
 // The trailer's soundtrack: the game's own band at 120 bpm, the clips' own sound, and a few thumps.
-import { LENGTH, SHOTS } from './edit.js';
+import { LENGTH, SHOTS, TITLE } from './edit.js';
 import { createBand } from '/src/music.ts';
-import { createSfx } from '/src/audio.ts';
 
 const RATE = 48000;
 const SIX = 0.125;
@@ -9,20 +8,22 @@ const BASE = { bpm: 120, pad: 0.5, keys: 0, bass: 1, drums: 1, arp: 0.7, tone: 9
 /** Bars of the score: when, how many sixteenths, which bar of the game's loop, which mood, how it's played. */
 const BARS = [
   [0, 12, 0, 'chase', {}],
-  [2, 16, 0, 'quiet', { bass: 0, drums: 0, arp: 0, pad: 1.7, tone: 1400 }],
-  [4, 16, 0, 'contest', { arp: 0.35, keys: 0.7 }],
-  [6, 16, 2, 'contest', { arp: 0.35, keys: 0.7 }],
-  [8, 16, 3, 'contest', { arp: 0.5, keys: 0.6 }],
-  [10, 16, 4, 'chase', {}],
-  [12, 16, 5, 'chase', {}],
-  [14, 16, 7, 'chase', {}],
-  [16, 16, 0, 'tide', { pad: 1, drums: 0.8 }],
-  [18, 16, 2, 'tide', { pad: 1 }],
-  [20, 16, 4, 'chase', { arp: 1 }],
-  [22, 8, 7, 'chase', { arp: 1, bass: 1.1 }],
-  [24, 16, 0, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.9, drums: 0.5, arp: 0, tone: 7000 }],
-  [26, 16, 2, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.8, drums: 0.7, arp: 0, tone: 7000 }],
-  [28, 16, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.9, drums: 0.4, arp: 0, tone: 7000 }],
+  [2, 8, 0, 'quiet', { bass: 0, drums: 0, arp: 0, pad: 1.7, tone: 1400 }],
+  // The call, and off in the van.
+  [3, 24, 0, 'contest', { arp: 0, keys: 0.6, drums: 0.45, bass: 0.8 }],
+  [6, 24, 2, 'contest', { arp: 0.35, keys: 0.7 }],
+  // The red car, and the patrol.
+  [9, 20, 0, 'contest', { arp: 0.5, keys: 0.7 }],
+  [11.5, 24, 4, 'chase', { arp: 1, bass: 1.1 }],
+  // The crab, and what it's good for.
+  [15, 24, 0, 'contest', { arp: 0, keys: 0.9, drums: 0.5 }],
+  [18, 24, 2, 'contest', { arp: 0.5, keys: 0.8 }],
+  // Home.
+  [21, 16, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.8, drums: 0.3, arp: 0, tone: 6000 }],
+  [23, 16, 2, 'dawn', { pad: 1.2, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0.2, tone: 8000 }],
+  [25, 16, 0, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.9, drums: 0.7, arp: 0, tone: 7000 }],
+  [27, 16, 2, 'dawn', { pad: 1.1, keys: 1.1, bass: 0.8, drums: 0.7, arp: 0, tone: 7000 }],
+  [29, 8, 0, 'dawn', { pad: 1.2, keys: 1, bass: 0.9, drums: 0.4, arp: 0, tone: 7000 }],
 ];
 
 export async function render() {
@@ -58,8 +59,8 @@ export async function render() {
   }
   const m = music.gain;
   m.setValueAtTime(0.8, 0);
-  // The crash takes the band out; so does the gap before the title.
-  for (const [at, v, over] of [[1.5, 0.0001, 0.05], [2, 0.32, 0.4], [3.97, 1, 0.02], [23, 0.0001, 0.03], [23.98, 0.95, 0.01], [28.7, 0.0001, 1.25]]) {
+  // The crash takes the band out, both times.
+  for (const [at, v, over] of [[1.5, 0.0001, 0.05], [2, 0.32, 0.4], [2.97, 0.9, 0.02], [8.97, 1, 0.02], [14.5, 0.0001, 0.05], [14.97, 0.9, 0.02], [28.7, 0.0001, 1.25]]) {
     m.setValueAtTime(m.last ?? 0.8, at);
     m.linearRampToValueAtTime(v, at + over);
     m.last = v;
@@ -169,61 +170,27 @@ export async function render() {
   // The bang.
   boom(0, 0.9);
   burst(0, 0.6, 0.4, 'highpass', 4000);
-  // The wall: a thump, bent metal, and bits still landing.
-  boom(1.5, 1.15, 1.3);
-  burst(1.5, 0.5, 1.9, 'bandpass', 2100, 0.4);
-  burst(1.5, 0.35, 0.8, 'highpass', 4500);
-  for (const [i, f] of [311, 523, 787, 1187, 1693].entries()) ping(1.5 + i * 0.004, f, 0.42 - i * 0.05, 0.16);
-  for (let i = 0; i < 9; i++) ping(1.62 + i * 0.045 + ((i * 7) % 5) * 0.006, 2300 + ((i * 577) % 2600), 0.07, 0.11);
-  whoosh(4, 0.9, 0.34);
-  boom(4, 0.7);
-  whoosh(8, 0.3, 0.2);
-  whoosh(10, 0.4, 0.28);
-  for (const at of [10, 11, 12]) boom(at, 0.5, 0.6);
-  whoosh(13, 0.3, 0.22);
-  boom(13, 0.55, 0.7);
-  whoosh(16, 0.7, 0.35, 120, 2600);
-  boom(16, 0.9, 1.5);
-  // Everything climbs, then stops dead.
-  whoosh(23, 3, 0.32, 250, 7500);
-  const rise = ctx.createOscillator();
-  rise.type = 'sawtooth';
-  rise.frequency.setValueAtTime(146.8, 20);
-  rise.frequency.exponentialRampToValueAtTime(587.3, 23);
-  const rg = ctx.createGain();
-  rg.gain.setValueAtTime(0.0001, 20);
-  rg.gain.exponentialRampToValueAtTime(0.06, 22.95);
-  rg.gain.linearRampToValueAtTime(0, 23);
-  rise.connect(rg).connect(master);
-  rise.start(20);
-  rise.stop(23.05);
-  for (let i = 0; i < 16; i++) burst(22 + i * 0.0625, 0.07, 0.08 + i * 0.012, 'bandpass', 1500 + i * 60, 1);
-  boom(24, 1.3, 2);
-  burst(24, 1.8, 0.6, 'highpass', 3600);
-
-  // The van's real horn, twice.
-  let clock = 0;
-  const speaker = ctx.createGain();
-  speaker.gain.value = 1.6;
-  speaker.connect(master);
-  const proxy = new Proxy(ctx, {
-    get: (o, k) => {
-      if (k === 'currentTime') return clock;
-      if (k === 'state') return 'running';
-      if (k === 'destination') return speaker;
-      const v = o[k];
-      return typeof v === 'function' ? v.bind(o) : v;
-    },
-  });
-  window.AudioContext = function () {
-    return proxy;
-  };
-  const sfx = createSfx();
-  sfx.unlock();
-  for (const at of [23.25, 23.5]) {
-    clock = at;
-    sfx.honk();
+  // The wall: a thump, bent metal, and bits still landing. You hear it twice.
+  for (const at of [1.5, 14.5]) {
+    boom(at, 1.15, 1.3);
+    burst(at, 0.5, 1.9, 'bandpass', 2100, 0.4);
+    burst(at, 0.35, 0.8, 'highpass', 4500);
+    for (const [i, f] of [311, 523, 787, 1187, 1693].entries()) ping(at + i * 0.004, f, 0.42 - i * 0.05, 0.16);
+    for (let i = 0; i < 9; i++) ping(at + 0.12 + i * 0.045 + ((i * 7) % 5) * 0.006, 2300 + ((i * 577) % 2600), 0.07, 0.11);
   }
+  whoosh(6, 0.35, 0.2);
+  whoosh(9, 0.5, 0.3);
+  boom(9, 0.6, 0.8);
+  whoosh(11.5, 0.3, 0.24);
+  boom(11.5, 0.6, 0.8);
+  whoosh(14.5, 1.4, 0.28, 250, 6500);
+  boom(15, 0.35, 0.5);
+  whoosh(18, 0.3, 0.2);
+  boom(18, 0.4, 0.6);
+  whoosh(21, 0.6, 0.24, 200, 3000);
+  whoosh(TITLE, 1.1, 0.34, 250, 7000);
+  boom(TITLE, 1.2, 2);
+  burst(TITLE, 1.8, 0.5, 'highpass', 3600);
 
   const buf = await ctx.startRendering();
   const [l, r] = [buf.getChannelData(0), buf.getChannelData(1)];

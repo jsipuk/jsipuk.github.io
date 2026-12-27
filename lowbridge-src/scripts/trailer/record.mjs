@@ -38,7 +38,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${server.address().port}/lowbridge/`;
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: sheet ? 1 : clip.scale ?? 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+const ctx = await browser.newContext({ viewport: { width: 360, height: clip.tall ? 740 : 640 }, deviceScaleFactor: sheet ? 1 : clip.scale ?? 3, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -100,8 +100,9 @@ mkdirSync(dir, { recursive: true });
 const from = await page.evaluate(() => reel.now());
 const total = Math.round(seconds * fps);
 const log = [];
+const cues = [...(clip.cues ?? [])];
 for (let i = 0; i < total; i++) {
-  await clip.at?.(i / fps, kit);
+  while (cues.length && i / fps >= cues[0][0] - 1e-6) await cues.shift()[1](kit);
   // Always simulate at 60 a second, whatever the frame rate of the pictures.
   await page.evaluate((n) => reel.step(1000 / 60, n), 60 / fps);
   await page.screenshot({ path: join(dir, `${String(i + 1).padStart(4, '0')}.jpg`), type: 'jpeg', quality: sheet ? 80 : 95 });
