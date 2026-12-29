@@ -1,12 +1,13 @@
 # Bellwood Station Panic v2.1.0: review, QA and plan
 
-27 December 2026. Test copy only. The live game is still v2.0.2 and has not been touched.
+27 to 29 December 2026. v2.1.0 is live. New work happens in this test copy first.
 
 ## 1. Where it stands
 
 | Item | Result |
 |---|---|
 | Build | v2.1.0 TEST COPY 5 (the label is on the title screen) |
+| Released | v2.1.0 went live on 29 December 2026, commit `dfeb027` on main, on John's word. Only `index.html` was released. To undo it, revert that commit |
 | Story mode | Rebuilt: new premise, opening, five new maps, a twist per station, carriage scenes, a finale and a hook |
 | Rush Hour mode | Rules, maps and crowds identical to test copy 4, checked by fingerprint |
 | Automated checks | 265 passed, 0 failed, on 5 window sizes and 7 phone or tablet layouts |
@@ -151,7 +152,7 @@ John's phone comments of 27 December 2026. He first played the **live v2.0.2** b
 |---|---|---|
 | 1 | John plays the story start to finish on his phone, about 10 minutes | Small |
 | 2 | Read the play log, then fix what his verdict names | Small |
-| 3 | Release v2.1.0 (section 6) once he approves | Small |
+| 3 | Release v2.1.0 (section 6) once he approves | Done 29 December 2026 |
 | 4 | If he likes the Bellwood crowd, do the same for Rush Hour stations 2 to 5 | Small |
 | 5 | Make the small HUD line bigger on phones. It is about 6 pixels tall on an iPhone 13 | Small |
 | 6 | Let finished players replay any story station. CONTINUE only offers station 5 | Small |
@@ -159,9 +160,11 @@ John's phone comments of 27 December 2026. He first played the **live v2.0.2** b
 
 ## 6. Release steps, after approval
 
+Used for v2.1.0. The test copy and `qa/` stay on the work branch, off the public site.
+
 1. Copy `bellwood-station-panic-next/index.html` over `bellwood-station-panic/index.html`.
 2. In the live file, set `SAVE_KEY` back to `bellwood-journey-v1`. Best times and the TEST COPY label follow from it.
-3. Move `qa/` into the live folder if wanted, then delete `bellwood-station-panic-next/`.
+3. Leave `bellwood-station-panic-next/` on the work branch.
 4. Release `index.html` only. The play log listener lives in `qa/test-page/` and stays private.
 5. Load the live page with an existing save and check CONTINUE.
 
