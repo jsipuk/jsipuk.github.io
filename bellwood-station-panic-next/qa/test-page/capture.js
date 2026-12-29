@@ -6,7 +6,7 @@
   let db = null, count = 0, errors = 0;
   const session = Math.random().toString(36).slice(2, 10);
   const context = () => ({
-    at: new Date().toISOString(), session, build: 'test-copy-5',
+    at: new Date().toISOString(), session, build: 'test-copy-6',
     screen: innerWidth + 'x' + innerHeight, browser: navigator.userAgent.slice(0, 200),
   });
   const write = ([collection, row]) => { try { db.collection(collection).add(row).catch(() => {}); } catch { /* best effort */ } };

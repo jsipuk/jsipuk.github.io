@@ -169,6 +169,18 @@ const DESK={viewport:{width:1100,height:760}},PHONE=devices['iPhone 13'],PHONE_L
   await b.evaluate(()=>action('mute'));s=await stored(b);ok(s.unlocked===0&&!s.complete,'muting in the other tab does not bring cleared progress back',JSON.stringify(s));
   for(const p of[a,b]){await p.reload();ok(await p.evaluate(()=>save.unlocked===0&&!save.complete),'cleared after a reload');}await c.close();},
 
+ async 'Sound: iPhone in silent mode'(){
+  // A stand-in for Safari's audioSession. Only a real phone can prove the speaker makes a noise.
+  const p=await open(PHONE);const arm=()=>p.evaluate(()=>{Object.defineProperty(navigator,'audioSession',{value:{type:'auto'},configurable:true});});await arm();const now=()=>p.evaluate(()=>[navigator.audioSession.type,!!quietLoop&&!quietLoop.paused,audio?audio.state:'none'].join());
+  const until=async want=>{await p.waitForFunction(w=>[navigator.audioSession.type,!!quietLoop&&!quietLoop.paused,audio?audio.state:'none'].join()===w,want,{timeout:4000}).catch(()=>{});return now();};
+  ok(await now()==='auto,false,none','nothing is held before a touch');await p.tap('#action');let r=await until('playback,true,running');ok(r==='playback,true,running','one tap moves sound to the media channel',r);
+  await p.tap('#mute');r=await until('auto,false,suspended');ok(r==='auto,false,suspended','SOUND OFF lets go of the speaker',r);await p.tap('#game');r=await now();ok(r==='auto,false,suspended','and playing on with it off stays let go',r);
+  await p.evaluate(()=>{window.__played=[];const real=playNotes;playNotes=(...a)=>{__played.push(a[2]);real(...a);};});await p.tap('#mute');r=await until('playback,true,running');ok(r==='playback,true,running','SOUND ON takes it back',r);ok(await p.waitForFunction(()=>__played.includes('pickup'),null,{timeout:3000}).then(()=>true,()=>false),'and plays a note to prove it');
+  await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});r=await until('auto,false,suspended');ok(r==='auto,false,suspended','leaving the page lets go too',r);
+  await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});await p.tap('#action');r=await until('playback,true,running');ok(r==='playback,true,running','the first tap back restarts it',r);
+  await p.evaluate(()=>persist(s=>{s.muted=true;}));await p.reload();await arm();await p.tap('#action');r=await now();ok(r==='auto,false,none','a player with sound off never has their music stopped',r);await p.context().close();
+  const d=await open();await d.keyboard.press('Enter');await d.waitForFunction(()=>audio&&audio.state==='running',null,{timeout:4000}).catch(()=>{});ok(await d.evaluate(()=>audio.state==='running'&&quietLoop===null),'computers get sound with no silent loop');await d.context().close();},
+
  async 'Sound'(){const p=await open(PHONE);ok(await p.evaluate(()=>audio===null),'no sound engine before a touch');await p.tap('#action');ok(await p.waitForFunction(()=>audio&&audio.state==='running',null,{timeout:4000}).then(()=>true,()=>false),'one tap starts sound');
   await p.evaluate(()=>audio.suspend());await p.tap('#game');ok(await p.waitForFunction(()=>audio.state==='running',null,{timeout:4000}).then(()=>true,()=>false),'the next tap restarts it after an interruption');
   const peaks=await p.evaluate(async()=>{const o={};for(const k in SOUNDS){const c=new OfflineAudioContext(1,44100,44100);playNotes(c,c.destination,k);const d=(await c.startRendering()).getChannelData(0);let m=0;for(const v of d)m=Math.max(m,Math.abs(v));o[k]=[+m.toFixed(3),Math.min(...SOUNDS[k][3])];}return o;});
