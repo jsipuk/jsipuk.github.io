@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Last year you froze and missed the last train. Tonight Gran is waiting. A tiny pixel-art story about panic, trains and lanterns, with a Rush Hour mode for best times.">
-<title>Bellwood Station Panic v2.1.0 - The Last Train to the Lantern Festival</title>
+<title>Bellwood Station Panic v2.1.1 - The Last Train to the Lantern Festival</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071f27;color:#fff0b9}body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#shell{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 48px;gap:4px;padding:4px}#stage{min-width:0;min-height:0;display:grid;place-items:center}canvas{display:block;image-rendering:pixelated}#game{outline:none;box-shadow:0 4px 30px #0008;touch-action:none}button{appearance:none;border:2px solid #fff0b9;border-radius:5px;background:#14505a;min-height:44px;min-width:44px;padding:8px;display:grid;place-items:center;touch-action:none;color:#fff0b9;user-select:none;-webkit-user-select:none}button canvas{pointer-events:none;max-width:100%}button:active,button.held{background:#805528}button:focus-visible{outline:3px solid #ffc94f;outline-offset:2px}button:disabled{opacity:.4}#actions{display:flex;justify-content:center;gap:6px}#actions button{flex:0 1 128px;min-width:0;width:128px}#move{display:none}body.touch #shell{grid-template-columns:132px minmax(0,1fr) 144px;grid-template-rows:minmax(0,1fr)}body.touch #stage{grid-column:2;grid-row:1}body.touch #move{display:grid;place-items:center;grid-column:3;grid-row:1;touch-action:none}#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}#up{grid-area:1/2}#left{grid-area:2/1}#right{grid-area:2/3}#down{grid-area:3/2}body.touch #actions{grid-column:1;grid-row:1;flex-direction:column;align-items:center;justify-content:center}body.touch #actions button{width:128px;min-height:48px}
 @media(orientation:portrait){body.touch #shell{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 150px}body.touch #stage{grid-column:1/-1;grid-row:1}body.touch #move{grid-column:2;grid-row:2}body.touch #actions{grid-column:1;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:4px}body.touch #actions button{width:100%;min-width:0;height:64px;padding:4px}body:not(.touch) #actions button{width:23%;min-width:0;padding:4px}}
@@ -22,7 +22,7 @@ html,body,#shell,#stage,#actions{touch-action:manipulation}
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 // Touch controls depend on the device, never the window width: a narrow desktop window still has a keyboard.
 const touchMode=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0;
-const VERSION='V2.1.0';
+const VERSION='V2.1.1';
 // BASE_H is the smallest canvas. Phones held upright get a taller world view, set in resize().
 const W=480,BASE_H=touchMode?440:360,HUD=44,BASE_VH=236;let H=BASE_H,VH=BASE_VH;
 canvas.height=H;
@@ -298,8 +298,15 @@ addEventListener('storage',e=>{if(e.key!==RUSH_KEY||!e.newValue)return;syncBest(
 // Phones count the end of a touch as the gesture, and can interrupt sound after a call or an app switch, so every
 // finished touch, click or key press tries again.
 let audio=null,audioOut=null;
-function unlockAudio(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
- if(!audio||audio.state==='closed'){audio=new Audio();audioOut=audio.createDynamicsCompressor();audioOut.connect(audio.destination);const report=()=>emit('audio',{state:audio.state,rate:audio.sampleRate,route:navigator.audioSession?.type||''});audio.onstatechange=report;report();
+// iPhones and iPads file game sounds under ringtones, so silent mode mutes them. While SOUND is ON, two things move them to
+// the media channel: the 'playback' setting (newer iOS) and a loop of silence (older iOS, the same fix as VOID).
+// SOUND OFF, or leaving the page, lets go of the speaker so another app's music can play.
+const APPLE_TOUCH=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let quietLoop=null;
+function silence(){const rate=8000,n=rate/2,v=new DataView(new ArrayBuffer(44+n*2)),put=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};put(0,'RIFF');v.setUint32(4,36+n*2,true);put(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);put(36,'data');v.setUint32(40,n*2,true);let s='';for(const b of new Uint8Array(v.buffer))s+=String.fromCharCode(b);const loop=new Audio('data:audio/wav;base64,'+btoa(s));loop.loop=true;loop.setAttribute('playsinline','');return loop;}
+function holdSpeaker(on){if(!APPLE_TOUCH)return;try{const session=navigator.audioSession,want=on?'playback':'auto';if(session&&session.type!==want)session.type=want;}catch{}
+ try{if(on){quietLoop=quietLoop||silence();if(quietLoop.paused)quietLoop.play().catch(()=>{});}else{quietLoop?.pause();if(audio?.state==='running')audio.suspend().catch(()=>{});}}catch{}}
+function unlockAudio(){if(save.muted)return;holdSpeaker(true);try{const Engine=window.AudioContext||window.webkitAudioContext;if(!Engine)return;
+ if(!audio||audio.state==='closed'){audio=new Engine();audioOut=audio.createDynamicsCompressor();audioOut.connect(audio.destination);const report=()=>emit('audio',{state:audio.state,rate:audio.sampleRate,route:navigator.audioSession?.type||'',loop:!!quietLoop&&!quietLoop.paused});audio.onstatechange=report;report();
   const silent=audio.createBufferSource();silent.buffer=audio.createBuffer(1,1,22050);silent.connect(audio.destination);silent.start(0);}
  if(audio.state!=='running')audio.resume().catch(()=>{});}catch(e){emit('audio',{state:'error',why:String(e).slice(0,120)});}}
 for(const type of ['touchend','pointerup','click','keydown'])addEventListener(type,unlockAudio,{capture:true,passive:true});
@@ -430,7 +437,7 @@ function update(dt){
 // Stations open on the sign and train (.85), then the view drops so you can see commuters below you (.62).
 function updateCamera(){camera.x=Math.round(Math.max(0,Math.min(WORLD.w-W,player.x-W/2)));camera.y=Math.round(Math.max(0,Math.min(WORLD.h-VH,player.y-VH*viewRatio)));}
 // INPUT / STATE TRANSITIONS: every UI action has the same keyboard and touch path.
-function action(kind){unlockAudio();if(kind==='mute'){const muted=!save.muted;persist(s=>{s.muted=muted;});if(!muted)sound('pickup');emit('mute',{muted});syncControls();return;}
+function action(kind){unlockAudio();if(kind==='mute'){const muted=!save.muted;persist(s=>{s.muted=muted;});if(muted)holdSpeaker(false);else{unlockAudio();sound('pickup');}emit('mute',{muted});syncControls();return;}
  if(kind==='rush'){if(state==='start'){mode='rush';syncBest();setState('rush-menu');}return;}
  if(kind==='menu'){endTrip('left');if(['rush-menu','paused','scene'].includes(state)||(mode==='story'&&['failed','station-complete'].includes(state))){mode='story';setState('start');}else if(['failed','rush-complete'].includes(state)){rushPick=stationIndex;syncBest();setState('rush-menu');}clearInput();return;}
  if(kind==='pause'){if(state==='paused')setState(previousState);else if(['rush-menu','failed','station-complete','rush-complete','scene'].includes(state))action('menu');else if(state==='confirm-new')setState(previousState);else if(['playing','dialogue','briefing'].includes(state)){previousState=state;setState('paused');}return;}
@@ -461,7 +468,7 @@ addEventListener('keydown',e=>{
  if(state==='rush-menu'){if(k==='a'||k==='arrowleft')pickStation(rushPick-1);else if(k==='d'||k==='arrowright')pickStation(rushPick+1);else if(k>='1'&&k<=String(STATIONS.length))pickStation(Number(k)-1);}
  if(k===' '||k==='enter')action('interact');else if(k==='p'||k==='escape')action('pause');else if(k==='r')action('retry');else if(k==='m')action('mute');else if(k==='h')action('rush');else if(k==='q')action('menu');else if(MOVE_KEYS.includes(k))keys.add(k);});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='meta')keys.clear();else keys.delete(k);});addEventListener('blur',autoPause);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause();lastTime=performance.now();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){autoPause();holdSpeaker(false);}lastTime=performance.now();});
 function label(button,text){if(button.dataset.label===text)return;button.dataset.label=text;button.setAttribute('aria-label',text);const c=document.createElement('canvas');c.width=measurePixelText(text,1);c.height=7;c.style.width=c.width*2+'px';c.style.height='14px';c.setAttribute('aria-hidden','true');const g=c.getContext('2d');g.fillStyle=C.cream;let x=0;for(const ch of text){const glyph=FONT[ch]||FONT['?'];glyph.forEach((r,y)=>[...r].forEach((v,j)=>{if(v==='1')g.fillRect(x+j,y,1,1);}));x+=glyph[0].length+1;}button.replaceChildren(c);}
 // Button wording and availability per state. The same four buttons serve both modes.
 function syncControls(){
@@ -662,7 +669,7 @@ function hillArt(page){
  [[88,CAST.MIRA,1],[148,CAST.VENDOR,2],[180,CAST.PORTER,2],[372,CAST.CONDUCTOR,3]].forEach(([x,coat,when])=>{if(page.lit>=when)figure(x,240,1.7,{coat,facing:x<240?'right':'left'});});if(page.lit>=1)figure(50,240,1.7,{coat:'#4a6f8a',hair:'#5a3420',facing:'right'});}
 function titleScene(){
  menuBackdrop();ctx.save();ctx.translate(0,menuShift());
- drawPixelText('BELLWOOD',242,90,4,C.cream,null,'center');drawPixelText('STATION PANIC',241,125,2,C.gold,null,'center');drawPixelText('ONE PROMISE. FIVE TRAINS.',240,144,1,C.cream,null,'center');drawPixelText(VERSION+(SAVE_KEY.endsWith('-next')?' TEST COPY 5'+(window.bellwoodLogging?' - PLAY LOG ON':''):''),240,156,1,'#8fa3b8',null,'center');
+ drawPixelText('BELLWOOD',242,90,4,C.cream,null,'center');drawPixelText('STATION PANIC',241,125,2,C.gold,null,'center');drawPixelText('ONE PROMISE. FIVE TRAINS.',240,144,1,C.cream,null,'center');drawPixelText(VERSION+(SAVE_KEY.endsWith('-next')?' TEST COPY 6'+(window.bellwoodLogging?' - PLAY LOG ON':'')+(audio?' - SOUND '+audio.state:''):''),240,156,1,'#8fa3b8',null,'center');
  const card=([x,y,w,h],title,lines,fill,ink)=>{box(x,y,w,h,C.ink,fill);px(x+4,y+4,w-8,24,C.ink);drawPixelText(title,x+w/2+1,y+9,2,ink,null,'center');lines.forEach(([text,dy,scale])=>drawPixelText(text,x+w/2,y+dy,scale,C.cream,null,'center'));};
  card(CARDS.story,'STORY',[[save.complete?'FESTIVAL REACHED':save.unlocked?'NEXT STOP '+STATIONS[save.unlocked].name:'GRAN IS WAITING',69,1],[touchMode?'TAP TO PLAY':'SPACE TO PLAY',84,touchMode?2:1]],'#3f6a62',C.cream);
  const [sx,sy]=CARDS.story,gap=212/STATIONS.length;STATIONS.forEach((_,i)=>{box(sx+7+i*gap,sy+35,gap-6,26,C.ink,i<=save.unlocked?'#6b997b':'#49616a');drawPixelText(i+1,sx+5+(i+.5)*gap,sy+41,2,C.cream,null,'center');});
