@@ -1,13 +1,13 @@
 # Bellwood Station Panic v2.1.0: review, QA and plan
 
-27 to 29 December 2026. v2.1.0 is live. New work happens in this test copy first.
+27 to 29 December 2026. v2.1.1 is live. New work happens in this test copy first.
 
 ## 1. Where it stands
 
 | Item | Result |
 |---|---|
-| Build | v2.1.1 TEST COPY 6 (the label is on the title screen). Live is v2.1.0 |
-| Released | v2.1.0 went live on 29 December 2026, commit `dfeb027` on main, on John's word. Only `index.html` was released. To undo it, revert that commit |
+| Build | v2.1.1 TEST COPY 6 (the label is on the title screen). Live is v2.1.1 |
+| Released | v2.1.0 went live on 29 December 2026, commit `dfeb027` on main, on John's word. Only `index.html` was released. To undo it, revert that commit. v2.1.1 (iPhone sound) followed the same day, commit `1ca69c8` |
 | Story mode | Rebuilt: new premise, opening, five new maps, a twist per station, carriage scenes, a finale and a hook |
 | Rush Hour mode | Rules, maps and crowds identical to test copy 4, checked by fingerprint |
 | Automated checks | 275 passed, 0 failed, on 5 window sizes and 7 phone or tablet layouts |
@@ -70,7 +70,7 @@ Still open: walking straight at each bag beats Lakeside 58 to 80% of the time. J
 |---|---|
 | Fresh best times | New save key, so times from the easier version are left behind. It moves on whenever `RUSH_RULES` goes up |
 | Mute wiping story progress | Each story save re-reads the stored copy and changes only its own part. New Journey still clears progress |
-| No sound on iPhone Safari | Sounds were very quiet (2.5% of full level) and bumps were 70 to 100 Hz, which phone speakers barely play. They are now 5 to 16 times louder and all above 150 Hz. Sound also starts on the end of a touch, as Safari expects, and restarts after an interruption. John then tested v2.1.0 on his iPhone: still no sound. The likely cause is silent mode, which mutes Web Audio on iPhones; VOID met the same bug. v2.1.1 moves the game to the media channel while SOUND is ON, and lets go when it is OFF or the page is hidden. Waiting for John's ears |
+| No sound on iPhone Safari | Sounds were very quiet (2.5% of full level) and bumps were 70 to 100 Hz, which phone speakers barely play. They are now 5 to 16 times louder and all above 150 Hz. Sound also starts on the end of a touch, as Safari expects, and restarts after an interruption. John then tested v2.1.0 on his iPhone: still no sound. The likely cause is silent mode, which mutes Web Audio on iPhones; VOID met the same bug. v2.1.1 moves the game to the media channel while SOUND is ON, and lets go when it is OFF or the page is hidden. John heard it on his iPhone on 29 December 2026, in the Claude app. His log shows the silent loop playing while the newer setting stayed on `auto`, so keep the loop. Safari itself is still to be confirmed |
 | Swap the controls | Arrows on the right, buttons on the left, upright and sideways |
 | Play logs | See section 8 |
 | Pause and home | PAUSE was there, with MENU behind it, and John missed it. The pause screen now says HOME, and it goes to the title screen in both modes |
@@ -142,7 +142,7 @@ John's phone comments of 27 December 2026. He first played the **live v2.0.2** b
 | F7 | No story from title, to opening, to each level, to the finale | The five station briefings are written but never shown | Built in test copy 5, needs John's verdict |
 | F8 | The last screen is a let-down. Everyone stood in a row, no pay-off, no hook for another series | True. It is one still scene with one message | Built in test copy 5, needs John's verdict |
 | F9 | The game screen should be taller | Live fills 52% of an iPhone 13 held upright. The test copy already fills 74%. Sideways is 47% in both | Closed by John after the retest |
-| F10 | No sound on iPhone Safari | v2.1.0 did not fix it. See section 2 | Second fix in test copy 6, needs John's ears |
+| F10 | No sound on iPhone Safari | v2.1.0 did not fix it. See section 2 | Fixed in v2.1.1. John heard it in the Claude app |
 | F11 | Arrows on the right, buttons on the left | | Done |
 | F12 | Play logs, like Lowbridge | | Done |
 | F13 | Still didn't see a crowd | Story stations have 3 to 5 commuters. Rush Hour had 5 to 8 | Story now has 8 to 12 walking, plus 10 waiting by the building and faces in the train windows. Bellwood Rush Hour has 12 |
