@@ -2,24 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Five stations, four suitcases, one festival. A tiny pixel-art train adventure.">
-<title>Bellwood Station Panic v2.0.2 — A Five-Station Journey</title>
+<meta name="description" content="Last year you froze and missed the last train. Tonight Gran is waiting. A tiny pixel-art story about panic, trains and lanterns, with a Rush Hour mode for best times.">
+<title>Bellwood Station Panic v2.1.0 - The Last Train to the Lantern Festival</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071f27;color:#fff0b9}body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#shell{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr) 48px;gap:4px;padding:4px}#stage{min-width:0;min-height:0;display:grid;place-items:center}canvas{display:block;image-rendering:pixelated}#game{outline:none;box-shadow:0 4px 30px #0008;touch-action:none}button{appearance:none;border:2px solid #fff0b9;border-radius:5px;background:#14505a;min-height:44px;min-width:44px;padding:8px;display:grid;place-items:center;touch-action:none;color:#fff0b9;user-select:none;-webkit-user-select:none}button canvas{pointer-events:none;max-width:100%}button:active,button.held{background:#805528}button:focus-visible{outline:3px solid #ffc94f;outline-offset:2px}button:disabled{opacity:.4}#actions{display:flex;justify-content:center;gap:6px}#actions button{width:128px}#move{display:none}body.touch #shell{grid-template-columns:144px minmax(0,1fr) 132px;grid-template-rows:minmax(0,1fr)}body.touch #stage{grid-column:2;grid-row:1}body.touch #move{display:grid;place-items:center;grid-column:1;grid-row:1;touch-action:none}#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}#up{grid-area:1/2}#left{grid-area:2/1}#right{grid-area:2/3}#down{grid-area:3/2}body.touch #actions{grid-column:3;grid-row:1;flex-direction:column;align-items:center;justify-content:center}body.touch #actions button{width:128px;min-height:48px}
-@media(orientation:portrait){body.touch #shell{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 150px}body.touch #stage{grid-column:1/-1;grid-row:1}body.touch #move{grid-column:1;grid-row:2}body.touch #actions{grid-column:2;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:4px}body.touch #actions button{width:100%;min-width:0;height:64px;padding:4px}body:not(.touch) #actions button{width:23%;min-width:0;padding:4px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071f27;color:#fff0b9}body{height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}#shell{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 48px;gap:4px;padding:4px}#stage{min-width:0;min-height:0;display:grid;place-items:center}canvas{display:block;image-rendering:pixelated}#game{outline:none;box-shadow:0 4px 30px #0008;touch-action:none}button{appearance:none;border:2px solid #fff0b9;border-radius:5px;background:#14505a;min-height:44px;min-width:44px;padding:8px;display:grid;place-items:center;touch-action:none;color:#fff0b9;user-select:none;-webkit-user-select:none}button canvas{pointer-events:none;max-width:100%}button:active,button.held{background:#805528}button:focus-visible{outline:3px solid #ffc94f;outline-offset:2px}button:disabled{opacity:.4}#actions{display:flex;justify-content:center;gap:6px}#actions button{flex:0 1 128px;min-width:0;width:128px}#move{display:none}body.touch #shell{grid-template-columns:132px minmax(0,1fr) 144px;grid-template-rows:minmax(0,1fr)}body.touch #stage{grid-column:2;grid-row:1}body.touch #move{display:grid;place-items:center;grid-column:3;grid-row:1;touch-action:none}#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:3px}#up{grid-area:1/2}#left{grid-area:2/1}#right{grid-area:2/3}#down{grid-area:3/2}body.touch #actions{grid-column:1;grid-row:1;flex-direction:column;align-items:center;justify-content:center}body.touch #actions button{width:128px;min-height:48px}
+@media(orientation:portrait){body.touch #shell{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 150px}body.touch #stage{grid-column:1/-1;grid-row:1}body.touch #move{grid-column:2;grid-row:2}body.touch #actions{grid-column:1;grid-row:2;display:grid;grid-template-columns:1fr 1fr;gap:4px}body.touch #actions button{width:100%;min-width:0;height:64px;padding:4px}body:not(.touch) #actions button{width:23%;min-width:0;padding:4px}}
 /* Disable double-tap zoom even over disabled controls and gaps; keep pinch zoom available. */
-html,body,#shell,#stage,#actions,#dpad{touch-action:manipulation}
+html,body,#shell,#stage,#actions{touch-action:manipulation}
+/* The whole pad is one touch surface, so a thumb can slide between arrows and press diagonals. */
+#move,#dpad{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#dpad button{pointer-events:none}
 </style>
 </head>
-<body><main id="shell"><section id="stage" aria-label="Game"><canvas id="game" width="480" height="360" tabindex="0" aria-label="Bellwood Station Panic. Move with WASD or arrows. Space or Enter interacts and advances dialogue. P pauses, R retries, M mutes. Touch controls are available on touch devices."></canvas></section>
+<body><main id="shell"><section id="stage" aria-label="Game"><canvas id="game" width="480" height="360" tabindex="0" aria-label="Bellwood Station Panic. Move with WASD or arrows. Space or Enter interacts and advances dialogue. H opens Rush Hour from the title screen. P pauses, R retries, Q returns to the menu, M mutes. Touch controls are available on touch devices."></canvas></section>
 <nav id="move" aria-label="Movement"><div id="dpad"><button id="up" data-direction="w" aria-label="Move up"></button><button id="left" data-direction="a" aria-label="Move left"></button><button id="right" data-direction="d" aria-label="Move right"></button><button id="down" data-direction="s" aria-label="Move down"></button></div></nav>
 <nav id="actions" aria-label="Game actions"><button id="action" aria-label="Start journey"></button><button id="pause" aria-label="Pause"></button><button id="retry" aria-label="New journey"></button><button id="mute" aria-label="Mute sound"></button></nav></main>
 <script>
 'use strict';
 // RENDERING PRIMITIVES: native resolution and embedded font keep this file asset-free.
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const touchMode=matchMedia('(any-pointer: coarse), (max-width: 900px)').matches||navigator.maxTouchPoints>0;
-const W=480,H=touchMode?440:360,HUD=44,PANEL=280,VH=PANEL-HUD;
+// Touch controls depend on the device, never the window width: a narrow desktop window still has a keyboard.
+const touchMode=matchMedia('(any-pointer: coarse)').matches||navigator.maxTouchPoints>0;
+const VERSION='V2.1.0';
+// BASE_H is the smallest canvas. Phones held upright get a taller world view, set in resize().
+const W=480,BASE_H=touchMode?440:360,HUD=44,BASE_VH=236;let H=BASE_H,VH=BASE_VH;
 canvas.height=H;
 const TEXT_SCALE=touchMode?2:1,TEXT_WIDTH=touchMode?192:385,TEXT_LINES=touchMode?4:3;
 const C={ink:'#071f27',navy:'#0b3440',navy2:'#14505a',cream:'#fff0b9',cream2:'#fff8d7',white:'#fff7dd',gold:'#ffc94f',tan:'#df9b63',pink:'#ff9fba',mintDark:'#2d5e59',red:'#ca4d43',green:'#3e8970',brown:'#714326',water:'#4199be'};
@@ -142,108 +147,251 @@ function drawConductorPortrait(x, y) {
 
 // STATION DATA: maps, errands, characters and timed encounters have no level-specific game-loop branches.
 const WORLD={w:800,h:464};
-const PATROLS=[
- {x:150,y:210,axis:'x',min:90,max:530,speed:33,dir:1},
- {x:490,y:352,axis:'x',min:100,max:700,speed:29,dir:-1},
- {x:680,y:265,axis:'y',min:190,max:417,speed:28,dir:1},
- {x:345,y:190,axis:'y',min:175,max:425,speed:34,dir:1},
- {x:570,y:410,axis:'y',min:165,max:425,speed:36,dir:-1}
-];
+// Shared look of each stop, plus the map Rush Hour uses. Story mode lays its own map over the top (STORY, below).
 const STATIONS=[
- {name:'BELLWOOD',sign:'BELLWOOD',time:60,theme:'village',floor:'#e8bd78',roof:'#b95442',wall:'#f0c163',spawn:[400,220],bags:[[68,186],[170,382],[485,186],[738,398]],solids:[[210,246,96,30,'bench'],[430,300,96,30,'flowers']],patrols:[0,1,2],events:[],
-  quest:{item:'TICKET',giver:'conductor',receiver:null},
-  npcs:[['conductor','CONDUCTOR',644,184,'#17566c'],['dog','DOG',392,371,'#ffffff']],
-  briefing:['The Lantern Festival is five stops away. Four suitcases, one rather ambitious holiday.','Collect four bags and talk to the conductor for your ticket. Follow the TASK marker.','WASD or arrows move. SPACE interacts. The clock pauses while you read. Close this briefing to begin.'],
-  giverLines:['All aboard the festival line! Here is your ticket. Try not to pack the dog.','Find your four cases, then walk UP into the striped open doorway. I will meet you at the next stop.'],
-  optional:{conductor:['Your ticket is safe. Four cases, then the open door to my right.'],dog:['A familiar wag. Every journey needs a good travelling companion.']}},
- {name:'LAKESIDE HALT',sign:'LAKESIDE',time:65,theme:'lake',floor:'#c5c8a1',roof:'#437d87',wall:'#f0dcaa',spawn:[400,220],bags:[[70,195],[195,415],[484,191],[739,394]],solids:[[205,270,110,28,'bench'],[435,247,105,30,'flowers']],patrols:[0,2,3,4],events:[],
-  quest:{item:'POSTCARD',pickup:[100,180],receiver:'traveller'},
-  npcs:[['conductor','CONDUCTOR',644,184,'#17566c'],['dog','DOG',385,388,'#ffffff'],['traveller','MIRA',705,350,'#bc6485']],
-  briefing:['Lakeside Halt. The water glitters, but Mira has lost a postcard for someone at the festival.','Find the marked postcard and bring it to Mira. Four bags need collecting too. Watch the crossing commuters.'],
-  pickupLines:['A postcard: SEE YOU UNDER THE LANTERNS. Mira will be relieved.'],
-  missingLines:['My postcard blew away near the western lake rail. Look for the gold ITEM marker.'],
-  receiverLines:['You found it! My brother is waiting at the festival. I thought I had lost his address.','Thank you. If we meet at Lantern Terminus, I owe you a story.'],
-  optional:{conductor:['Crossing commuters go north and south. The outer path gives you more room.'],traveller:['See you under the lanterns. And mind those suitcases!']}},
- {name:'MARKET JUNCTION',sign:'MARKET',time:75,theme:'market',floor:'#d7ad86',roof:'#964959',wall:'#e5bd8a',spawn:[400,220],bags:[[76,192],[185,418],[472,178],[738,410]],solids:[[205,258,110,34,'stall'],[435,258,118,34,'stall']],patrols:[0,1,2,4],
-  events:[{type:'trolley',first:10,interval:16,duration:5,rect:[337,245,72,62],label:'TROLLEY CROSSING'}],
-  quest:{item:'PARCEL',giver:'vendor',receiver:'porter'},
-  npcs:[['conductor','CONDUCTOR',644,184,'#17566c'],['dog','DOG',390,399,'#ffffff'],['vendor','VENDOR',120,225,'#b96845'],['porter','PORTER',696,370,'#60854e']],
-  briefing:['Market Junction smells of cinnamon and hurried decisions. The vendor needs a parcel delivered.','Talk to the vendor, take the parcel to the porter, and gather four bags. A trolley crosses the shortcut.'],
-  giverLines:['Lantern candles for the porter. Please keep them upright. The candles have standards.'],
-  missingLines:['The vendor on the west side has my parcel of festival candles.'],
-  receiverLines:['Right on time! These candles will light the platform at the festival.','The trolley blocks the centre briefly. Watch its warning and go around the stalls if you need to.'],
-  optional:{vendor:['Thank you for taking the candles. Everything feels brighter already.'],porter:['Parcel delivered. Your cases are the only cargo left.'],conductor:['The trolley whistles two seconds before it moves. The southern path stays open.']}},
- {name:'HILLCREST STATION',sign:'HILLCREST',time:75,theme:'hill',floor:'#b9b8a2',roof:'#426c67',wall:'#d9c69d',spawn:[400,220],bags:[[65,180],[187,405],[480,205],[737,407]],solids:[[205,248,102,30,'hedge'],[435,318,112,30,'bench']],patrols:[0,1,2,3],
+ {name:'BELLWOOD',sign:'BELLWOOD',theme:'village',floor:'#e8bd78',roof:'#b95442',wall:'#f0c163',spawn:[400,220],bags:[[68,186],[170,382],[485,186],[738,398]],solids:[[210,246,96,30,'bench'],[430,300,96,30,'flowers']],events:[],npcs:[['dog','DOG',392,371]]},
+ {name:'LAKESIDE HALT',sign:'LAKESIDE',theme:'lake',floor:'#c5c8a1',roof:'#437d87',wall:'#f0dcaa',spawn:[400,220],bags:[[70,195],[195,415],[484,191],[739,394]],solids:[[205,270,110,28,'bench'],[435,247,105,30,'flowers']],events:[],npcs:[['dog','DOG',385,388]]},
+ {name:'MARKET JUNCTION',sign:'MARKET',theme:'market',floor:'#d7ad86',roof:'#964959',wall:'#e5bd8a',spawn:[400,220],bags:[[76,192],[185,418],[472,178],[738,410]],solids:[[205,258,110,34,'stall'],[435,258,118,34,'stall']],events:[{type:'trolley',first:10,interval:16,duration:5,rect:[337,245,72,62],label:'TROLLEY CROSSING'}],npcs:[['dog','DOG',390,399]]},
+ {name:'HILLCREST STATION',sign:'HILLCREST',theme:'hill',floor:'#b9b8a2',roof:'#426c67',wall:'#d9c69d',spawn:[400,220],bags:[[65,180],[187,405],[480,205],[737,407]],solids:[[205,248,102,30,'hedge'],[435,318,112,30,'bench']],events:[{type:'crowd',first:12,interval:19,duration:8,rect:[570,152,76,40],label:'ARRIVING PASSENGERS'}],npcs:[['dog','DOG',381,390]]},
+ {name:'LANTERN TERMINUS',sign:'LANTERN',theme:'festival',floor:'#c9a995',roof:'#784d76',wall:'#e4ba88',spawn:[400,220],bags:[[70,190],[196,421],[490,184],[734,408]],solids:[[205,252,112,34,'flowers'],[435,295,115,34,'stall']],events:[{type:'crowd',first:10,interval:18,duration:8,rect:[570,152,76,40],label:'FESTIVAL ARRIVALS'}],npcs:[['dog','DOG',384,385]]}
+];
+// RUSH HOUR DATA: the same five maps, bags in a fixed order, a busier platform. order lists indexes into the station's bags.
+// lanes: [axis, fixed position, min, max, start, direction]. They follow the lines between the bags, so walking straight
+// at the next bag meets someone coming the other way, and stepping aside gets you past. qa/balance.js checks that.
+// speed is the base commuter speed. Bumps also take BUMP_SECONDS off the clock.
+const BUMP_SECONDS=4;
+const RUSH=[
+ {time:35,panic:40,rise:1.3,bump:18,speed:37,order:[2,0,1,3],lanes:[['x',188,100,450,110,1],['y',168,212,350,340,-1],['x',395,205,700,690,-1],['y',731,195,365,200,1],['x',206,80,520,90,1],
+  ['y',132,170,430,400,-1],['y',350,170,430,190,1],['y',385,170,430,420,-1],['y',560,175,430,200,1],['y',610,175,430,420,-1],['x',412,200,700,230,1],['y',660,215,430,300,1]]},
+ {time:35,panic:43,rise:1.3,bump:18,speed:44,order:[0,1,2,3],lanes:[['x',194,105,450,110,1],['y',190,215,385,380,-1],['x',352,100,700,490,-1],['y',570,165,425,410,-1],['y',735,190,360,200,1]]},
+ {time:43,panic:38,rise:1.3,bump:18,speed:48,order:[1,2,0,3],lanes:[['x',190,110,440,120,1],['x',408,220,700,600,-1],['y',185,200,385,380,-1],['y',570,165,425,410,-1],['x',345,100,700,200,1],['y',733,190,375,200,1]]},
+ {time:46,panic:36,rise:1.3,bump:18,speed:52,order:[0,3,1,2],lanes:[['x',186,100,445,110,1],['x',406,225,700,240,1],['x',396,225,700,690,-1],['y',570,205,425,410,-1],['y',345,175,425,190,1],['x',208,515,700,690,-1],['y',735,190,375,200,1]]},
+ {time:52,panic:40,rise:1.35,bump:18,speed:56,order:[3,1,2,0],lanes:[['x',190,105,455,110,1],['x',418,230,700,240,1],['x',408,230,700,690,-1],['y',570,205,425,410,-1],['y',345,175,425,190,1],['x',188,525,690,680,-1],['y',735,190,375,200,1],['x',240,340,700,350,1]]}
+];
+// STORY MODE: everything you read and every story map lives in this block, so the script can change without touching the game loop.
+// Pages must fit four lines of about 32 characters on a phone. qa/test.js checks every one.
+// Each station: chapter, clock and panic settings, its own map, the twist, the errand, the people and the lines.
+//  lanes: [axis, fixed position, min, max, start, direction], as in Rush Hour.  side: which end the train stands at.
+//  fog / dark: how far you can see.  ride: a case on a moving barrow.  change: the train swaps ends once everything is done.
+const BREATH={time:2.4,calm:16},DOG={calm:15,rest:14},BREATHE_HOW=touchMode?'tap BREATHE':'press SPACE';
+const CAST={CONDUCTOR:'#17566c',MIRA:'#bc6485',VENDOR:'#b96845',PORTER:'#60854e','FESTIVAL HOST':'#9966ac',GRAN:'#8d7fb0'};
+const INTRO=[
+ {art:'missed',who:'LAST YEAR',text:"Four cases, one train, and a platform full of people. You couldn't move."},
+ {art:'gone',who:'LAST YEAR',text:'The last train left without you. You stood there until they turned off the lights.'},
+ {art:'alone',who:'LAST YEAR',text:"Up on the hill, Gran lit the Lantern Festival by herself. She said it didn't matter."},
+ {art:'cases',who:'TONIGHT',text:'Her hands are too shaky for it now. The lanterns are in your cases. All four of them.'},
+ {art:'note',who:"GRAN'S NOTE",text:"When it gets too loud, stop. Breathe. Then take one more step. That's all anyone does."},
+ {art:'platform',who:'TONIGHT',text:"Five stations. Five trains. You promised her you'd be there."}
+];
+const STORY=[
+ {chapter:'THE SAME PLATFORM',time:43,panic:34,rise:1.7,bump:22,speed:38,side:'east',tint:'rgba(120,50,20,.10)',
+  spawn:[400,230],bags:[[58,226],[256,414],[488,190],[744,420]],solids:[[210,246,96,30,'bench'],[430,300,96,30,'flowers'],[590,326,90,28,'bench'],[100,310,84,28,'flowers']],events:[],
+  lanes:[['x',200,60,600,90,1],['x',232,320,760,700,-1],['x',376,60,760,640,-1],['x',398,60,760,120,1],['x',430,60,760,560,1],['y',76,175,435,400,-1],['y',330,175,435,200,1],['y',360,175,435,420,-1],['y',548,175,435,300,1],['y',712,180,435,220,1]],
+  quest:{item:'TICKET',giver:'conductor',receiver:null},npcs:[['conductor','CONDUCTOR',644,184],['dog','DOG',392,350]],
+  arrive:['Bellwood. Same platform, same clock, same crowd. Your cases are all over the place already.','Find all four, get your ticket from the conductor, then walk up into the train.','If panic climbs, '+BREATHE_HOW+'. It costs you a little time. So does freezing.'],
+  hint:'Four cases, one ticket, then the train. Follow the gold marker. Mind the crowd.',
+  giver:['I know you. You stood by that bench last year until I locked up.',"Here's your ticket. Nobody's locking up on you tonight.",'And mind the dog. He came in alone on the early train. Been watching the door ever since.'],
+  dog:['The dog looks at you, then at your cases, then at you.','He leans on your leg. Your breathing slows. He seems to have decided something.'],
+  optional:{conductor:['Four cases, then up through the open door. You were closer last year than you think.']},
+  thoughts:['This is where it happened.','Everyone is looking at you.',"You're going to freeze again."],
+  onboard:[['TRAIN CAUGHT',"You're on the train. Last year you never got this far."],['DOG','The dog got on too. Nobody saw him buy a ticket.']],aboard:[]},
+ {chapter:'THE FOG',time:47,panic:36,rise:1.7,bump:22,speed:40,side:'west',fog:128,tint:'rgba(120,140,150,.16)',
+  spawn:[715,235],bags:[[742,424],[420,398],[566,196],[150,262]],solids:[[270,240,260,92,'pond'],[120,336,80,26,'flowers'],[600,262,90,28,'bench']],events:[],
+  lanes:[['x',212,60,740,300,1],['x',188,110,740,560,-1],['x',366,220,740,250,1],['x',428,60,740,600,-1],['x',394,60,740,180,1],['y',235,175,435,420,-1],['y',560,175,435,240,1],['y',92,180,435,300,1]],
+  quest:{item:'POSTCARD',pickup:[236,300],receiver:'mira'},npcs:[['mira','MIRA',640,372]],
+  arrive:['Lakeside Halt. Fog off the water, thick as wool. People walk out of it without warning.','You change trains here. Your cases are somewhere in the white, and the train is at the WEST end.'],
+  hint:'You can only see a few steps. Slow down near the edge of the fog. The train is WEST.',
+  missing:["I've lost my brother's postcard. It has the only address I've got. It blew off towards the lake."],
+  pickup:['SEE YOU UNDER THE LANTERNS, it says. The ink has run, as if someone held it for a long time.'],
+  receive:["You found it. It's nine years since we spoke. I've let two trains go tonight. I lost my nerve.","You as well? Then I'll get on this one if you will."],
+  optional:{mira:["I'm coming. I'm right behind you. Keep walking so I have to."]},
+  thoughts:["You can't see who's out there.",'What if you miss it again?',"You're lost. You're always lost."],
+  onboard:[['MIRA',"It's easier to be scared next to someone."],['MIRA',"My brother used to carry me up that hill to see your gran's lanterns."]],aboard:['MIRA']},
+ {chapter:'TOO LOUD',time:46,panic:38,rise:1.6,bump:22,speed:44,side:'east',tint:'rgba(60,30,80,.16)',
+  spawn:[400,186],bags:[[160,294],[500,294],[640,428],[300,388]],ride:{bag:3,min:70,max:560,speed:44},solids:[[96,218,120,34,'stall'],[268,218,120,34,'stall'],[440,218,120,34,'stall'],[96,322,120,34,'stall'],[268,322,120,34,'stall'],[440,322,120,34,'stall']],
+  events:[{type:'trolley',first:9,interval:15,duration:4.5,rect:[392,256,44,66],label:'TROLLEY CROSSING'}],
+  lanes:[['x',282,60,700,250,1],['x',308,60,700,600,-1],['x',200,60,740,120,1],['x',414,60,740,680,-1],['x',438,60,740,240,1],['y',242,175,440,200,1],['y',414,200,440,420,-1],['y',590,175,440,260,1],['y',664,200,440,400,-1],['y',736,175,440,220,1]],
+  quest:{item:'CANDLES',giver:'vendor',receiver:'porter'},npcs:[['conductor','CONDUCTOR',644,184],['vendor','VENDOR',58,300],['porter','PORTER',704,362]],
+  arrive:['Market Junction. Everyone is shouting, and nobody is shouting at you. It feels the same.','A lad with a barrow has picked up one of your cases by mistake. Catch him.'],
+  hint:'One case is on the move, so cut it off. The trolley blocks the middle when the whistle goes.',
+  giver:["You're her grandchild! Forty years I've sold your gran her candles.",'She never came this year. Take these to the porter for me, quick as you can.'],
+  missing:["I'm waiting on candles from the vendor, over on the west side. Can't load up without them."],
+  receive:["Candles, lovely. Right, you're on my list. Five cases for the hill.","Four? Says five here. Well, somebody can't count, and I don't think it's me."],
+  optional:{vendor:["Go on, love. She'll be watching the road."],porter:["Five, it says. I've underlined it."],conductor:['Me again. Same train, further up. The whistle means the trolley is about to move.']},
+  thoughts:['Too many voices.',"They all know where they're going. You don't.","Get out. Get out. Get out."],
+  onboard:[['VENDOR',"Shut the stall early. Forty years, and I've never once seen them lit."],['PORTER','He checks his list again. Five cases. He underlines it twice.']],aboard:['MIRA','VENDOR','PORTER']},
+ {chapter:'THE CHANGE',time:51,panic:40,rise:1.45,bump:20,speed:46,side:'east',change:{hold:10,surge:1.15},tint:'rgba(10,20,60,.30)',
+  spawn:[400,196],bags:[[126,292],[470,292],[88,426],[704,424]],solids:[[110,232,230,24,'hedge'],[430,232,190,24,'hedge'],[230,326,300,24,'hedge'],[600,326,120,24,'hedge'],[40,326,110,24,'hedge']],
   events:[{type:'crowd',first:12,interval:19,duration:8,rect:[570,152,76,40],label:'ARRIVING PASSENGERS'}],
-  quest:{item:'WHISTLE',pickup:[112,192],receiver:'conductor'},
-  npcs:[['conductor','CONDUCTOR',672,212,'#17566c'],['dog','DOG',381,390,'#ffffff']],
-  briefing:['Hillcrest Station. The conductor has misplaced his whistle. Even professionals have mornings like this.','Find the marked whistle and bring it back. Incoming passengers are announced before they reach the platform.'],
-  pickupLines:['One whistle, slightly muddy. The dog looks innocent. Suspiciously innocent.'],
-  missingLines:['My whistle is near the west garden. I cannot give the all-clear without it.'],
-  receiverLines:['There it is! A station without a whistle is just a very anxious garden.','Next stop: Lantern Terminus. Watch for the arriving crowd and bring all four bags.'],
-  optional:{conductor:['Listen for the arrival announcement. Let the crowd pass or take the outer path.']}},
- {name:'LANTERN TERMINUS',sign:'LANTERN',time:80,theme:'festival',floor:'#c9a995',roof:'#784d76',wall:'#e4ba88',spawn:[400,220],bags:[[70,190],[196,421],[490,184],[734,408]],solids:[[205,252,112,34,'flowers'],[435,295,115,34,'stall']],patrols:[0,1,2,3,4],
-  events:[{type:'crowd',first:10,interval:18,duration:8,rect:[570,152,76,40],label:'FESTIVAL ARRIVALS'}],
-  quest:{item:'BANNER',pickup:[110,181],receiver:'host'},
-  npcs:[['conductor','CONDUCTOR',656,186,'#17566c'],['dog','DOG',384,385,'#ffffff'],['host','FESTIVAL HOST',691,330,'#9966ac'],['traveller','MIRA',120,330,'#bc6485']],
-  briefing:['Lantern Terminus! The candles have arrived. Mira has found her brother. Only the welcome banner is missing.','Bring the banner to the host, gather your bags, then catch the last shuttle to the festival square.'],
-  pickupLines:['WELCOME, EVERYONE! A small banner with a very large job.'],
-  missingLines:['Our banner is by the west lantern stand. Bring it here and we can welcome the whole town.'],
-  receiverLines:['Beautiful. The candles, the postcard, the whistle... you helped this journey come together.','Four bags and one last train. We will see you beneath the lanterns.'],
-  optional:{traveller:['You made it! My brother loved the postcard. Thank you for bringing a little piece of home.'],host:['The square is ready. Your last shuttle leaves through the open doorway.'],conductor:['One last departure, old friend. The dog and I saved you a seat.']}}
+  lanes:[['x',190,60,740,120,1],['x',212,60,700,620,-1],['x',280,60,740,300,1],['x',306,60,740,560,-1],['x',378,60,740,200,1],['x',404,60,740,640,-1],['x',436,60,740,420,1],['y',385,175,318,300,-1],['y',190,268,440,430,-1],['y',565,268,440,300,1]],
+  quest:{item:'WHISTLE',pickup:[186,198],receiver:'conductor'},npcs:[['conductor','CONDUCTOR',660,214]],
+  arrive:["Hillcrest. Nearly dark. You can see Gran's hill from here, and there's no light on it.","The conductor is patting his pockets. That's never a good sign."],
+  hint:'Four cases, and his whistle. Listen out. Things change late up here.',
+  missing:["I've lost my whistle by the west garden. Without it I can't hold a train for anyone."],
+  pickup:['One whistle, covered in dog hair. The dog looks the other way.'],
+  receive:["Good. Now I can hold a train if I have to. Ten seconds, mind. It's all the rules allow."],
+  optional:{conductor:["Ten seconds. If I blow it, don't stop to ask why. Run."]},
+  thoughts:['The hill is dark.',"She's stopped waiting.","You're too late. You were always too late."],
+  onboard:[['CONDUCTOR',"Thirty years on this line, and I've always got off at the last stop but one. Not tonight."],['EVERYONE','They all look out of the window. The hill is still dark.']],aboard:['MIRA','VENDOR','PORTER','CONDUCTOR']},
+ {chapter:'LIGHTS OUT',time:60,panic:42,rise:1.4,bump:20,speed:48,side:'east',dark:96,
+  spawn:[400,222],bags:[[60,424],[405,424],[738,424],[300,192]],solids:[[356,280,90,54,'flowers'],[150,222,90,30,'stall'],[560,222,90,30,'stall'],[150,350,90,30,'stall'],[560,350,90,30,'stall']],
+  events:[{type:'crowd',first:12,interval:18,duration:8,rect:[570,152,76,40],label:'FESTIVAL ARRIVALS'}],
+  lanes:[['x',200,60,700,120,1],['x',214,60,540,500,-1],['x',268,60,740,300,1],['x',300,460,740,640,-1],['x',318,60,340,200,1],['x',400,60,740,640,-1],['x',436,60,740,240,1],['x',412,60,740,120,1],['y',110,175,440,300,1],['y',300,175,440,420,-1],['y',500,175,440,200,1],['y',690,190,440,380,-1]],
+  quest:{item:'MATCHES',pickup:[744,292],receiver:'host'},npcs:[['host','FESTIVAL HOST',84,262],['mira','MIRA',520,322],['vendor','VENDOR',330,372],['porter','PORTER',474,250],['conductor','CONDUCTOR',660,186]],
+  arrive:["Lantern Terminus. The power's gone, all the way up the hill. People carry what light they have.",'Gran is up there in the dark. Find your cases, find some matches, and catch the last train.'],
+  hint:'Watch for the small lights. Each one is a person. Your friends are here too.',
+  missing:["Forty lamps, and nothing to light them with. There were matches by the east lamp."],
+  pickup:['A box of matches, bone dry. One of them has already been struck.'],
+  receive:["Stand back. There. Now you can see who you're running past. Go on, she's waiting.","Oh, and somebody's left a case at the end of the platform. Not one of yours, is it?"],
+  optional:{mira:['See you under the lanterns. I mean it this time.'],vendor:["Mind the step, love. You're nearly there."],porter:["Four on the train, one on the platform. That's five. I said five."],conductor:["Last train. I'm not blowing any whistle until you're on it."],host:['Forty lamps lit. The rest is up to you and that hill.']},
+  thoughts:[["MIRA",'Keep going! I can see you!'],['PORTER','This way! Mind your backs!'],['CONDUCTOR',"Breathe. I've got the door."]],
+  aboard:[]}
+];
+// lit: how many of the four big lanterns are burning.  calm: what the panic bar shows.
+const FINALE=[
+ {art:'hill',lit:0,calm:38,who:'THE HILL',text:'The top, at last. One small light, and one small person holding it.'},
+ {art:'hill',lit:0,calm:34,who:'GRAN',text:'You came. All that way, and through all those people.'},
+ {art:'hill',lit:0,calm:30,who:'YOU',text:'I had to keep stopping. Just to breathe.'},
+ {art:'hill',lit:0,calm:24,who:'GRAN',text:'So did I, dear. Every single year. How do you think I knew what to write?'},
+ {art:'hill',lit:1,calm:18,who:'MIRA',text:'Mira lights the first one. Somewhere in the dark, a man says her name.',sound:'light'},
+ {art:'hill',lit:2,calm:12,who:'VENDOR',text:'The vendor and the porter light theirs, arguing about who goes first.',sound:'light'},
+ {art:'hill',lit:3,calm:6,who:'CONDUCTOR',text:'The conductor lights his, and forgets to check his watch.',sound:'light'},
+ {art:'hill',lit:4,calm:0,who:'YOU',text:'The last one is yours. You strike the match. Your hands are steady.',sound:'light'},
+ {art:'hill',lit:4,calm:0,who:'GRAN',text:'I see you met Biscuit. I sent him down on the early train to fetch you.'},
+ {art:'rise',calm:0,who:'THE LANTERN FESTIVAL',text:"Four cases of lanterns. One whole sky. You didn't miss it.",sound:'home'},
+ {art:'fifth',who:'MUCH LATER',text:'The platform is empty, except for one case. Nobody packed it. Nobody saw it arrive.',sound:'chime'},
+ {art:'tag',who:'THE FIFTH CASE',text:"The label has your name on it. The stop it's bound for isn't on any map."}
 ];
 // Stable map geometry: an open southern bypass and side corridors surround the obstacles.
-const DOOR={x:714,y:128,w:30,h:26},THRESHOLD={x:720,y:143,w:18,h:9};
+// The train usually stands at the east end. Some story stops use the west one.
+const DOORS={east:{x:714,y:128,w:30,h:26},west:{x:62,y:128,w:30,h:26}},door=()=>DOORS[side],threshold=()=>({x:door().x+6,y:143,w:18,h:9});
+let side='east',changeAnim=0;
 const player={x:74,y:410,facing:'down',moving:false};
 let stationIndex=0,station=STATIONS[0],state='start',previousState='playing',clock=60,panic=25,elapsed=0,anim=0,departureAnim=0;
-let awaitingFirstAction=false;
+let awaitingFirstAction=false,mode='story',rushPick=0,rushResult=null,viewRatio=.85;
 let bags=[],actors=[],commuters=[],events=[],waves=[],questStep=0,carried='',dogCooldown=0,invulnerable=0,stumble=0,doorInside=false;
-let pages=[],pageIndex=0,speaker='YOU',notice='',noticeTime=0,dialogueReturn='playing';
+let pages=[],pageIndex=0,speaker='YOU',notice='',noticeWho='YOU',noticeTime=0,dialogueReturn='playing';
+// Story only: breathing, the dog at your heels, the worry voice, extra seconds after repeated tries, and the scene being shown.
+let breath=0,dogJoined=false,trail=[],worried=0,mercy=0,lastCall=false,heartbeat=0,heartWait=0,reel=[],reelDone=null;const fails={};
+const run=()=>(mode==='rush'?RUSH:STORY)[stationIndex];
 const camera={x:0,y:0},keys=new Set(),pointers=new Map();
 // SAVE DATA: only completed stations and preferences persist. Bad storage never stops play.
-const SAVE_KEY='bellwood-journey-v1';let save={version:1,unlocked:0,complete:false,muted:false},storageOK=true;
-try{const stored=JSON.parse(localStorage.getItem(SAVE_KEY));if(stored&&stored.version===1&&Number.isInteger(stored.unlocked)&&stored.unlocked>=0&&stored.unlocked<5&&typeof stored.complete==='boolean'&&typeof stored.muted==='boolean')save=stored;}catch{storageOK=false;}
-function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch{storageOK=false;}}
+// tale marks which story the progress belongs to. Progress from the old story (before tale 2) starts again; the mute choice stays.
+const TALE=2,SAVE_KEY='bellwood-journey-v1';let save={version:1,tale:TALE,unlocked:0,complete:false,muted:false},storageOK=true;
+function readSave(){let text=null;try{text=localStorage.getItem(SAVE_KEY);}catch{storageOK=false;}try{const stored=JSON.parse(text);if(stored&&stored.version===1&&Number.isInteger(stored.unlocked)&&stored.unlocked>=0&&stored.unlocked<STATIONS.length&&typeof stored.complete==='boolean'&&typeof stored.muted==='boolean')return stored.tale===TALE?stored:{...stored,tale:TALE,unlocked:0,complete:false};}catch{}return null;}
+save=readSave()||save;
+// Another tab may have moved on, so each save re-reads the stored copy and changes only its own part.
+// Muting in an old tab therefore keeps newer progress, while New Journey still clears it.
+function persist(change){save={...((storageOK&&readSave())||save)};change(save);try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch{storageOK=false;}}
+addEventListener('storage',e=>{if(e.key!==SAVE_KEY)return;const stored=readSave();if(stored){save=stored;syncControls();}});
+// Rush Hour best times live under their own key, so story saves keep their v2.0 format and New Journey never clears them.
+// RUSH_RULES goes up whenever the balance changes, so times from an easier version never sit beside new ones.
+const RUSH_RULES=3,RUSH_KEY=SAVE_KEY+'-rush-'+RUSH_RULES;let best=STATIONS.map(()=>null);
+// Another tab may have saved since we last looked, so merge the faster time per station before showing or writing.
+function syncBest(){try{const stored=JSON.parse(localStorage.getItem(RUSH_KEY));if(stored&&stored.version===1&&Array.isArray(stored.best))best=best.map((mine,i)=>{const theirs=stored.best[i];return Number.isFinite(theirs)&&theirs>0&&(mine===null||theirs<mine)?theirs:mine;});}catch{}}
+function persistBest(){syncBest();try{localStorage.setItem(RUSH_KEY,JSON.stringify({version:1,best}));}catch{storageOK=false;}}
+syncBest();
+// Browsers pass saves between tabs a moment late, so two near-simultaneous saves can cross. If a list arrives without our
+// faster time, save the merged list again. Times only ever go down, so the tabs settle.
+addEventListener('storage',e=>{if(e.key!==RUSH_KEY||!e.newValue)return;syncBest();let theirs=[];try{theirs=JSON.parse(e.newValue).best||[];}catch{}if(best.some((b,i)=>b!==null&&b!==theirs[i]))persistBest();});
 // AUDIO: created only from a user gesture, no audio files or network requests.
-let audio=null;
-function unlockAudio(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!audio&&Audio)audio=new Audio();if(audio?.state==='suspended')audio.resume().catch(()=>{});}catch{}}
-function sound(kind){if(save.muted||!audio||audio.state!=='running')return;const notes={pickup:[660,880],talk:[330],bump:[100,70],dog:[260,380],whistle:[880,1100]}[kind]||[440];try{notes.forEach((frequency,i)=>{const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+i*.09;osc.type=kind==='bump'?'sawtooth':'square';osc.frequency.value=frequency;gain.gain.setValueAtTime(.025,t);gain.gain.exponentialRampToValueAtTime(.001,t+.1);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+.11);});}catch{}}
+// Phones count the end of a touch as the gesture, and can interrupt sound after a call or an app switch, so every
+// finished touch, click or key press tries again.
+let audio=null,audioOut=null;
+function unlockAudio(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+ if(!audio||audio.state==='closed'){audio=new Audio();audioOut=audio.createDynamicsCompressor();audioOut.connect(audio.destination);const report=()=>emit('audio',{state:audio.state,rate:audio.sampleRate,route:navigator.audioSession?.type||''});audio.onstatechange=report;report();
+  const silent=audio.createBufferSource();silent.buffer=audio.createBuffer(1,1,22050);silent.connect(audio.destination);silent.start(0);}
+ if(audio.state!=='running')audio.resume().catch(()=>{});}catch(e){emit('audio',{state:'error',why:String(e).slice(0,120)});}}
+for(const type of ['touchend','pointerup','click','keydown'])addEventListener(type,unlockAudio,{capture:true,passive:true});
+// Each sound: [wave, loudness, seconds per note, notes in Hz]. Nothing sits below 150 Hz, which phone speakers cannot play.
+const SOUNDS={pickup:['square',.16,.1,[660,880]],talk:['square',.12,.07,[440]],bump:['sawtooth',.3,.13,[240,160]],dog:['triangle',.4,.09,[520,760]],whistle:['square',.16,.14,[880,1100,880,1100]],tick:['square',.16,.06,[1040]],record:['square',.16,.12,[660,880,1100,1320]],heart:['triangle',.42,.09,[190,160]],breath:['triangle',.14,.55,[262,196]],chime:['triangle',.3,.28,[659,523]],light:['triangle',.3,.16,[523,659,784]],home:['triangle',.3,.24,[523,659,784,1047,784,1047,1319]]};
+function playNotes(ctx,out,kind){const [wave,loud,length,notes]=SOUNDS[kind];notes.forEach((hz,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain(),at=ctx.currentTime+.01+i*length;osc.type=wave;osc.frequency.value=hz;gain.gain.setValueAtTime(loud,at);gain.gain.setValueAtTime(loud,at+length*.6);gain.gain.exponentialRampToValueAtTime(.001,at+length);osc.connect(gain);gain.connect(out);osc.start(at);osc.stop(at+length+.02);});}
+function sound(kind){if(save.muted||!audio)return;try{if(audio.state==='running')playNotes(audio,audioOut,kind);else{const asked=performance.now();audio.resume().then(()=>{if(audio.state==='running'&&performance.now()-asked<600)playNotes(audio,audioOut,kind);}).catch(()=>{});}}catch{}}
+// PLAY LOG: the game sends nothing anywhere. It fires a 'bellwood:log' event in the page, one per trip; only the private
+// test page listens (qa/test-page/capture.js). Each trip holds what happened, when, and where you walked.
+let trip=null;const attempts={};
+function emit(type,data){try{dispatchEvent(new CustomEvent('bellwood:log',{detail:{type,...data}}));}catch{}}
+function startTrip(){const key=mode+' '+(stationIndex+1);attempts[key]=(attempts[key]||0)+1;trip={id:Math.random().toString(36).slice(2,8),mode,station:stationIndex+1,attempt:attempts[key],bumps:0,pets:0,breaths:0,mercy,peak:Math.round(panic),events:[],path:[],nextStep:0};}
+function note(what){if(trip&&trip.events.length<80)trip.events.push(elapsed.toFixed(1)+' '+what+' @'+Math.round(player.x)+','+Math.round(player.y)+' panic '+Math.round(panic)+' clock '+clock.toFixed(1));}
+function tripReport(result){const {nextStep,path,...rest}=trip;emit('trip',{...rest,result,seconds:+elapsed.toFixed(1),clock:+clock.toFixed(1),panic:Math.round(panic),bags:bags.filter(b=>b.found).length,errand:questStep,path:path.join(' ')});}
+function endTrip(result){if(trip&&elapsed>0)tripReport(result);trip=null;}
+addEventListener('pagehide',()=>endTrip('closed'));
 function clearInput(){keys.clear();pointers.clear();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'));player.moving=false;}
-function setState(next){clearInput();state=next;syncControls();}
-function freshStation(index){
- stationIndex=index;station=STATIONS[index];clock=station.time;panic=25;elapsed=0;anim=0;departureAnim=0;
+// Held keys survive dialogue and pauses. Anything that needs a fresh press calls clearInput() itself.
+function setState(next){player.moving=false;state=next;syncControls();}
+const rush=()=>RUSH[stationIndex],nextBag=()=>bags.find(b=>!b.found),runTime=()=>rush().time-clock,seconds=n=>n.toFixed(1);
+// Retry passes keepHeld, so a held arrow or thumb carries straight on. A new station waits for a fresh press.
+function freshStation(index,keepHeld=false){
+ endTrip(keepHeld&&state==='playing'?'retried':'left');if(!keepHeld)clearInput();const rushing=mode==='rush';stationIndex=index;station=rushing?STATIONS[index]:{...STATIONS[index],...STORY[index]};const set=run();
+ // Story only: from the third try, the conductor holds the train a little longer.
+ mercy=rushing?0:Math.min(3,Math.max(0,(fails[index]||0)-1))*5;
+ clock=set.time+mercy;panic=set.panic;elapsed=0;rushResult=null;anim=0;departureAnim=0;changeAnim=0;side=rushing?'east':station.side;breath=0;trail=[];worried=0;lastCall=false;heartbeat=0;heartWait=0;
  player.x=station.spawn[0];player.y=station.spawn[1];player.facing='up';
- bags=station.bags.map(([x,y],i)=>({x,y,found:false,color:[C.brown,C.green,C.red,'#17698d'][i]}));
- actors=station.npcs.map(([id,name,x,y,coat])=>({id,name,x,y,coat,facing:'down'}));
- commuters=station.patrols.map((i,j)=>({...PATROLS[i],id:'commuter'+j,coat:[C.green,C.pink,'#738cad'][j%3],facing:'down'}));
+ bags=station.bags.map(([x,y],i)=>({x,y,found:false,color:[C.brown,C.green,C.red,'#17698d'][i]}));if(rushing)bags=set.order.map((from,i)=>({...bags[from],number:i+1}));
+ if(!rushing&&station.ride){const r=station.ride;bags[r.bag].ride={min:r.min,max:r.max,speed:r.speed,dir:1};}
+ actors=station.npcs.map(([id,name,x,y])=>({id,name,x,y,coat:CAST[name]||C.white,facing:'down'}));
+ // After Bellwood the dog walks with you.
+ dogJoined=!rushing&&index>0;if(dogJoined)actors.push({id:'dog',name:'DOG',x:player.x-22,y:player.y+4,facing:'down'});
+ commuters=set.lanes.map(([axis,at,min,max,from,dir],j)=>({axis,min,max,dir,x:axis==='x'?from:at,y:axis==='x'?at:from,speed:set.speed*(.9+j%4*.07)})).map((n,j)=>({...n,id:'commuter'+j,coat:COATS[j%6],hair:HAIR[j%4],facing:'down'}));
  events=station.events.map(e=>({...e,next:e.first,phase:'idle',end:0}));waves=[];
- questStep=0;carried='';dogCooldown=0;invulnerable=0;stumble=0;doorInside=false;notice='';noticeTime=0;
+ // A lane can clip this station's furniture (Hillcrest's bench did): step down until the commuter can walk.
+ for(const n of commuters)for(let i=0;i<12&&!passable(n.x,n.y);i++)n.y++;
+ questStep=rushing?2:0;carried='';dogCooldown=0;invulnerable=0;stumble=0;doorInside=false;notice='';noticeWho='YOU';noticeTime=0;
  // Start immediately: the clock waits for movement or a valid interaction.
- awaitingFirstAction=true;pages=[];pageIndex=0;speaker='CONDUCTOR';setState('playing');updateCamera();
+ awaitingFirstAction=true;pages=[];pageIndex=0;speaker='CONDUCTOR';viewRatio=rushing?.62:.85;setState('playing');updateCamera();startTrip();
 }
+// STORY FLOW: opening scenes, then for each stop: arrival lines, play, the carriage, and at the end the hill.
+function playReel(list,done){reel=pages=list;reelDone=done;pageIndex=0;setState('scene');pageSound();}
+function pageSound(){const kind=reel[pageIndex]?.sound;sound(kind||'talk');}
+function turnPage(){if(pageIndex<reel.length-1){pageIndex++;pageSound();return true;}return false;}
+function beginStory(){mode='story';if(save.unlocked===0&&!save.complete)playReel(INTRO,()=>arrive(0));else arrive(save.unlocked);}
+function arrive(index){mode='story';freshStation(index);openDialogue('YOU',station.arrive,'briefing');sound('chime');}
+const inScene=()=>state==='scene'||(state==='station-complete'&&mode==='story')||state==='journey-complete';
 function openDialogue(who,text,kind='dialogue'){speaker=who;pages=(Array.isArray(text)?text:[text]).flatMap(t=>{const lines=wrap(t,TEXT_WIDTH),result=[];for(let i=0;i<lines.length;i+=TEXT_LINES)result.push(lines.slice(i,i+TEXT_LINES).join(' '));return result;});pageIndex=0;dialogueReturn='playing';setState(kind);}
 function advanceDialogue(){if(pageIndex<pages.length-1){pageIndex++;sound('talk');}else setState(dialogueReturn);}
-function announce(text){notice=text;noticeTime=3;}
-function objective(){const q=station.quest;if(questStep<2){if(questStep===1)return 'BRING '+q.item+' TO '+actors.find(a=>a.id===q.receiver)?.name;if(q.giver)return 'TALK TO '+actors.find(a=>a.id===q.giver)?.name;return 'PICK UP THE '+q.item;}if(bags.some(b=>!b.found))return 'COLLECT '+bags.filter(b=>!b.found).length+' MORE BAGS';return 'WALK UP INTO THE OPEN TRAIN DOOR';}
-function objectiveTarget(){const q=station.quest;if(questStep===0)return q.giver?actors.find(a=>a.id===q.giver):{x:q.pickup[0],y:q.pickup[1]};if(questStep===1)return actors.find(a=>a.id===q.receiver);return bags.find(b=>!b.found)||{x:729,y:153};}
-function target(){const candidates=[...actors];if(questStep===0&&station.quest.pickup)candidates.push({id:'item',name:station.quest.item,x:station.quest.pickup[0],y:station.quest.pickup[1]});return candidates.filter(a=>Math.hypot(a.x-player.x,a.y-player.y)<30).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];}
+function announce(text,who='YOU'){notice=text;noticeWho=who;noticeTime=3;}
+function objective(){if(mode==='rush')return nextBag()?'GET BAG '+nextBag().number:'RUN FOR THE TRAIN DOOR';const q=station.quest;if(questStep<2){if(questStep===1)return 'BRING '+q.item+' TO '+actors.find(a=>a.id===q.receiver)?.name;if(q.giver)return 'TALK TO '+actors.find(a=>a.id===q.giver)?.name;return 'PICK UP THE '+q.item;}const left=bags.filter(b=>!b.found).length;if(left)return 'FIND '+left+' MORE CASE'+(left>1?'S':'');return side!==station.side?'RUN TO THE WEST END':'WALK UP INTO THE OPEN TRAIN DOOR';}
+function objectiveTarget(){const q=station.quest;if(questStep===0)return q.giver?actors.find(a=>a.id===q.giver):{x:q.pickup[0],y:q.pickup[1]};if(questStep===1)return actors.find(a=>a.id===q.receiver);return (mode==='rush'?nextBag():nearestBag())||{x:door().x+15,y:153};}
+// The marker sticks with one case until you are clearly closer to another, so it never flickers.
+let marked=null;
+function nearestBag(){const open=bags.filter(b=>!b.found),far=b=>Math.hypot(b.x-player.x,b.y-player.y);if(!open.length)return marked=null;const near=open.reduce((a,b)=>far(b)<far(a)?b:a);if(!open.includes(marked)||far(near)<far(marked)-60)marked=near;return marked;}
+function target(){const candidates=[...actors];if(questStep===0&&station.quest.pickup)candidates.push({id:'item',name:station.quest.item,x:station.quest.pickup[0],y:station.quest.pickup[1]});const near=candidates.filter(a=>Math.hypot(a.x-player.x,a.y-player.y)<(a.id==='dog'&&dogJoined?44:30)).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
+ if(mode==='rush')return near[0];
+ // People and things come first. A dog that has just been petted steps aside, which leaves the button free for BREATHE.
+ return near.find(a=>a.id!=='dog')||near.find(a=>!dogJoined||dogCooldown<=0);}
 function interact(){
- const a=target();if(!a)return;awaitingFirstAction=false;const q=station.quest;sound('talk');
- if(a.id==='dog'){if(dogCooldown<=0){panic=Math.max(0,panic-20);dogCooldown=5;sound('dog');openDialogue('DOG',stationIndex===0?'You pet the dog. A calmer you. Temporarily.':'A familiar friend! Soft ears, deep breath. The dog remembers you.');}else openDialogue('DOG','Still wagging. Give me '+Math.ceil(dogCooldown)+' seconds of walking, then pet again.');return;}
- if(questStep===0&&(a.id==='item'||a.id===q.giver)){questStep=q.receiver?1:2;carried=q.receiver?q.item:'';sound('pickup');openDialogue(a.id==='item'?'YOU':a.name,station.pickupLines||station.giverLines);return;}
- if(a.id===q.receiver&&questStep<2){if(questStep===1){questStep=2;carried='';sound('pickup');openDialogue(a.name,station.receiverLines);}else openDialogue(a.name,station.missingLines);return;}
- openDialogue(a.name,station.optional?.[a.id]||(a.id==='conductor'?'Four bags and your station errand, then the open doorway. You have got this.':'Safe travels! The festival is waiting.'));
+ const a=target();
+ if(!a){if(mode==='story'&&!awaitingFirstAction&&breath<=0){breath=BREATH.time;sound('breath');note('breathe');if(trip)trip.breaths++;}return;}
+ awaitingFirstAction=false;const q=station.quest;
+ // Rush Hour never opens dialogue: the dog calms you on the move.
+ if(mode==='rush'){if(dogCooldown<=0){panic=Math.max(0,panic-20);if(trip)trip.pets++;note('dog');dogCooldown=5;sound('dog');announce('GOOD DOG. 20 LESS PANIC.');}else announce('STILL WAGGING. PET AGAIN IN '+Math.ceil(dogCooldown)+'.');return;}
+ if(a.id==='dog'){panic=Math.max(0,panic-DOG.calm);if(trip)trip.pets++;note('dog');dogCooldown=DOG.rest;sound('dog');if(!dogJoined){dogJoined=true;openDialogue('DOG',station.dog);}else announce('He leans on your leg. '+DOG.calm+' less panic.','DOG');return;}
+ sound('talk');
+ if(questStep===0&&(a.id==='item'||a.id===q.giver)){note('errand started');questStep=q.receiver?1:2;carried=q.receiver?q.item:'';sound('pickup');openDialogue(a.id==='item'?'YOU':a.name,station.pickup||station.giver);checkReady();return;}
+ if(a.id===q.receiver&&questStep<2){if(questStep===1){note('errand done');questStep=2;carried='';sound(station.dark?'light':'pickup');openDialogue(a.name,station.receive);checkReady();}else openDialogue(a.name,station.missing);return;}
+ openDialogue(a.name,station.optional[a.id]);
 }
+// Hillcrest's late change: once everything is done, the train moves to the other end, and the conductor holds it.
+function checkReady(){if(mode!=='story'||!station.change||side!==station.side||questStep<2||bags.some(b=>!b.found))return;side='west';changeAnim=0;clock+=station.change.hold;panic=Math.min(92,panic+8);commuters.forEach(n=>n.speed*=station.change.surge);note('platform change');sound('whistle');announce('PLATFORM CHANGE! The train is at the WEST end. I can hold it '+station.change.hold+' seconds. Run!','CONDUCTOR');noticeTime=6;}
+// The worry speaks up as panic climbs, once per level until you calm down again.
+function worry(){const levels=[45,65,85];if(worried&&panic<levels[worried-1]-12)worried--;const level=levels.filter(v=>panic>=v).length;if(level>worried&&noticeTime<=0){worried=level;const line=station.thoughts[level-1];if(Array.isArray(line))announce(line[1],line[0]);else announce(line,'THE WORRY');}}
 // PHYSICS: feet rectangles, fixed small time steps, and axis resolution prevent tunnelling.
 function rectFeet(x,y){return{x:x-5,y:y-6,w:10,h:6};}
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 function rect(data){return{x:data[0],y:data[1],w:data[2],h:data[3]};}
-function passable(x,y){if(x<24||x>776||y>446)return false;if(y<158&&!(x>=DOOR.x+6&&x<=DOOR.x+DOOR.w-6&&y>=147))return false;const f=rectFeet(x,y);if(station.solids.some(r=>overlap(f,rect(r))))return false;if(events.some(e=>e.type==='trolley'&&e.phase==='active'&&overlap(f,rect(e.rect))))return false;return true;}
+function passable(x,y){if(x<24||x>776||y>446)return false;const d=door();if(y<158&&!(x>=d.x+6&&x<=d.x+d.w-6&&y>=147))return false;const f=rectFeet(x,y);if(station.solids.some(r=>overlap(f,rect(r))))return false;if(events.some(e=>e.type==='trolley'&&e.phase==='active'&&overlap(f,rect(e.rect))))return false;return true;}
 function move(dx,dy){if(passable(player.x+dx,player.y))player.x+=dx;if(passable(player.x,player.y+dy))player.y+=dy;}
-function held(k){return keys.has(k)||[...pointers.values()].includes(k);}
-function fail(reason){speaker='YOU';pages=[reason+' Press R or tap RETRY to try this station again. Your earlier stops are safe.'];pageIndex=0;setState('failed');}
-function board(){sound('whistle');departureAnim=0;setState('departing');}
-function completeStation(){save.unlocked=Math.max(save.unlocked,Math.min(4,stationIndex+1));if(stationIndex===4)save.complete=true;persist();speaker='CONDUCTOR';pages=[stationIndex===4?'You made it. Mira, the porter, the host, and one very good dog are waiting beneath the lanterns. Thank you for making the journey.':'Departure caught! '+Math.ceil(clock)+' seconds to spare. Next stop: '+STATIONS[stationIndex+1].name+'.'];pageIndex=0;setState(stationIndex===4?'journey-complete':'station-complete');}
+function held(k){return keys.has(k)||[...pointers.values()].some(v=>v.includes(k));}
+function fail(reason){endTrip(clock<=0?'lost on time':'lost to panic');departureAnim=0;speaker='YOU';if(mode==='story')fails[stationIndex]=(fails[stationIndex]||0)+1;pages=[mode==='rush'?reason+(touchMode?' Tap RETRY to try again. ':' Press SPACE or R to try this station again. ')+'Your best times are safe.':(clock<=0?"The train has gone. You know this feeling, but this isn't last year. ":'It all got too loud. That happens. Breathe. ')+(touchMode?'Tap RETRY to go again.':'Press SPACE or R to go again.')];pageIndex=0;setState('failed');}
+function board(){departureAnim=0;sound('whistle');
+ if(mode==='rush'){syncBest();const time=Math.round(runTime()*10)/10,previous=best[stationIndex];rushResult={time,previous,record:previous===null||time<previous};if(rushResult.record){best[stationIndex]=time;persistBest();}}
+ endTrip('won');setState('departing');}
+function completeRush(){const r=rushResult;speaker='CONDUCTOR';pages=[station.name+' in '+seconds(r.time)+' seconds. '+(r.previous===null?'That is your first time here. Can you beat it?':r.record?'You beat '+seconds(r.previous)+'.':r.time===r.previous?'That equals your best.':'Your best is '+seconds(r.previous)+'.')];if(r.record)sound('record');setState('rush-complete');}
+function completeStation(){if(mode==='rush'){completeRush();return;}persist(s=>{s.unlocked=Math.max(s.unlocked,Math.min(4,stationIndex+1));if(stationIndex===4)s.complete=true;});fails[stationIndex]=0;
+ if(stationIndex===4){playReel(FINALE,()=>{pages=[];pageIndex=0;setState('journey-complete');});return;}
+ const left=Math.ceil(clock),spare=left+' second'+(left===1?'':'s')+' to spare.',lines=[...station.onboard],opening=lines[0][0]==='TRAIN CAUGHT'?' '+lines.shift()[1]:'';
+ reel=pages=[['TRAIN CAUGHT',spare+opening],...lines].map(([who,text])=>({art:'carriage',who,text}));pageIndex=0;setState('station-complete');}
+const boarded=()=>['departing','station-complete','rush-complete'].includes(state),trainLeaving=()=>boarded()||(state==='failed'&&clock<=0);
 // ENCOUNTERS: warning lasts at least two active seconds. Occupied spawn areas delay activation.
 function updateEvents(dt){for(const e of events){if(e.phase==='idle'&&elapsed>=e.next-2){e.phase='warning';e.warnedAt=elapsed;announce(e.label+' IN TWO SECONDS. WATCH THE MARKED AREA.');sound('whistle');}
  if(e.phase==='warning'&&elapsed>=e.next&&elapsed-e.warnedAt>=2){if(overlap(rectFeet(player.x,player.y),rect(e.rect)))continue;e.phase='active';e.end=elapsed+e.duration;if(e.type==='crowd'){for(let j=0;j<3;j++)waves.push({x:e.rect[0]+12+j*22,y:e.rect[1]+8,speed:42+j*3,coat:[C.pink,C.green,'#b68b54'][j],facing:'down',ttl:e.duration});}}
@@ -251,45 +399,108 @@ function updateEvents(dt){for(const e of events){if(e.phase==='idle'&&elapsed>=e
  waves.forEach(n=>{if(passable(n.x,n.y+n.speed*dt))n.y+=n.speed*dt;n.ttl-=dt;});waves=waves.filter(n=>n.ttl>0&&n.y<445);
 }
 function update(dt){
- if(state==='departing'){departureAnim+=dt;anim+=dt;if(departureAnim>=2.2)completeStation();return;}
+ if(trainLeaving())departureAnim+=dt;
+ if(state==='departing'){anim+=dt;if(departureAnim>=(mode==='rush'?1.5:2.2))completeStation();return;}
  if(state!=='playing')return;
  if(awaitingFirstAction){if(!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].some(held))return;awaitingFirstAction=false;}
- elapsed+=dt;anim+=dt;clock=Math.max(0,clock-dt);panic=Math.min(100,panic+dt*.5);dogCooldown=Math.max(0,dogCooldown-dt);invulnerable=Math.max(0,invulnerable-dt);stumble=Math.max(0,stumble-dt);noticeTime=Math.max(0,noticeTime-dt);
+ const lastSecond=Math.ceil(clock),story=mode==='story';elapsed+=dt;anim+=dt;clock=Math.max(0,clock-dt);if(clock<=(story?8:5)&&Math.ceil(clock)<lastSecond)sound('tick');panic=Math.min(100,panic+dt*run().rise);dogCooldown=Math.max(0,dogCooldown-dt);invulnerable=Math.max(0,invulnerable-dt);stumble=Math.max(0,stumble-dt);noticeTime=Math.max(0,noticeTime-dt);
  if(clock<=0||panic>=100){fail(clock<=0?'The train has left. Take a breath.':'Panic caught up with you. Take a breath.');return;}
+ if(story&&!lastCall&&clock<=20){lastCall=true;sound('chime');announce('Last call. This train leaves in 20 seconds.','STATION');}
+ // The heart speeds up with panic. Below 50 you stop noticing it.
+ heartbeat=Math.max(0,heartbeat-dt*3);heartWait-=dt;if(panic>=50&&heartWait<=0){heartWait=1.05-(panic-50)*.012;heartbeat=1;sound('heart');}
+ if(side!==station.side&&story)changeAnim+=dt;
  let dx=Number(held('d')||held('arrowright'))-Number(held('a')||held('arrowleft')),dy=Number(held('s')||held('arrowdown'))-Number(held('w')||held('arrowup'));
- const oldX=player.x,oldY=player.y,len=Math.hypot(dx,dy);if(len&&stumble<=0){player.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');move(dx/len*84*dt,dy/len*84*dt);}player.moving=oldX!==player.x||oldY!==player.y;
+ // BREATHE roots you to the spot while panic drains. A bump breaks it.
+ if(breath>0){breath=Math.max(0,breath-dt);panic=Math.max(0,panic-BREATH.calm/BREATH.time*dt);dx=dy=0;}
+ const oldX=player.x,oldY=player.y,len=Math.hypot(dx,dy);if(len&&stumble<=0){player.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');move(dx/len*84*dt,dy/len*84*dt);
+  // Door assist: walking up beside the doorway slides you into it instead of stopping dead.
+  if(dy<0&&!dx&&player.y===oldY&&player.y<164){const gap=door().x+15-player.x;if(Math.abs(gap)<24)move(Math.sign(gap)*Math.min(Math.abs(gap),84*dt),0);}}player.moving=oldX!==player.x||oldY!==player.y;
+ if(dogJoined&&player.moving){trail.push([oldX,oldY]);if(trail.length>17){const[x,y]=trail.shift(),d=actors.find(a=>a.id==='dog');d.x=x;d.y=y;}}
+ for(const b of bags)if(b.ride&&!b.found){b.x+=b.ride.dir*b.ride.speed*dt;if(b.x<b.ride.min||b.x>b.ride.max){b.x=Math.max(b.ride.min,Math.min(b.ride.max,b.x));b.ride.dir*=-1;}}
  updateEvents(dt);
  for(const n of commuters){const axis=n.axis;let next=n[axis]+n.dir*n.speed*dt;const nx=axis==='x'?next:n.x,ny=axis==='y'?next:n.y;if(next<n.min||next>n.max||!passable(nx,ny))n.dir*=-1;else n[axis]=next;n.facing=axis==='x'?(n.dir>0?'right':'left'):(n.dir>0?'down':'up');}
- for(const n of [...commuters,...waves]){if(invulnerable<=0&&Math.abs(n.x-player.x)<14&&Math.abs(n.y-player.y)<10){panic=Math.min(100,panic+12);invulnerable=1.25;stumble=.2;sound('bump');announce('BUMP! 12 PANIC. FIND A GAP OR TAKE THE OUTER PATH.');}}
+ for(const n of [...commuters,...waves]){if(invulnerable<=0&&Math.abs(n.x-player.x)<14&&Math.abs(n.y-player.y)<10){const hit=run().bump;breath=0;panic=Math.min(100,panic+hit);invulnerable=1.25;stumble=story?.8:.2;sound('bump');if(trip)trip.bumps++;note('bump');if(mode==='rush'){clock=Math.max(0,clock-BUMP_SECONDS);announce('BUMP! '+hit+' PANIC AND '+BUMP_SECONDS+' SECONDS LOST.');}else announce('Sorry! Sorry. '+hit+' more panic. Look for the gaps.');}}
  if(panic>=100){fail('Panic caught up with you.');return;}
- for(const b of bags){if(!b.found&&Math.hypot(player.x-b.x,player.y-b.y)<14){b.found=true;panic=Math.max(0,panic-5);sound('pickup');announce(['LUGGAGE SECURED. YOUR SOCKS BELIEVE IN YOU.','ANOTHER BAG. MOSTLY CLOTHES. SOME REGRETS.','BAG RESCUED. TINY BUREAUCRACY APPLAUDS.'][Math.floor(Math.random()*3)]);}}
- const inside=overlap(rectFeet(player.x,player.y),THRESHOLD);if(inside&&!doorInside&&player.moving){if(bags.every(b=>b.found)&&questStep===2)board();else{player.y=161;openDialogue('CONDUCTOR',questStep<2?'Finish your station errand first. '+objective()+'.':'You still have luggage on the platform. Follow the BAG marker.');}}doorInside=overlap(rectFeet(player.x,player.y),THRESHOLD);updateCamera();
+ if(story)worry();
+ for(const b of bags){if(!b.found&&Math.hypot(player.x-b.x,player.y-b.y)<14){
+  if(mode==='rush'){const next=nextBag();if(b!==next){if(noticeTime<=0)note('wrong bag '+b.number);if(noticeTime<=0)announce('THAT IS BAG '+b.number+'. YOU NEED BAG '+next.number+' FIRST.');continue;}b.found=true;panic=Math.max(0,panic-5);sound('pickup');note('bag '+b.number);announce(nextBag()?'BAG '+b.number+' DONE. NOW BAG '+nextBag().number+'.':'ALL FOUR BAGS! RUN FOR THE TRAIN.');continue;}
+  b.found=true;panic=Math.max(0,panic-5);sound('pickup');note('bag '+(bags.indexOf(b)+1));announce(['One case. The glass inside is still whole.',"Two. You're doing it.","Three. Don't think about last year.",'All four. '+(questStep<2?'Now the '+station.quest.item.toLowerCase()+'.':'Go!')][bags.filter(b=>b.found).length-1]);checkReady();}}
+ const inside=overlap(rectFeet(player.x,player.y),threshold());if(inside&&!doorInside&&player.moving){if(bags.every(b=>b.found)&&questStep===2)board();else if(mode==='rush'){player.y=161;announce('NOT YET. YOU STILL NEED BAG '+nextBag().number+'.');}else{note('door refused');clearInput();player.y=161;openDialogue('YOU',questStep<2?'Not yet. '+objective()+'.':"Not without Gran's lanterns. "+objective()+'.');}}doorInside=overlap(rectFeet(player.x,player.y),threshold());if(trip){trip.peak=Math.max(trip.peak,Math.round(panic));if(elapsed>=trip.nextStep){trip.nextStep+=.5;if(trip.path.length<240)trip.path.push(Math.round(player.x)+','+Math.round(player.y));}}viewRatio=Math.max(.62,viewRatio-dt*.4);updateCamera();
 }
-function updateCamera(){camera.x=Math.round(Math.max(0,Math.min(WORLD.w-W,player.x-W/2)));camera.y=Math.round(Math.max(0,Math.min(WORLD.h-VH,player.y-VH*.85)));}
+// Stations open on the sign and train (.85), then the view drops so you can see commuters below you (.62).
+function updateCamera(){camera.x=Math.round(Math.max(0,Math.min(WORLD.w-W,player.x-W/2)));camera.y=Math.round(Math.max(0,Math.min(WORLD.h-VH,player.y-VH*viewRatio)));}
 // INPUT / STATE TRANSITIONS: every UI action has the same keyboard and touch path.
-function action(kind){unlockAudio();if(kind==='mute'){save.muted=!save.muted;persist();syncControls();return;}
- if(kind==='pause'){if(state==='paused')setState(previousState);else if(['playing','dialogue','briefing'].includes(state)){previousState=state;setState('paused');}return;}
- if(kind==='new'){if(save.unlocked>0||save.complete){previousState=state;setState('confirm-new');}else{save.unlocked=0;save.complete=false;freshStation(0);}return;}
- if(kind==='retry'){if(state==='confirm-new'){setState(previousState);return;}if(state==='start'||state==='journey-complete'){action('new');return;}if(state!=='departing')freshStation(stationIndex);return;}
+function action(kind){unlockAudio();if(kind==='mute'){const muted=!save.muted;persist(s=>{s.muted=muted;});if(!muted)sound('pickup');emit('mute',{muted});syncControls();return;}
+ if(kind==='rush'){if(state==='start'){mode='rush';syncBest();setState('rush-menu');}return;}
+ if(kind==='menu'){endTrip('left');if(['rush-menu','paused','scene'].includes(state)||(mode==='story'&&['failed','station-complete'].includes(state))){mode='story';setState('start');}else if(['failed','rush-complete'].includes(state)){rushPick=stationIndex;syncBest();setState('rush-menu');}clearInput();return;}
+ if(kind==='pause'){if(state==='paused')setState(previousState);else if(['rush-menu','failed','station-complete','rush-complete','scene'].includes(state))action('menu');else if(state==='confirm-new')setState(previousState);else if(['playing','dialogue','briefing'].includes(state)){previousState=state;setState('paused');}return;}
+ if(kind==='new'){mode='story';if(save.unlocked>0||save.complete){previousState=state;setState('confirm-new');}else beginStory();return;}
+ if(kind==='retry'){if(state==='scene'){emit('skip',{page:pageIndex+1,of:reel.length,art:reel[pageIndex].art});reelDone();return;}if(state==='confirm-new'){setState(previousState);return;}if(state==='rush-menu'){pickStation(rushPick+1);return;}if(state==='start'||state==='journey-complete'){action('new');return;}if(state!=='departing')freshStation(stationIndex,true);return;}
  if(kind!=='interact')return;
- if(state==='confirm-new'){save.unlocked=0;save.complete=false;persist();freshStation(0);}
- else if(state==='start')freshStation(save.unlocked);
+ if(state==='confirm-new'){persist(s=>{s.unlocked=0;s.complete=false;});beginStory();}
+ else if(state==='start'){beginStory();sound('whistle');}
+ else if(state==='scene'){if(!turnPage())reelDone();}
+ else if(state==='rush-menu'){freshStation(rushPick);sound('whistle');}
+ else if(state==='rush-complete')freshStation((stationIndex+1)%STATIONS.length);
  else if(state==='briefing'||state==='dialogue')advanceDialogue();
  else if(state==='playing')interact();
  else if(state==='paused')setState(previousState);
- else if(state==='failed')freshStation(stationIndex);
- else if(state==='station-complete')freshStation(stationIndex+1);
+ else if(state==='failed')freshStation(stationIndex,true);
+ else if(state==='station-complete'){if(!turnPage())arrive(stationIndex+1);}
  else if(state==='journey-complete')setState('start');syncControls();
 }
+function pickStation(i){rushPick=(i+STATIONS.length)%STATIONS.length;sound('talk');}
 function autoPause(){if(['playing','dialogue','briefing'].includes(state)){previousState=state;setState('paused');}clearInput();}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if([' ','enter','escape','p','r','m','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(e.repeat)return;unlockAudio();if(k===' '||k==='enter')action('interact');else if(k==='p'||k==='escape')action('pause');else if(k==='r')action('retry');else if(k==='m')action('mute');else if(state==='playing')keys.add(k);});
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',autoPause);
+const MOVE_KEYS=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return; // Leave browser shortcuts such as Ctrl+R alone.
+ const k=e.key.toLowerCase(),focused=document.activeElement;
+ // A button reached with Tab gets its own Enter or Space.
+ if((k===' '||k==='enter')&&focused instanceof HTMLButtonElement&&!focused.disabled){if(e.repeat)e.preventDefault();return;}
+ if([' ','enter','escape','p','r','m','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();if(e.repeat)return;unlockAudio();
+ if(state==='rush-menu'){if(k==='a'||k==='arrowleft')pickStation(rushPick-1);else if(k==='d'||k==='arrowright')pickStation(rushPick+1);else if(k>='1'&&k<=String(STATIONS.length))pickStation(Number(k)-1);}
+ if(k===' '||k==='enter')action('interact');else if(k==='p'||k==='escape')action('pause');else if(k==='r')action('retry');else if(k==='m')action('mute');else if(k==='h')action('rush');else if(k==='q')action('menu');else if(MOVE_KEYS.includes(k))keys.add(k);});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='meta')keys.clear();else keys.delete(k);});addEventListener('blur',autoPause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause();lastTime=performance.now();});
 function label(button,text){if(button.dataset.label===text)return;button.dataset.label=text;button.setAttribute('aria-label',text);const c=document.createElement('canvas');c.width=measurePixelText(text,1);c.height=7;c.style.width=c.width*2+'px';c.style.height='14px';c.setAttribute('aria-hidden','true');const g=c.getContext('2d');g.fillStyle=C.cream;let x=0;for(const ch of text){const glyph=FONT[ch]||FONT['?'];glyph.forEach((r,y)=>[...r].forEach((v,j)=>{if(v==='1')g.fillRect(x+j,y,1,1);}));x+=glyph[0].length+1;}button.replaceChildren(c);}
-function syncControls(){document.querySelectorAll('[data-direction]').forEach(b=>{b.disabled=state!=='playing';});const a=document.getElementById('action');let text={start:save.unlocked>0?'CONTINUE':'START',briefing:pageIndex<pages.length-1?'NEXT':'BEGIN',dialogue:pageIndex<pages.length-1?'NEXT':'CLOSE',paused:'PAUSED',departing:'BOARDING',failed:'RETRY','station-complete':'CONTINUE','journey-complete':'MENU','confirm-new':'YES, NEW'}[state];if(state==='playing'){const t=target();text=t?.id==='dog'?(dogCooldown>0?'REST':'PET'):t?.id==='item'?'PICK UP':t?'TALK':'INTERACT';}label(a,text||'INTERACT');a.disabled=state==='paused'||state==='departing'||(state==='playing'&&!target());label(document.getElementById('pause'),state==='paused'?'RESUME':'PAUSE');document.getElementById('pause').disabled=!['playing','dialogue','briefing','paused'].includes(state);label(document.getElementById('retry'),state==='confirm-new'?'CANCEL':state==='start'||state==='journey-complete'?'NEW JOURNEY':'RETRY');document.getElementById('retry').disabled=state==='departing';label(document.getElementById('mute'),save.muted?'SOUND OFF':'SOUND ON');}
+// Button wording and availability per state. The same four buttons serve both modes.
+function syncControls(){
+ const $=id=>document.getElementById(id),t=state==='playing'?target():null,more=pageIndex<pages.length-1;
+ document.querySelectorAll('[data-direction]').forEach(b=>{b.disabled=state!=='playing'&&!(state==='rush-menu'&&'ad'.includes(b.dataset.direction));});
+ const main={start:save.unlocked>0?'CONTINUE':'START',briefing:more?'NEXT':'BEGIN',dialogue:more?'NEXT':'CLOSE',paused:'HOME',departing:'BOARDING',failed:'INTERACT','station-complete':more?'NEXT':'CONTINUE',scene:'NEXT','journey-complete':'HOME','confirm-new':'YES, NEW','rush-menu':'GO','rush-complete':'NEXT STOP'}[state];
+ label($('action'),main||(t?.id==='dog'?(dogCooldown>0?'REST':'PET'):t?.id==='item'?'PICK UP':t?'TALK':mode==='rush'?'INTERACT':breath>0?'BREATHING':'BREATHE'));
+ $('action').disabled=state==='departing'||state==='failed'||(state==='playing'&&!t&&(mode==='rush'||awaitingFirstAction||breath>0));
+ label($('pause'),{start:'RUSH HOUR',paused:'RESUME','rush-menu':'BACK',failed:'MENU','station-complete':'MENU','rush-complete':'STATIONS',scene:'HOME'}[state]||'PAUSE');
+ $('pause').disabled=['departing','journey-complete','confirm-new'].includes(state);
+ label($('retry'),{start:'NEW JOURNEY','journey-complete':'NEW JOURNEY','confirm-new':'CANCEL','rush-menu':'PICK NEXT','rush-complete':'AGAIN',scene:'SKIP'}[state]||'RETRY');
+ $('retry').disabled=state==='departing';
+ label($('mute'),save.muted?'SOUND OFF':'SOUND ON');
+ canvas.style.cursor=state==='start'||state==='rush-menu'?'pointer':'';
+}
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
-function setupInput(){if(touchMode)document.body.classList.add('touch');document.querySelectorAll('[data-direction]').forEach(b=>{const c=document.createElement('canvas');c.width=7;c.height=7;c.style.width='26px';c.style.height='26px';c.setAttribute('aria-hidden','true');const g=c.getContext('2d');g.fillStyle=C.cream;['0001000','0011100','0111110','1111111','0001000','0001000','0001000'].forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='1')return;const d=b.dataset.direction,p=d==='w'?[x,y]:d==='s'?[6-x,6-y]:d==='a'?[y,6-x]:[6-y,x];g.fillRect(...p,1,1);}));b.replaceChildren(c);b.addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(state!=='playing')return;b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.direction);b.classList.add('held');});const release=e=>{pointers.delete(e.pointerId);if(![...pointers.values()].includes(b.dataset.direction))b.classList.remove('held');};for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,release);});for(const [id,kind] of [['action','interact'],['pause','pause'],['retry','retry'],['mute','mute']])document.getElementById(id).addEventListener('click',()=>action(kind));document.getElementById('move').addEventListener('contextmenu',e=>e.preventDefault());}
-function resize(){const r=document.getElementById('stage').getBoundingClientRect(),fit=Math.min(r.width/W,r.height/H),scale=fit;canvas.style.width=W*scale+'px';canvas.style.height=H*scale+'px';ctx.imageSmoothingEnabled=false;}
+// One pad, eight directions: the angle from the centre decides, so sliding between arrows never drops the input.
+function setupPad(){
+ const pad=document.getElementById('move'),grid=document.getElementById('dpad');
+ const show=()=>document.querySelectorAll('[data-direction]').forEach(b=>b.classList.toggle('held',[...pointers.values()].some(v=>v.includes(b.dataset.direction))));
+ const aim=e=>{const r=grid.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;let v='';if(Math.hypot(x,y)>9){const ax=Math.abs(x),ay=Math.abs(y);if(ax>ay*.414)v+=x>0?'d':'a';if(ay>ax*.414)v+=y>0?'s':'w';}pointers.set(e.pointerId,v);show();return v;};
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();try{pad.setPointerCapture(e.pointerId);}catch{}const v=aim(e);if(state==='rush-menu'){if(v.includes('a'))pickStation(rushPick-1);else if(v.includes('d'))pickStation(rushPick+1);}});
+ pad.addEventListener('pointermove',e=>{if(pointers.has(e.pointerId))aim(e);});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{pointers.delete(e.pointerId);show();});
+}
+// Menus drawn on the canvas are clickable. Boxes are in canvas units, shared with the drawing code.
+const CARDS={story:[14,168,220,106],rush:[246,168,220,106]},stationCard=i=>[12+i*92,112,88,128];
+const menuShift=()=>Math.round((VH-BASE_VH)/2);
+function tapCanvas(e){
+ const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height-menuShift(),hit=c=>x>=c[0]&&x<c[0]+c[2]&&y>=c[1]&&y<c[1]+c[3];
+ if(state==='start'){if(hit(CARDS.story))action('interact');else if(hit(CARDS.rush))action('rush');}
+ else if(state==='rush-menu'){const i=STATIONS.findIndex((_,i)=>hit(stationCard(i)));if(i<0)return;unlockAudio();if(i===rushPick)action('interact');else pickStation(i);}
+}
+function setupInput(){if(touchMode)document.body.classList.add('touch');document.querySelectorAll('[data-direction]').forEach(b=>{const c=document.createElement('canvas');c.width=7;c.height=7;c.style.width='26px';c.style.height='26px';c.setAttribute('aria-hidden','true');const g=c.getContext('2d');g.fillStyle=C.cream;['0001000','0011100','0111110','1111111','0001000','0001000','0001000'].forEach((r,y)=>[...r].forEach((v,x)=>{if(v!=='1')return;const d=b.dataset.direction,p=d==='w'?[x,y]:d==='s'?[6-x,6-y]:d==='a'?[y,6-x]:[6-y,x];g.fillRect(...p,1,1);}));b.replaceChildren(c);});setupPad();for(const [id,kind] of [['action','interact'],['pause','pause'],['retry','retry'],['mute','mute']])document.getElementById(id).addEventListener('click',()=>{action(id==='pause'&&state==='start'?'rush':id==='action'&&state==='paused'?'menu':kind);if(id!=='mute'||document.activeElement===canvas||!document.activeElement?.matches(':focus-visible'))canvas.focus({preventScroll:true});});
+ canvas.addEventListener('click',tapCanvas);document.getElementById('move').addEventListener('contextmenu',e=>e.preventDefault());}
+function resize(){const r=document.getElementById('stage').getBoundingClientRect();
+ // An upright phone has spare height: spend it on seeing more platform instead of blank bars.
+ const extra=touchMode&&r.width>0?Math.max(0,Math.min(WORLD.h-BASE_VH,Math.floor(W*r.height/r.width)-BASE_H)):0;if(H!==BASE_H+extra){H=BASE_H+extra;VH=BASE_VH+extra;canvas.height=H;updateCamera();}
+ const fit=Math.min(r.width/W,r.height/H),scale=fit;canvas.style.width=W*scale+'px';canvas.style.height=H*scale+'px';ctx.imageSmoothingEnabled=false;}
 // Browser chrome changes viewport height on phones: resize without pausing or dropping held touches.
 let layoutWidth=innerWidth;
 addEventListener('resize',()=>{if(innerWidth!==layoutWidth){clearInput();layoutWidth=innerWidth;}resize();});
@@ -297,28 +508,32 @@ addEventListener('resize',()=>{if(innerWidth!==layoutWidth){clearInput();layoutW
 function shrub(x,y){px(x-9,y-11,18,15,'#285d50');px(x-6,y-16,12,19,'#498556');px(x-3,y-15,5,7,'#88a75e');px(x-8,y+3,16,7,'#a36a46');px(x-6,y+4,3,5,C.tan);}
 function windowTile(x,y){box(x,y,24,30,C.brown,'#85c4d4');px(x+4,y+3,5,10,'#c4e8e9');px(x+11,y+2,2,26,C.ink);px(x+2,y+15,20,2,C.ink);}
 function lamp(x,y){px(x-2,y-25,4,29,C.ink);box(x-7,y-40,14,16,C.ink,C.gold);px(x-4,y-37,4,10,C.cream);px(x-8,y+4,16,3,C.ink);}
-function drawObstacle(r){const[x,y,w,h,kind]=r;px(x+3,y+h-3,w,5,'#977d66');if(kind==='bench'){box(x,y,w,h,C.ink,C.brown);for(let j=3;j<h-3;j+=6)px(x+3,y+j,w-6,3,'#c18b55');}else if(kind==='stall'){box(x,y,w,h,C.brown,'#d3ab72');for(let j=0;j<w;j+=14)px(x+j,y,Math.min(14,w-j),10,j%28?C.cream:station.roof);for(let j=8;j<w-5;j+=16)box(x+j,y+16,9,9,C.brown,j%32?C.gold:C.red);}else{box(x,y,w,h,C.brown,'#35664e');for(let j=5;j<w-4;j+=10){px(x+j,y+4,6,h-8,'#719951');if(kind==='flowers')px(x+j,y+7,4,4,j%20?C.pink:C.gold);}}}
+function drawTrain(end,offset,closing){const d=DOORS[end],left=end==='east'?574:-6,right=end==='east'?806:150;ctx.save();ctx.translate(offset,0);box(left,65,right-left,79,C.ink,C.red);px(left+3,69,right-left-3,34,C.cream);px(left+3,107,right-left-3,3,C.gold);
+ for(let x=left+12;x<right-4;x+=34){if(x+26>d.x+2&&x<d.x+36)continue;box(x,78,26,23,C.brown,'#5aa0c1');px(x+4,81,7,9,'#a3d6dc');px(x+13,89,8,10,C.navy);px(x+14,85,6,6,C.tan);}
+ if(end==='east')drawPixelText('FESTIVAL LINE',590,118,1,C.cream);box(d.x-3,93,36,53,C.brown,C.gold);px(d.x,96,30,48,C.ink);
+ if(closing>0){px(d.x,96,closing,48,C.red);px(d.x+30-closing,96,closing,48,C.red);}else{px(d.x+2,98,26,40,'#17404b');px(d.x+25,107,2,24,C.gold);}ctx.restore();}
+function drawObstacle(r){const[x,y,w,h,kind]=r;if(kind==='pond'){box(x,y,w,h,'#6f7f70',C.water);for(let j=8;j<h-6;j+=11)for(let k=6+j%3*9;k<w-26;k+=46)px(x+k+Math.floor(anim*3)%8,y+j,18,2,'#a9d5dd');for(const[a,b]of[[10,h-20],[w-34,12],[w-60,h-18]]){px(x+a,y+b,16,6,'#3e8970');px(x+a+5,y+b-3,5,4,C.pink);}return;}px(x+3,y+h-3,w,5,'#977d66');if(kind==='bench'){box(x,y,w,h,C.ink,C.brown);for(let j=3;j<h-3;j+=6)px(x+3,y+j,w-6,3,'#c18b55');}else if(kind==='stall'){box(x,y,w,h,C.brown,'#d3ab72');for(let j=0;j<w;j+=14)px(x+j,y,Math.min(14,w-j),10,j%28?C.cream:station.roof);for(let j=8;j<w-5;j+=16)box(x+j,y+16,9,9,C.brown,j%32?C.gold:C.red);}else{box(x,y,w,h,C.brown,'#35664e');for(let j=5;j<w-4;j+=10){px(x+j,y+4,6,h-8,'#719951');if(kind==='flowers')px(x+j,y+7,4,4,j%20?C.pink:C.gold);}}}
 function scenery(){
  px(0,0,WORLD.w,WORLD.h,station.theme==='festival'?'#243c53':'#56959d');
  for(let y=0;y<140;y+=4)px(0,y,800,4,station.theme==='festival'?(y%8?'#35475a':'#394b5e'):(y%8?'#89b5be':'#80afb9'));
  if(station.theme==='lake'){for(let y=20;y<137;y+=10)for(let x=0;x<800;x+=49)px(x+Math.floor(anim*3)%12,y,24,2,'#b4d8d3');}
  else if(station.theme==='hill'){for(let x=0;x<800;x+=55){for(let y=0;y<80;y+=4)px(x+40-y/2,y,Math.max(1,y),4,'#507c74');}}
  // Track, train and doorway align exactly with boarding geometry.
- px(552,84,248,70,'#4c5354');for(let x=558;x<800;x+=17)px(x,96,8,50,C.brown);px(552,102,248,3,'#b7b6aa');px(552,145,248,3,'#b7b6aa');
+ const ends=mode==='story'&&station.change?['east','west']:[side];for(const s of ends){const x0=s==='east'?552:0,x1=s==='east'?800:156;px(x0,84,x1-x0,70,'#4c5354');for(let x=x0+6;x<x1;x+=17)px(x,96,8,50,C.brown);px(x0,102,x1-x0,3,'#b7b6aa');px(x0,145,x1-x0,3,'#b7b6aa');}
  px(16,148,768,308,station.floor);for(let y=152;y<456;y+=16){px(16,y,768,1,'#ab9478');for(let x=16+(y%32?0:16);x<784;x+=32)px(x,y,1,16,'#b39c80');}
  px(16,450,768,7,'#826e63');for(let x=24;x<780;x+=24)px(x,452,16,2,'#ad8c6c');
  // Station building, with no invisible collision against decorative sky.
  box(170,38,348,104,C.brown,station.wall);px(178,92,332,47,station.wall);for(let y=0;y<32;y+=2)px(157+y/2,10+y,374-y,3,station.roof);px(158,42,374,8,C.ink);px(161,43,368,3,'#cda46d');
  box(233,54,220,29,C.ink,C.cream);drawPixelText(station.sign,343,62,2,C.ink,null,'center');windowTile(191,94);windowTile(471,94);box(321,91,44,49,C.brown,C.mintDark);px(356,112,2,7,C.gold);
  box(270,99,23,23,C.ink,C.cream);px(280,103,2,9,C.ink);px(282,111,7,2,C.ink);
- let offset=state==='departing'?Math.max(0,departureAnim-.7)*230:0;
- ctx.save();ctx.translate(offset,0);box(574,65,232,79,C.ink,C.red);px(577,69,229,34,C.cream);px(577,107,229,3,C.gold);for(let x=586;x<804;x+=34){if(x>705&&x<748)continue;box(x,78,26,23,C.brown,'#5aa0c1');px(x+4,81,7,9,'#a3d6dc');}drawPixelText('FESTIVAL LINE',590,118,1,C.cream);
- box(DOOR.x-3,93,36,53,C.brown,C.gold);px(DOOR.x,96,30,48,C.ink);
- if(state==='departing'){const close=Math.min(15,departureAnim*30);px(714,96,close,48,C.red);px(744-close,96,close,48,C.red);}else{px(716,98,26,40,'#17404b');px(739,107,2,24,C.gold);}ctx.restore();
- for(let x=713;x<745;x+=6)px(x,150,3,5,C.gold);box(701,55,57,14,C.ink,C.cream);drawPixelText('BOARD',729,59,1,C.ink,null,'center');
+ // Trains: the one you want, and at Hillcrest the one that leaves without you.
+ const gone=mode==='story'&&side!==station.side;if(gone)drawTrain('east',changeAnim*260,Math.min(15,changeAnim*40));
+ drawTrain(side,trainLeaving()?Math.max(0,departureAnim-.7)*(side==='east'?230:-230):gone?-170*Math.max(0,1-changeAnim/1.2):0,trainLeaving()?Math.min(15,departureAnim*30):0);
+ const d=door();for(let x=d.x-1;x<d.x+31;x+=6)px(x,150,3,5,C.gold);box(d.x-13,55,57,14,C.ink,C.cream);drawPixelText('BOARD',d.x+15,59,1,C.ink,null,'center');
  // Visible borders, plants and landmarks distinguish places without filling walking routes.
- for(let y=168;y<443;y+=52){shrub(9,y);shrub(791,y);}lamp(38,147);lamp(548,146);
- box(30,93,100,44,C.brown,C.ink);drawPixelText('FESTIVAL LINE',80,101,1,C.cream,null,'center');drawPixelText('STOP '+(stationIndex+1)+' OF 5',80,115,1,C.gold,null,'center');
+ for(let y=168;y<443;y+=52){shrub(9,y);shrub(791,y);}if(!ends.includes('west'))lamp(38,147);lamp(548,146);
+ if(ends.length<2){const bx=ends[0]==='east'?30:610;box(bx,93,100,44,C.brown,C.ink);drawPixelText('FESTIVAL LINE',bx+50,101,1,C.cream,null,'center');drawPixelText('STOP '+(stationIndex+1)+' OF '+STATIONS.length,bx+50,115,1,C.gold,null,'center');}
+ drawWaiting();
  if(station.theme==='market'){for(let x=28;x<145;x+=22){px(x,59,17,24,C.tan);px(x,58,17,7,x%44?C.red:C.cream);}}
  if(station.theme==='village'){for(let x=35;x<140;x+=32)shrub(x,69);}
  if(station.theme==='festival'){for(let x=24;x<790;x+=40){px(x,13,1,16,C.ink);box(x-4,25,10,13,C.brown,x%80?C.pink:C.gold);}for(let x=65;x<770;x+=130)lamp(x,446);}
@@ -326,39 +541,143 @@ function scenery(){
  for(const e of events){if(e.phase==='warning'){const r=e.rect;for(let x=r[0];x<r[0]+r[2];x+=8){px(x,r[1],4,3,C.gold);px(x,r[1]+r[3],4,3,C.gold);}px(r[0],r[1],2,r[3],C.gold);px(r[0]+r[2],r[1],2,r[3],C.gold);drawPixelText('WAIT',r[0]+r[2]/2,r[1]+8,1,C.ink,null,'center');}
  if(e.type==='trolley'&&e.phase==='active'){const[x,y,w,h]=e.rect;box(x,y,w,h,C.ink,'#8c694e');for(let j=8;j<w;j+=18)box(x+j,y+8,12,20,C.brown,C.tan);px(x+4,y+h-4,8,8,C.ink);px(x+w-12,y+h-4,8,8,C.ink);drawPixelText('TROLLEY',x+w/2,y+38,1,C.cream,null,'center');}}
 }
-function human(p,main=false){const x=Math.round(p.x)-7,y=Math.round(p.y)-26;const walking=main?player.moving:state==='playing',step=walking?Math.floor(anim*10)%2:0;px(x-1,y+26,17,3,'#8d806d');px(x+2,y+18,5,9,C.ink);px(x+9,y+18,5,9,C.ink);px(x,y+25+step,7,2,C.ink);px(x+9,y+26-step,7,2,C.ink);box(x,y+9,16,13,C.ink,main?(invulnerable>0&&Math.floor(anim*10)%2?C.cream:'#ad7b49'):p.coat);px(x-2,y+13,3,10,C.tan);px(x+15,y+13,3,10,C.tan);box(x+2,y,12,11,C.ink,'#efbb87');px(x+1,y-3,14,5,main?'#513328':C.navy);if(p.facing==='up'){px(x+2,y+2,12,7,main?'#513328':C.navy);px(x+6,y+12,5,7,C.brown);}else{px(x+6,y+10,4,10,C.cream);px(x+7,y+12,2,7,C.red);if(p.facing==='left')px(x+3,y+4,2,2,C.ink);else if(p.facing==='right')px(x+11,y+4,2,2,C.ink);else{px(x+4,y+4,2,2,C.ink);px(x+10,y+4,2,2,C.ink);}}}
-function drawDog(d){const x=d.x-9,y=d.y-17;px(x,y+16,22,3,'#8d806d');box(x+2,y+6,17,12,C.ink,C.white);box(x+2,y,14,12,C.ink,C.white);px(x,y+2,5,8,C.tan);px(x+14,y+2,5,8,C.tan);px(x+6,y+4,2,2,C.ink);px(x+11,y+4,2,2,C.ink);px(x+8,y+8,3,2,C.ink);px(x+7,y-4,5,4,C.pink);px(x+19,y+9+(Math.floor(anim*7)%2),3,4,C.tan);if(dogCooldown>0){px(x,y+22,20,2,C.ink);px(x,y+22,20*(1-dogCooldown/5),2,C.gold);}}
-function drawBag(b){const x=b.x-7,y=b.y-16;box(x+3,y-4,9,5,C.ink,C.gold);box(x,y,16,17,C.ink,b.color);px(x+3,y+2,2,13,C.gold);px(x+11,y+2,2,13,C.gold);px(x+2,y+8,12,2,C.brown);}
+function human(p,main=false){const x=Math.round(p.x)-7,y=Math.round(p.y)-26;const walking=p.still?false:main?player.moving:state==='playing',step=walking?Math.floor(anim*10)%2:0;px(x-1,y+26,17,3,'#8d806d');px(x+2,y+18,5,9,C.ink);px(x+9,y+18,5,9,C.ink);px(x,y+25+step,7,2,C.ink);px(x+9,y+26-step,7,2,C.ink);box(x,y+9,16,13,C.ink,main?(invulnerable>0&&Math.floor(anim*10)%2?C.cream:'#ad7b49'):p.coat);px(x-2,y+13,3,10,C.tan);px(x+15,y+13,3,10,C.tan);box(x+2,y,12,11,C.ink,'#efbb87');px(x+1,y-3,14,5,main?'#513328':p.hair||C.navy);if(p.facing==='up'){px(x+2,y+2,12,7,main?'#513328':p.hair||C.navy);px(x+6,y+12,5,7,C.brown);}else{px(x+6,y+10,4,10,C.cream);px(x+7,y+12,2,7,C.red);if(p.facing==='left')px(x+3,y+4,2,2,C.ink);else if(p.facing==='right')px(x+11,y+4,2,2,C.ink);else{px(x+4,y+4,2,2,C.ink);px(x+10,y+4,2,2,C.ink);}}}
+function drawDog(d){const x=d.x-9,y=d.y-17;px(x,y+16,22,3,'#8d806d');box(x+2,y+6,17,12,C.ink,C.white);box(x+2,y,14,12,C.ink,C.white);px(x,y+2,5,8,C.tan);px(x+14,y+2,5,8,C.tan);px(x+6,y+4,2,2,C.ink);px(x+11,y+4,2,2,C.ink);px(x+8,y+8,3,2,C.ink);px(x+7,y-4,5,4,C.pink);px(x+19,y+9+(Math.floor(anim*7)%2),3,4,C.tan);if(dogCooldown>0&&!d.plain){px(x,y+22,20,2,C.ink);px(x,y+22,20*(1-dogCooldown/(mode==='rush'?5:DOG.rest)),2,C.gold);}}
+function drawBag(b){const x=b.x-7,y=b.y-16;box(x+3,y-4,9,5,C.ink,C.gold);box(x,y,16,17,C.ink,b.color);px(x+3,y+2,2,13,C.gold);px(x+11,y+2,2,13,C.gold);px(x+2,y+8,12,2,C.brown);
+ if(b.number){const next=b===nextBag();box(x+1,y+3,14,13,C.ink,next?C.gold:C.cream2);drawPixelText(b.number,b.x+1.5,y+6,1,C.ink,null,'center');}}
+// Rush Hour's next bag: a pulsing ring on the floor and a big bouncing label.
+function drawNextBag(b){const pulse=Math.floor(anim*4)%2;for(const[dx,dy]of[[-15,-3],[12,-3],[-15,4],[12,4]])px(b.x+dx+(dx<0?-pulse:pulse),b.y+dy,4,2,C.gold);
+ const text='BAG '+b.number,w=measurePixelText(text,2)+8,y=b.y-45-pulse*2;box(b.x-w/2,y,w,20,C.ink,C.gold);drawPixelText(text,b.x+1,y+3,2,C.ink,null,'center');px(b.x-3,y+20,6,3,C.ink);}
 function marker(text,x,y,active=false){const w=measurePixelText(text,1)+8;box(x-w/2,y,w,13,C.ink,active?C.gold:C.cream);drawPixelText(text,x,y+3,1,C.ink,null,'center');px(x-2,y+13,5,2,C.ink);}
-function drawWorld(){ctx.save();ctx.beginPath();ctx.rect(0,HUD,W,VH);ctx.clip();ctx.translate(-camera.x,HUD-camera.y);scenery();const sprites=[];bags.filter(b=>!b.found).forEach(b=>sprites.push({y:b.y,draw:()=>drawBag(b)}));actors.forEach(a=>sprites.push({y:a.y,draw:()=>a.id==='dog'?drawDog(a):human(a)}));[...commuters,...waves].forEach(n=>sprites.push({y:n.y,draw:()=>human(n)}));if(state!=='departing')sprites.push({y:player.y,draw:()=>human(player,true)});sprites.sort((a,b)=>a.y-b.y).forEach(s=>s.draw());
+// The lad with the barrow, and the ring that shows a breath.
+function drawBarrow(b){const back=b.x-b.ride.dir*24;px(b.x-13,b.y,26,4,C.brown);px(b.x-3,b.y+3,7,5,C.ink);px(Math.min(b.x,back),b.y-8,24,2,C.brown);human({x:back,y:b.y+4,coat:'#7d8f4e',hair:'#8a5a2b',facing:b.ride.dir>0?'right':'left'});drawBag(b);}
+function drawBreath(){const k=1-breath/BREATH.time,r=16+Math.sin(k*Math.PI)*16;for(let a=0;a<16;a++){const x=player.x+Math.cos(a*Math.PI/8)*r,y=player.y-10+Math.sin(a*Math.PI/8)*r*.7;px(x-1,y-1,3,3,C.cream2);}marker(k<.5?'BREATHE IN':'AND OUT',player.x,player.y-56,true);}
+// Off-screen goals: a label pinned to the edge with an arrow showing which way to go.
+function edgeMarker(text,x,y,half,tall,scale,way){box(x-half,y,half*2,tall,C.ink,C.gold);drawPixelText(text,x+scale/2,y+3,scale,C.ink,null,'center');for(let i=0;i<4;i++){const long=8-i*2;if(way==='left')px(x-half-2-i*2,y+tall/2-long/2,2,long,C.gold);else if(way==='right')px(x+half+i*2,y+tall/2-long/2,2,long,C.gold);else if(way==='up')px(x-long/2,y-2-i*2,long,2,C.gold);else px(x-long/2,y+tall+i*2,long,2,C.gold);}}
+function drawWorld(){ctx.save();ctx.beginPath();ctx.rect(0,HUD,W,VH);ctx.clip();ctx.translate(-camera.x,HUD-camera.y);scenery();const sprites=[];if(invulnerable>1.05&&!calmMotion)ctx.translate(Math.floor(anim*30)%2?2:-2,0);bags.filter(b=>!b.found).forEach(b=>sprites.push({y:b.y,draw:()=>b.ride?drawBarrow(b):drawBag(b)}));actors.forEach(a=>sprites.push({y:a.y,draw:()=>a.id==='dog'?drawDog(a):human(a)}));[...commuters,...waves].forEach(n=>sprites.push({y:n.y,draw:()=>{human(staring(n));if(station.dark&&mode==='story')box(n.x+7,n.y-16,6,8,C.ink,C.gold);}}));if(!boarded())sprites.push({y:player.y,draw:()=>human(player,true)});sprites.sort((a,b)=>a.y-b.y).forEach(s=>s.draw());
+ ctx.save();ctx.translate(camera.x,camera.y-HUD);drawMood();ctx.restore();if(breath>0)drawBreath();
  if(questStep===0&&station.quest.pickup){const[x,y]=station.quest.pickup;box(x-7,y-10,14,10,C.brown,C.cream);px(x-4,y-8,8,2,C.red);marker('ITEM',x,y-28,true);}
- const goal=objectiveTarget();actors.forEach(a=>{if(a.id==='dog')marker('PET',a.x,a.y-47,target()===a);else if(a===goal)marker('TASK',a.x,a.y-47,true);else if(target()===a)marker('TALK',a.x,a.y-47);});
+ const goal=objectiveTarget(),upNext=mode==='rush'?nextBag():null;if(mode==='story'&&questStep===2&&bags.includes(goal)&&!boarded())marker('CASE',goal.x,goal.y-36,true);if(upNext&&!boarded())drawNextBag(upNext);actors.forEach(a=>{if(a.id==='dog'){if(!dogJoined||(target()===a&&panic>50&&!boarded()))marker('PET',a.x,a.y-47,target()===a);}else if(a===goal)marker('TASK',a.x,a.y-47,true);else if(target()===a)marker('TALK',a.x,a.y-47);});
  // Off-screen objective indicator follows the camera, never enters HUD/dialogue.
- const gx=goal.x-camera.x,gy=goal.y-camera.y;if(gx<15||gx>465||gy<35||gy>VH-10){const sx=Math.max(34,Math.min(W-34,gx)),sy=Math.max(26,Math.min(VH-24,gy));marker(questStep<2?'TASK':bags.some(b=>!b.found)?'BAG':'TRAIN',camera.x+sx,camera.y+sy-15,true);}
+ const gx=goal.x-camera.x,gy=goal.y-camera.y;if(!boarded()&&(gx<15||gx>465||gy<35||gy>VH-10)){const text=questStep<2?'TASK':upNext?'BAG '+upNext.number:bags.some(b=>!b.found)?'CASE':'TRAIN',big=mode==='rush'||side!==station.side&&station.side?2:1,half=(measurePixelText(text,big)+8)/2,tall=6+7*big,sx=Math.round(Math.max(half+10,Math.min(W-half-10,gx))),sy=Math.round(Math.max(26,Math.min(VH-tall-13,gy-15)));edgeMarker(text,camera.x+sx,camera.y+sy,half,tall,big,gx<15?'left':gx>465?'right':gy<35?'up':'down');}
  ctx.restore();}
 function wrap(text,width){const lines=[];let line='';for(const word of String(text).toUpperCase().split(/\s+/)){if(measurePixelText(line+(line?' ':'')+word,1)<=width){line+=(line?' ':'')+word;continue;}if(line)lines.push(line);line='';for(const ch of word){if(measurePixelText(line+ch,1)>width){lines.push(line);line='';}line+=ch;}}if(line)lines.push(line);return lines;}
 function textBlock(text,x,y,width,maxLines=4){wrap(text,width).slice(0,maxLines).forEach((l,i)=>drawPixelText(l,x,y+i*10,1,C.ink));}
-function hud(){box(2,2,476,40,C.cream,C.ink);drawPixelText('BAGS '+bags.filter(b=>b.found).length+'/4',10,9,2,C.cream);drawPixelText('TRAIN '+Math.ceil(clock),143,9,2,clock<15?C.pink:C.cream);drawPixelText('PANIC',282,9,1,C.cream);box(318,7,91,14,C.cream,C.navy);px(321,10,85*panic/100,8,panic>75?C.red:C.gold);drawPixelText(Math.ceil(panic)+'%',466,10,1,C.cream,null,'right');drawPixelText((stationIndex+1)+'/5 '+station.name,10,29,1,C.gold);drawPixelText('ERRAND '+(questStep===2?'DONE':questStep===1?'DELIVER':'OPEN'),285,29,1,C.cream);}
-function panel(){box(2,282,476,H-284,C.cream,C.ink);box(7,287,466,H-294,C.ink,C.cream2);const talking=['briefing','dialogue'].includes(state);let title=talking?speaker:'YOU',message=noticeTime>0?notice:'Collect four suitcases and finish the station errand. The gold marker points to your next objective.';
- if(state==='playing'&&awaitingFirstAction){title='READY TO GO';message=touchMode?'Hold an arrow to move. Collect four bags. Follow TASK for your errand. The clock starts when you move.':'WASD or arrows move. Collect four bags. Follow TASK for your errand. The clock starts when you move.';}
+function hud(){box(2,2,476,40,C.cream,C.ink);
+ if(inScene()&&reel[pageIndex]?.calm!==undefined&&state==='scene'){const level=reel[pageIndex].calm;drawPixelText('PANIC',96,15,2,C.cream);box(172,11,190,20,C.cream,C.navy);px(176,15,182*level/100,12,C.gold);drawPixelText(level+'%',420,15,2,level?C.cream:C.gold,null,'right');return;}
+ if(inScene()||['start','rush-menu','confirm-new'].includes(state)){drawPixelText('THE FESTIVAL LINE',240,15,2,C.cream,null,'center');return;}
+ if(mode==='rush'){const record=best[stationIndex];drawPixelText('TIME '+seconds(runTime())+(record===null?'':'  BEST '+seconds(record)),285,29,1,C.cream);}else drawPixelText(station.quest.item+' '+(questStep===2?'DONE':questStep===1?'CARRIED':'NEEDED'),285,29,1,C.cream);
+ drawPixelText((mode==='rush'?'BAGS ':'CASES ')+bags.filter(b=>b.found).length+'/'+bags.length,10,9,2,C.cream);drawPixelText('TRAIN '+Math.ceil(clock),143,9,2,clock<(mode==='rush'?10:15)?C.pink:C.cream);drawPixelText('PANIC',282,9,1,C.cream);box(318,7,91,14,C.cream,C.navy);px(321,10,85*panic/100,8,panic>75?C.red:C.gold);{const y=11-Math.round(heartbeat*2),c=panic>75?C.red:panic>=50?C.pink:C.cream;px(417,y,3,2,c);px(422,y,3,2,c);px(416,y+2,10,3,c);px(418,y+5,6,2,c);px(420,y+7,2,1,c);}drawPixelText(Math.ceil(panic)+'%',466,10,1,C.cream,null,'right');drawPixelText((mode==='rush'?'RUSH HOUR ':'')+(stationIndex+1)+'/'+STATIONS.length+' '+station.name,10,29,1,C.gold);}
+function panel(){ctx.save();ctx.translate(0,VH-BASE_VH);box(2,282,476,BASE_H-284,C.cream,C.ink);box(7,287,466,BASE_H-294,C.ink,C.cream2);const talking=['briefing','dialogue'].includes(state);let title=talking?speaker:noticeTime>0?noticeWho:'YOU',message=noticeTime>0?notice:mode==='rush'?(nextBag()?'Follow the gold marker. Dodge the crowd. Pet the dog if panic climbs.':'All aboard! Walk UP into the open train door.'):station.hint;
+ if(state==='playing'&&awaitingFirstAction){title='READY TO GO';message=mercy?'The conductor saw you trying. He is holding the train '+mercy+' more seconds. The clock starts when you move.':(touchMode?'Hold an arrow to move.':'WASD or arrows move.')+' Four cases, one errand, then the train. The clock starts when you move.';}
+ if(mode==='rush'&&state==='playing'&&awaitingFirstAction)message='Bags 1 to 4 in order, then the train. A bump costs '+BUMP_SECONDS+' seconds and '+rush().bump+' panic. The clock starts when you move.';
  if(talking)message=pages[pageIndex];
- if(state==='paused'){title='PAUSED';message=previousState==='briefing'?'Paused. Tap RESUME, then NEXT or BEGIN to finish the briefing. Arrows work during play.':'Paused. Tap RESUME to continue. Arrows work during play.';}
- if(state==='failed'){title='MISSED DEPARTURE';message=pages[0];}
- if(state==='station-complete'){title='TRAIN CAUGHT';message=pages[0];}
- if(state==='journey-complete'){title='YOU MADE IT';message=pages[0];}
- if(state==='departing'){title='CONDUCTOR';message='Doors closing. Next stop, another little adventure.';}
- if(state==='start'){title='FIVE STATIONS. ONE FESTIVAL.';message='Four bags, one errand at each stop. WASD/arrows move. SPACE talks. Touch buttons work too. '+(storageOK?'Your completed stops are saved on this device.':'Saving is unavailable here; you can still play.');}
- if(state==='confirm-new'){title='START AGAIN?';message='Start a new journey and clear completed stops? YES, NEW confirms. CANCEL keeps your progress.';}
- if(touchMode&&state==='start')message='Four bags and one errand at each stop. Arrows move. Tap to talk. '+(storageOK?'Completed stops save on this device.':'Saving unavailable. You can still play.');
- if(touchMode)message=message.replace(/Press R/g,'Tap RETRY').replace('WASD/arrows move. SPACE talks. Touch buttons work too.','Arrows move. The action button talks or picks up items.');
- const portraitY=touchMode?334:305;px(12,portraitY,54,44,C.mintDark);ctx.save();ctx.beginPath();ctx.rect(12,portraitY,54,44);ctx.clip();ctx.translate(15,portraitY+2);ctx.scale(2,2);if(title==='DOG')drawDogPortrait(0,0);else if(title==='CONDUCTOR')drawConductorPortrait(0,0);else if(talking&&title!=='YOU'){const a=actors.find(n=>n.name===title);px(3,10,18,15,a?.coat||C.green);px(6,3,12,11,C.tan);px(4,0,16,4,C.brown);px(8,7,2,2,C.ink);px(14,7,2,2,C.ink);}else drawPlayerPortrait(0,0);ctx.restore();
- const objectiveLine=state==='start'?'A FIVE-STATION JOURNEY':state==='journey-complete'?'THE LANTERN FESTIVAL':objective();wrap(objectiveLine,touchMode?225:450).slice(0,2).forEach((l,i)=>drawPixelText(l,13,291+i*18,TEXT_SCALE,C.ink));const titleY=touchMode?330:302;px(76,titleY,Math.min(391,measurePixelText(title,TEXT_SCALE)+10),TEXT_SCALE*7+3,C.ink);drawPixelText(title,81,titleY+2,TEXT_SCALE,C.cream);wrap(message,TEXT_WIDTH).slice(0,TEXT_LINES).forEach((l,i)=>drawPixelText(l,77,(touchMode?350:316)+i*(touchMode?18:10),TEXT_SCALE,C.ink));
- if(talking)drawPixelText((pageIndex+1)+'/'+pages.length+' '+(pageIndex===pages.length-1?'CLOSE':'NEXT'),466,H-16,1,C.ink,null,'right');else if(carried)drawPixelText('CARRYING '+carried,466,H-16,1,C.ink,null,'right');}
-function titleScene(){px(0,44,480,236,'#314c59');for(let y=44;y<280;y+=8)px(0,y,480,4,'#385460');for(let x=25;x<480;x+=45){px(x,48,1,23,C.ink);box(x-6,67,14,20,C.brown,x%2?C.gold:C.pink);}drawPixelText('BELLWOOD',240,112,4,C.cream,null,'center');drawPixelText('STATION PANIC',240,151,2,C.gold,null,'center');drawPixelText('A FIVE-STATION JOURNEY - V2.0.2',240,179,1,C.cream,null,'center');for(let i=0;i<5;i++){box(103+i*56,205,48,29,C.ink,i<=save.unlocked?'#6b997b':'#49616a');drawPixelText(i+1,126+i*56,212,2,C.cream,null,'center');}drawPixelText(save.complete?'FESTIVAL REACHED':save.unlocked?'CONTINUE YOUR JOURNEY':'YOUR TRAIN IS WAITING',240,256,1,C.cream,null,'center');}
-function festivalScene(){px(0,44,480,236,'#243649');for(let x=18;x<480;x+=36){px(x,44,1,27,C.ink);box(x-5,67,12,18,C.brown,x%72?C.gold:C.pink);}px(0,191,480,89,'#ad8e7e');drawPixelText('WELCOME, EVERYONE!',240,110,2,C.cream,null,'center');drawPixelText('THE LANTERN FESTIVAL',240,144,1,C.gold,null,'center');for(let i=0;i<5;i++)human({x:130+i*45,y:235,coat:[C.navy,'#bc6485','#60854e','#9966ac',C.green][i],facing:'down'});drawDog({x:367,y:236});}
-function render(){ctx.clearRect(0,0,W,H);if(state==='start'||state==='confirm-new')titleScene();else if(state==='journey-complete')festivalScene();else drawWorld();hud();panel();syncControls();}
+ if(state==='paused'){title='PAUSED';message=touchMode?'Tap RESUME to carry on. HOME leaves this station for the title screen.':'SPACE or P carries on. R restarts this station. Q leaves for the title screen.';}
+ if(state==='failed'){title=clock<=0?'MISSED DEPARTURE':'TOO MUCH PANIC';message=pages[0];}
+ if(inScene()&&state!=='journey-complete'){title=reel[pageIndex].who;message=reel[pageIndex].text;}
+ if(state==='rush-complete'){title=rushResult.record?'NEW BEST TIME':'TRAIN CAUGHT';message=pages[0];}
+ if(state==='rush-menu'){const run=RUSH[rushPick],record=best[rushPick];title=STATIONS[rushPick].name;message=run.time+' seconds. '+run.lanes.length+' commuters. '+(record===null?'No best time yet.':'Best '+seconds(record)+'.')+(touchMode?' Tap GO to start.':' Bags 1 to 4 in order, then the train. LEFT and RIGHT choose a station. SPACE starts. ESC goes back.');}
+ if(state==='journey-complete'){title='THE END, FOR TONIGHT';message='You got all the way there. Rush Hour is open if you want the crowd again. And somebody has left you a case.';}
+ if(state==='departing'){title='CONDUCTOR';message=mode==='rush'?'Doors closing. Next stop, another little adventure.':stationIndex===4?'Doors closing. Last stop: the top of the hill.':'Doors closing. Mind your cases. Mind the dog.';}
+ if(state==='start'){title='GRAN IS WAITING';message='Last year you froze here, and Gran lit the lanterns alone. Tonight you promised. SPACE plays the story. H opens Rush Hour, bags against the clock. '+(storageOK?'Progress saves on this device.':'Saving is unavailable here, but you can still play.');}
+ if(state==='start'&&save.complete){title='THE LANTERNS ARE LIT';message='You kept your promise. NEW JOURNEY tells the story again. RUSH HOUR is bags against the clock.'+(touchMode?'':' H opens it.');}
+ if(state==='confirm-new'){title='START AGAIN?';message='Clear your story stops and start again? Rush Hour times are kept. YES, NEW confirms. CANCEL goes back.';}
+ if(touchMode&&state==='start'&&!save.complete)message='Last year you froze here, and Gran lit the lanterns alone. Tonight you promised.'+(storageOK?'':' Saving is unavailable.');
+ const portraitY=touchMode?334:305;px(12,portraitY,54,44,C.mintDark);ctx.save();ctx.beginPath();ctx.rect(12,portraitY,54,44);ctx.clip();ctx.translate(15,portraitY+2);ctx.scale(2,2);const coat=CAST[title.replace("'S NOTE",'')];if(title==='DOG')drawDogPortrait(0,0);else if(title==='CONDUCTOR')drawConductorPortrait(0,0);else if(title==='THE WORRY'){px(2,4,20,18,C.ink);px(0,9,24,9,C.ink);px(6,8,4,4,C.white);px(14,8,4,4,C.white);px(8,9,2,2,C.red);px(14,9,2,2,C.red);px(7,16,10,2,C.white);}else if(coat){px(3,10,18,15,coat);px(6,3,12,11,C.tan);px(4,0,16,4,title.startsWith('GRAN')?'#d9d6cf':C.brown);px(8,7,2,2,C.ink);px(14,7,2,2,C.ink);}else drawPlayerPortrait(0,0);ctx.restore();
+ const objectiveLine=state==='start'||state==='confirm-new'?'THE LAST TRAIN TO THE LANTERN FESTIVAL':state==='scene'?'THE LAST TRAIN':state==='briefing'||(state==='paused'&&previousState==='briefing')?(stationIndex+1)+'. '+station.chapter:state==='rush-menu'||state==='rush-complete'?'RUSH HOUR':state==='station-complete'?'NEXT STOP '+STATIONS[stationIndex+1].name:state==='journey-complete'?'THE LANTERN FESTIVAL':objective();wrap(objectiveLine,touchMode?225:450).slice(0,2).forEach((l,i)=>drawPixelText(l,13,291+i*18,TEXT_SCALE,C.ink));const titleY=touchMode?330:302;px(76,titleY,Math.min(391,measurePixelText(title,TEXT_SCALE)+10),TEXT_SCALE*7+3,C.ink);drawPixelText(title,81,titleY+2,TEXT_SCALE,C.cream);wrap(message,TEXT_WIDTH).slice(0,TEXT_LINES).forEach((l,i)=>drawPixelText(l,77,(touchMode?350:316)+i*(touchMode?18:10),TEXT_SCALE,C.ink));
+ if(talking||(inScene()&&state!=='journey-complete'))drawPixelText((pageIndex+1)+'/'+pages.length+' '+(pageIndex===pages.length-1?(talking?'CLOSE':'GO'):'NEXT'),466,BASE_H-16,1,C.ink,null,'right');else if(carried)drawPixelText('CARRYING '+carried,466,BASE_H-16,1,C.ink,null,'right');ctx.restore();}
+// Night over the line. One small light on the hill is Gran; finish the story and the sky fills up.
+function menuBackdrop(){px(0,HUD,W,VH,'#16263a');for(let y=0;y<VH;y+=8)px(0,HUD+y,W,4,'#1a2c42');stars(44);const s=menuShift();for(let y=0;y<VH;y+=4){const half=10+y*1.1;px(392-half,HUD+30+s*.6+y,half*2,4,'#101d2e');}glow(392,HUD+24+s*.6,26,.22);lantern(392,HUD+24+s*.6,true,.6);if(save.complete)for(let i=0;i<14;i++)lantern((i*67+24)%W,HUD+14+(i*29)%Math.max(30,Math.round(s+40)),true,.6);px(0,HUD+VH-34,W,34,'#24323c');px(0,HUD+VH-36,W,2,'#55626a');}
+// MOOD: fog, darkness and the edges closing in as panic climbs. One small canvas, drawn in 4px blocks to match the pixels.
+const veil=document.createElement('canvas'),vctx=veil.getContext('2d'),calmMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawVeil(colour,alpha,lights){
+ const w=W/4,h=Math.ceil(VH/4);if(veil.width!==w||veil.height!==h){veil.width=w;veil.height=h;}
+ vctx.globalAlpha=1;vctx.globalCompositeOperation='source-over';vctx.clearRect(0,0,w,h);vctx.fillStyle=colour;vctx.fillRect(0,0,w,h);vctx.globalCompositeOperation='destination-out';
+ for(const l of lights)for(const[size,cut]of[[1,.35],[.86,.45],[.7,1]]){vctx.globalAlpha=cut;const r=l.r*size/4,cx=l.x/4,cy=l.y/4;for(let y=Math.max(0,Math.floor(cy-r));y<Math.min(h,cy+r);y++){const half=Math.sqrt(Math.max(0,r*r-(y+.5-cy)**2)),from=Math.round(cx-half),to=Math.round(cx+half);if(to>from)vctx.fillRect(from,y,to-from,1);}}
+ ctx.globalAlpha=alpha;ctx.drawImage(veil,0,HUD,w*4,h*4);ctx.globalAlpha=1;
+}
+const fear=()=>Math.max(0,(panic-40)/60);
+function drawMood(){
+ const at=(p,r,up=12)=>({x:p.x-camera.x,y:p.y-camera.y-up,r}),afraid=boarded()?0:fear();
+ if(mode==='story'){
+  if(station.tint)px(0,HUD,W,VH,station.tint);
+  if(station.fog&&!boarded())drawVeil('#cfdcdd',.94,[at(player,station.fog-afraid*26),{x:door().x+15-camera.x,y:118-camera.y,r:46}]);
+  if(station.dark){const lit=questStep===2,lamps=lit?[[38,147],[548,146],[190,440],[400,250],[610,440],[760,250],[60,280]]:[];
+   drawVeil('#050b18',lit?.74:.92,[at(player,(lit?150:station.dark)-afraid*20),...actors.map(a=>at(a,34)),...[...commuters,...waves].map(n=>at(n,28)),...lamps.map(([x,y])=>at({x,y},78,30)),{x:door().x+15-camera.x,y:118-camera.y,r:52}]);}
+ }
+ // Rush Hour gets a lighter version, so the crowd stays readable.
+ if(afraid>0){const beat=calmMotion?0:Math.max(0,heartbeat)*14;drawVeil(C.ink,(mode==='rush'?.3:.4)+afraid*(mode==='rush'?.15:.45),[at(player,(mode==='rush'?330:310)-afraid*(mode==='rush'?90:175)+beat)]);}
+}
+// Strangers turn to look when panic is high.
+function staring(n){if(panic<62||boarded())return n;const dx=player.x-n.x,dy=player.y-n.y;if(Math.hypot(dx,dy)>130)return n;return{...n,facing:Math.abs(dx)<10?'down':dx>0?'right':'left'};}
+const WAITING=[[186,1],[207,3],[263,0],[285,4],[306,2],[384,5],[405,0],[428,3],[455,1],[502,2]],COATS=['#3e8970','#ff9fba','#738cad','#8a5a83','#c7803f','#4d5b73'],HAIR=['#0b3440','#5a3420','#8a5a2b','#2a2a35'];
+function drawWaiting(){WAITING.forEach(([x,c],j)=>human(staring({x,y:154+j%2,coat:COATS[c],hair:HAIR[j%4],facing:['down','left','right'][j%3],still:true})));}
+
+// ILLUSTRATED SCENES: the opening, the carriage between stations, and the finale. Each art name matches a page in the script.
+const night=()=>performance.now()/1000;
+function glow(x,y,r,a=.16){for(const[s,k]of[[1,.5],[.72,.8],[.45,1.2]])for(let j=-r*s;j<r*s;j+=4){const half=Math.round(Math.sqrt(Math.max(0,(r*s)**2-(j+2)**2))/4)*4;if(half>0)px(x-half,y+j,half*2,4,'rgba(255,201,79,'+a*k+')');}}
+function figure(x,y,scale,who={}){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);human({x:0,y:0,coat:'#ad7b49',hair:'#513328',facing:'down',still:true,...who});ctx.restore();}
+function hound(x,y,scale){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);drawDog({x:0,y:0,plain:true});ctx.restore();}
+function caseAt(x,y,scale,color){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);drawBag({x:0,y:0,color});ctx.restore();}
+function lantern(x,y,lit,s=1){if(lit)glow(x,y,34*s,.2);box(x-7*s,y-10*s,14*s,20*s,C.ink,lit?C.gold:'#4a4a55');px(x-5*s,y-13*s,10*s,3*s,C.brown);px(x-5*s,y+10*s,10*s,3*s,C.brown);if(lit)px(x-2*s,y-4*s,4*s,9*s,C.cream2);}
+function stars(n=46){for(let i=1;i<=n;i++)px(Math.floor(i*.6180339887%1*W),HUD+4+Math.floor(i*.7548776662%1*VH*.5),2,2,i%5?'#8fa3b8':C.cream);}
+function hillside(top,colour){for(let y=0;y<HUD+VH;y+=4){const half=26+y*1.25;px(240-half,top+y,half*2,4,colour);}}
+const BAGS=[C.brown,C.green,C.red,'#17698d'];
+function platformArt(page){const last=page.art!=='platform',empty=page.art==='gone';
+ px(0,HUD,W,VH,last?'#1b2a3b':'#7a4a4a');for(let y=0;y<150;y+=8)px(0,HUD+y,W,4,last?'#203247':'#8a5650');if(last)stars(30);ctx.translate(0,menuShift());
+ box(30,86,210,84,C.ink,last?'#4b4a3f':'#b9874c');px(20,78,230,12,last?'#3b2620':'#8f4236');box(70,100,130,18,C.ink,last?'#8f8a72':C.cream);drawPixelText('BELLWOOD',136,106,1,C.ink,null,'center');
+ px(0,168,W,VH,last?'#3d3f46':'#a97f58');for(let y=176;y<HUD+VH;y+=16)px(0,y,W,1,last?'#33353c':'#8f6a49');
+ if(!empty){box(300,96,200,72,C.ink,last?'#7a2f2a':C.red);for(let x=310;x<480;x+=34)box(x,106,24,22,C.brown,C.gold);px(300,140,200,3,C.gold);}else{px(280,160,200,3,'#55585c');px(462,146,6,5,C.red);glow(465,148,14,.1);}
+ for(const x of[268,20]){px(x,104,4,64,C.ink);box(x-6,92,16,16,C.ink,empty?'#4a4a55':C.gold);if(!empty)glow(x+2,100,30,.14);}
+ if(!empty)for(let i=0;i<17;i++){const x=(i*71+20)%470,y=184+(i*37)%70;if(Math.abs(x-240)<46&&y>190)continue;figure(x,y,1.25,last?{coat:'#26343f',hair:'#141f28',facing:['left','right'][i%2]}:{coat:COATS[i%6],hair:HAIR[i%4],facing:['left','right','down'][i%3]});}
+ [[-52,6],[-32,12],[34,12],[54,6]].forEach(([x,y],i)=>caseAt(240+x,246+y,1.4,BAGS[i]));figure(240,250,2);if(!last)hound(392,252,1.5);}
+function drawScene(page){ctx.save();const a=page.art;
+ if(['missed','gone','platform'].includes(a))platformArt(page);
+ else if(a==='alone'){px(0,HUD,W,VH,'#101b2c');stars();ctx.translate(0,menuShift());hillside(150,'#16283a');hillside(172,'#1b3142');glow(256,140,60,.2);figure(236,166,1.5,{coat:CAST.GRAN,hair:'#d9d6cf'});lantern(262,146,true);}
+ else if(a==='cases'){px(0,HUD,W,VH,'#4a332c');for(let y=0;y<VH;y+=16)px(0,HUD+y,W,2,'#3e2a25');ctx.translate(0,menuShift());px(0,196,W,VH,'#6b4a35');for(let y=204;y<HUD+VH;y+=16)px(0,y,W,1,'#59402f');box(352,74,70,64,C.brown,'#24405a');px(385,76,3,60,C.brown);px(354,104,66,3,C.brown);px(372,88,4,4,C.gold);
+  BAGS.forEach((c,i)=>{const x=118+i*76;glow(x,184,38,.16);box(x-26,196,52,30,C.ink,c);px(x-22,200,4,22,C.gold);px(x+18,200,4,22,C.gold);box(x-26,158,52,12,C.ink,c);lantern(x,184,true);});figure(56,234,2,{facing:'right'});}
+ else if(a==='note'){px(0,HUD,W,VH,'#3b2a2a');ctx.translate(0,menuShift());glow(396,96,90,.14);lantern(396,100,true,1.6);box(110,66,226,186,'#241a1a',C.cream);px(114,240,218,8,'#e6d6a0');['STOP.','BREATHE.','ONE MORE STEP.'].forEach((t,i)=>drawPixelText(t,134,92+i*34,2,'#4b4a6a'));drawPixelText('LOVE, GRAN',318,206,1,'#7a5a4a',null,'right');px(134,222,184,2,'#c9b884');}
+ else if(a==='carriage')carriageArt();
+ else if(a==='hill')hillArt(page);
+ else if(a==='rise'||a==='end'){px(0,HUD,W,VH,'#0e1a30');stars(60);hillside(HUD+VH-64,'#16283a');for(let i=0;i<34;i++){const speed=6+i%5*2.2,span=VH+60,y=HUD+VH+20-((calmMotion?i*23:night()*speed+i*47)%span),x=(i*83+30)%W+(calmMotion?0:Math.sin(night()*.6+i)*7);lantern(Math.round(x),Math.round(y),true,i%3?.7:1);}
+  ctx.translate(0,menuShift());if(a==='end'){box(66,104,348,96,C.ink,'#13233a');drawPixelText('THE LANTERN FESTIVAL',240,120,2,C.gold,null,'center');drawPixelText('THE END, FOR TONIGHT',240,146,1,C.cream,null,'center');px(200,162,80,1,C.gold);drawPixelText('NEXT STOP: THE WINTER LINE',240,174,1,C.pink,null,'center');}
+  else{[[196,{}],[222,{coat:CAST.GRAN,hair:'#d9d6cf'}],[262,{coat:CAST.MIRA}],[286,{coat:CAST.VENDOR}],[310,{coat:CAST.PORTER}],[334,{coat:CAST.CONDUCTOR}]].forEach(([x,who])=>figure(x,HUD+VH-menuShift()-14,1.5,{...who,facing:'up'}));hound(170,HUD+VH-menuShift()-12,1.4);}}
+ else if(a==='fifth'){px(0,HUD,W,VH,'#0f1826');stars(24);ctx.translate(0,menuShift());px(0,170,W,VH,'#33363d');for(let y=178;y<HUD+VH;y+=16)px(0,y,W,1,'#2a2d33');px(0,164,W,3,'#55585c');px(236,74,5,130,C.ink);box(228,60,21,20,C.ink,C.gold);glow(238,200,86,.13);glow(238,72,40,.2);caseAt(268,214,2,'#5b3f72');}
+ else if(a==='tag'){px(0,HUD,W,VH,'#1a1524');ctx.translate(0,menuShift());glow(240,150,130,.08);caseAt(150,222,8,'#5b3f72');px(196,128,60,3,C.gold);box(250,96,178,100,C.ink,C.cream);box(258,138,10,10,C.ink,'#1a1524');drawPixelText('NAME: YOURS',280,118,1,C.ink);drawPixelText('FROM: BLANK',280,138,1,C.ink);drawPixelText('STOP: NOT LISTED',280,158,1,C.red);}
+ ctx.restore();}
+function carriageArt(){
+ px(0,HUD,W,VH,'#5d3a33');ctx.translate(0,menuShift());const skies=['#c07a4a','#a9b8bb','#6b4a78','#26365a'],hills=['#7a4f3a','#87989c','#46365c','#18243f'],t=calmMotion?0:night()*46;
+ px(0,60,W,6,'#4a2c27');BAGS.forEach((c,i)=>caseAt(56+i*26,60,1.2,c));px(28,60,120,4,C.brown);
+ for(let i=0;i<3;i++){const x=24+i*148;ctx.save();ctx.beginPath();ctx.rect(x,78,136,76);ctx.clip();px(x,78,136,76,skies[stationIndex]||skies[3]);for(let k=-1;k<6;k++){const hx=k*70-(t%70)+x;for(let y=0;y<34;y+=4)px(hx+34-y,120+y,y*2,4,hills[stationIndex]||hills[3]);}if(stationIndex===2)px(x+100,92,3,3,C.cream);px(x-((t*4)%560)+300,78,5,76,C.ink);ctx.restore();px(x-4,74,144,4,C.brown);px(x-4,154,144,5,C.brown);px(x-4,74,4,84,C.brown);px(x+136,74,4,84,C.brown);}
+ px(0,196,W,VH,'#3f2723');for(const x of[20,170,320]){box(x,176,140,40,C.ink,'#8c3f3c');px(x+6,182,128,4,'#a9524d');}
+ const jolt=calmMotion?0:Math.round(Math.sin(night()*7)*.6),seats=[[48,{}],[196,{coat:CAST.MIRA,hair:'#5a3420'}],[230,{coat:CAST.VENDOR,hair:'#8a5a2b'}],[346,{coat:CAST.PORTER}],[416,{coat:CAST.CONDUCTOR}]],on={MIRA:1,VENDOR:2,PORTER:3,CONDUCTOR:4};
+ figure(seats[0][0],218+jolt,1.7,seats[0][1]);for(const name of station.aboard||[])if(on[name]){const[x,who]=seats[on[name]];figure(x,218+jolt,1.7,who);}
+ px(0,214,W,6,'#2f1c1a');hound(100,238+jolt,1.7);}
+function hillArt(page){
+ px(0,HUD,W,VH,'#0e1828');stars(50);ctx.translate(0,menuShift());hillside(120,'#14253a');px(0,214,W,VH,'#1b3142');for(let x=6;x<W;x+=22)px(x,218+(x*7)%30,2,4,'#24425a');
+ [70,170,310,410].forEach((x,i)=>{px(x-1,96,3,120,C.ink);lantern(x,110,i<page.lit,1.5);});
+ if(page.lit>=4)for(let i=0;i<16;i++)px((i*61+20)%W,200+(i*13)%10,3,3,C.gold);
+ figure(222,244,2,{coat:CAST.GRAN,hair:'#d9d6cf',facing:'right'});if(!page.lit||page.lit<4)lantern(204,230,true,.8);figure(264,244,2,{facing:'left'});hound(302,248,1.6);
+ // Friends come up the path one at a time, each on their own page.
+ [[88,CAST.MIRA,1],[148,CAST.VENDOR,2],[180,CAST.PORTER,2],[372,CAST.CONDUCTOR,3]].forEach(([x,coat,when])=>{if(page.lit>=when)figure(x,240,1.7,{coat,facing:x<240?'right':'left'});});if(page.lit>=1)figure(50,240,1.7,{coat:'#4a6f8a',hair:'#5a3420',facing:'right'});}
+function titleScene(){
+ menuBackdrop();ctx.save();ctx.translate(0,menuShift());
+ drawPixelText('BELLWOOD',242,90,4,C.cream,null,'center');drawPixelText('STATION PANIC',241,125,2,C.gold,null,'center');drawPixelText('ONE PROMISE. FIVE TRAINS.',240,144,1,C.cream,null,'center');drawPixelText(VERSION+(SAVE_KEY.endsWith('-next')?' TEST COPY 5'+(window.bellwoodLogging?' - PLAY LOG ON':''):''),240,156,1,'#8fa3b8',null,'center');
+ const card=([x,y,w,h],title,lines,fill,ink)=>{box(x,y,w,h,C.ink,fill);px(x+4,y+4,w-8,24,C.ink);drawPixelText(title,x+w/2+1,y+9,2,ink,null,'center');lines.forEach(([text,dy,scale])=>drawPixelText(text,x+w/2,y+dy,scale,C.cream,null,'center'));};
+ card(CARDS.story,'STORY',[[save.complete?'FESTIVAL REACHED':save.unlocked?'NEXT STOP '+STATIONS[save.unlocked].name:'GRAN IS WAITING',69,1],[touchMode?'TAP TO PLAY':'SPACE TO PLAY',84,touchMode?2:1]],'#3f6a62',C.cream);
+ const [sx,sy]=CARDS.story,gap=212/STATIONS.length;STATIONS.forEach((_,i)=>{box(sx+7+i*gap,sy+35,gap-6,26,C.ink,i<=save.unlocked?'#6b997b':'#49616a');drawPixelText(i+1,sx+5+(i+.5)*gap,sy+41,2,C.cream,null,'center');});
+ const done=best.filter(n=>n!==null).length;card(CARDS.rush,'RUSH HOUR',[['FOUR NUMBERED BAGS.',38,1],['A FASTER CROWD. ONE CLOCK.',51,1],[done?'BEST TIMES SET '+done+'/'+STATIONS.length:'NO BEST TIMES YET',69,1],[touchMode?'TAP TO CHOOSE':'PRESS H',84,touchMode?2:1]],'#8c4a3f',C.gold);
+ ctx.restore();
+}
+function rushMenuScene(){
+ menuBackdrop();ctx.save();ctx.translate(0,menuShift());drawPixelText('PICK A STATION',241,88,2,C.gold,null,'center');
+ STATIONS.forEach((s,i)=>{const[x,y,w,h]=stationCard(i),on=i===rushPick;if(on)px(x-3,y-3,w+6,h+6,C.gold);box(x,y,w,h,C.ink,s.floor);px(x+2,y+2,w-4,14,s.roof);px(x+2,y+16,w-4,18,s.wall);drawPixelText(s.sign,x+w/2,y+22,1,C.ink,null,'center');drawPixelText(i+1,x+w/2+1.5,y+45,3,C.ink,null,'center');px(x+2,y+78,w-4,h-80,C.ink);drawPixelText('BEST',x+w/2,y+86,1,C.cream,null,'center');drawPixelText(best[i]===null?'--':seconds(best[i]),x+w/2+1,y+102,2,on?C.gold:C.cream,null,'center');});
+ ctx.restore();
+}
+function render(){ctx.clearRect(0,0,W,H);if(state==='start'||state==='confirm-new')titleScene();else if(state==='rush-menu')rushMenuScene();else if(state==='journey-complete')drawScene({art:'end'});else if(inScene())drawScene(reel[pageIndex]);else drawWorld();hud();panel();syncControls();}
 // Fixed simulation steps maintain collision/event behaviour across refresh rates.
 let lastTime=performance.now(),accumulator=0;
 function loop(now){const delta=Math.min((now-lastTime)/1000,.1);lastTime=now;if(!document.hidden){accumulator+=delta;while(accumulator>=1/60){update(1/60);accumulator-=1/60;}}else accumulator=0;render();requestAnimationFrame(loop);}
 setupInput();syncControls();resize();requestAnimationFrame(loop);
+emit('boot',{version:VERSION,touch:touchMode,canvas:W+'x'+H,view:VH,dpr:devicePixelRatio,storageOK,unlocked:save.unlocked,complete:save.complete,muted:save.muted,best});
 </script></body></html>
