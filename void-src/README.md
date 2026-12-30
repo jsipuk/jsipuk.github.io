@@ -24,6 +24,10 @@ To go back a version, run `npx wrangler@4 rollback`. A redirect rule in the Clou
 
 Keep Cloudflare's automatic Web Analytics setup for the zone off: it injects its own script, which ignores the off switch.
 
+## Tips
+
+"Support this game" is a plain link to Ko-fi on the start and game over screens. Nothing loads from Ko-fi until someone follows it.
+
 ## The old address
 
 `jsip.uk/void` and `jsip.uk/m/void` forward here. Browsers keep storage separate for each domain, so the old page passes a player's best time along as `#best=<milliseconds>` and `game.js` keeps it if it's higher.

@@ -15,6 +15,7 @@ const btnMute    = document.getElementById('btn-mute');
 const btnQuit    = document.getElementById('btn-quit');
 const pauseBtn   = document.getElementById('pause-btn');
 const privacyBtn = document.getElementById('privacy-btn');
+const kofiEl     = document.getElementById('kofi');
 const privacyDlg = document.getElementById('privacy');
 const PI2        = Math.PI * 2;
 const clamp      = (v,a,b)=>v<a?a:v>b?b:v;
@@ -599,7 +600,7 @@ document.addEventListener('keydown', e => {
   if (privacyDlg.open) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;      // leave browser shortcuts alone
   const k = e.key.toLowerCase();
-  if ((k==='enter' || k===' ') && document.activeElement?.tagName==='BUTTON') return;  // focused button wins
+  if ((k==='enter' || k===' ') && /^(BUTTON|A)$/.test(document.activeElement?.tagName)) return;  // focused button or link wins
   if (MOVE_KEYS.includes(k) || k===' ') e.preventDefault();
   KEYS.add(k);
   if (e.repeat) return;
@@ -637,6 +638,7 @@ addBtn(btnMute,   toggleMute);
 addBtn(btnQuit,   quitGame);
 addBtn(shareEl,   shareScore);
 // Plain clicks here: addBtn's touchstart handler would tap through to the open panel
+kofiEl.addEventListener('click', e=>{if(e.detail) kofiEl.blur();});
 let privacyByPointer=false;
 privacyBtn.addEventListener('click', e=>{privacyByPointer=e.detail>0;privacyDlg.showModal();});
 privacyDlg.addEventListener('close', ()=>{if(privacyByPointer) privacyBtn.blur();});   // hand ENTER back to the game
@@ -681,7 +683,7 @@ function startGame() {
   shareEl.classList.remove('show');shareEl.textContent='SHARE SCORE';shareEl.tabIndex=-1;
   music.start();
   reqWake();
-  privacyBtn.classList.add('hidden');
+  privacyBtn.classList.add('hidden');kofiEl.classList.add('hidden');
   count('game_started');
 }
 
@@ -723,7 +725,7 @@ function quitGame() {
   const hi=G.hi;initGame();G.hi=hi;
   hudEl.classList.add('hidden');blastEl.classList.remove('show','ready');
   shareEl.classList.remove('show');shareEl.tabIndex=-1;
-  privacyBtn.classList.remove('hidden');
+  privacyBtn.classList.remove('hidden');kofiEl.classList.remove('hidden','over');
   relWake();
 }
 
@@ -1057,7 +1059,7 @@ function drawStart(now) {
 function drawOver(now) {
   const short=H<560,y=short?[70,130,158,196]:[H*0.36,H*0.475,H*0.545,H*0.65];
   const ready=now-G.overAt>=OVER_LOCK_MS;
-  if(ready&&shareEl.tabIndex<0){shareEl.classList.add('show');shareEl.tabIndex=0;}
+  if(ready&&shareEl.tabIndex<0){shareEl.classList.add('show');shareEl.tabIndex=0;kofiEl.classList.add('over');kofiEl.classList.remove('hidden');}
   ctx.fillStyle='rgba(0,0,14,0.82)';ctx.fillRect(0,0,W,H);
   ctx.textAlign='center';
   ctx.save();ctx.font='700 35px Orbitron,monospace';
