@@ -143,7 +143,12 @@ body.intro #view-today .stack{animation:rise .8s .26s cubic-bezier(.2,.7,.2,1) b
 .plus svg{width:18px;height:18px}
 .row input{width:100%;min-height:50px;border:0;background:none;font-size:17px;outline:none;padding:0}
 input::placeholder,textarea::placeholder{color:var(--ink-3);opacity:1}
-.note{padding:2px 18px 15px;font-size:15px;line-height:1.4;color:var(--ink-3)}
+.note{margin:0;padding:2px 18px 15px;font-size:15px;line-height:1.4;color:var(--ink-3)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.note + .foot{border-top:0;padding-top:0}
+.later h3{margin:18px 4px 2px;font:600 15px/1.3 var(--round);color:var(--ink-3)}
+.later h3:first-child{margin-top:0}
+.later .line{padding:8px 4px;border-top:0}
 .field{padding:0 18px 16px}
 .field input,.sheet input,.sheet textarea{width:100%;min-height:52px;border-radius:16px;border:1px solid var(--line);background:var(--fill);padding:0 16px;font-size:17px;outline-offset:0}
 .sheet textarea{padding:14px 16px;min-height:120px;line-height:1.4;resize:none}
@@ -303,7 +308,7 @@ const diff = (a,b) => Math.round((toDate(b) - toDate(a))/86400000);
 const hm = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
 const wday = iso => WD[toDate(iso).getDay()];
 const dayMonth = iso => { const d = toDate(iso); return d.getDate()+" "+MO[d.getMonth()]; };
-const short = iso => { const d = toDate(iso); return WD[d.getDay()].slice(0,3)+" "+d.getDate()+" "+MO[d.getMonth()].slice(0,3)+(d.getFullYear() !== toDate(today()).getFullYear() ? " "+d.getFullYear() : ""); };
+const short = iso => { const d = toDate(iso); return WD[d.getDay()].slice(0,3)+" "+d.getDate()+" "+MO[d.getMonth()].slice(0,3)+(Math.abs(diff(today(),iso)) > 300 ? " "+d.getFullYear() : ""); };
 function dur(min){ min = Math.max(1, Math.round(min)); if (min < 60) return min+" min"; const h = Math.floor(min/60), r = min%60; return h+" hr"+(r ? " "+r+" min" : ""); }
 function away(n){
   if (n <= 0) return "today"; if (n === 1) return "tomorrow"; if (n < 14) return "in "+n+" days";
@@ -390,12 +395,14 @@ function nextOn(d, from){
   return d.on;
 }
 // The one line worth knowing today, without anyone typing it today.
-function context(t){
+const join = a => { const x = a.map((n,i) => i ? n.replace(/^(Our|My|The|An?) /, w => w.toLowerCase()) : n); return x.length < 2 ? x.join("") : x.slice(0,-1).join(", ")+" and "+x[x.length-1]; };
+const datesOn = iso => state.dates.filter(d => nextOn(d,iso) === iso).map(d => d.t);
+function context(t, skipToday){
   const ds = state.dates.map(d => { const on = nextOn(d,t); return {d, on, n:diff(t,on)}; }).sort((a,b) => a.n-b.n);
   const hit = n => ds.filter(x => x.n === n).map(x => x.d.t);
-  if (hit(0).length) return {text:"Today: "+hit(0).join(", ")+"."};
+  if (!skipToday && hit(0).length) return {text:"Today: "+join(hit(0))+"."};
   const off = inRange(t,"off"), tm = addDays(t,1), sch = inRange(t,"school");
-  if (hit(1).length) return {text:"Tomorrow: "+hit(1).join(", ")+".", id:ds.find(x => x.n === 1).d.id};
+  if (hit(1).length) return {text:"Tomorrow: "+join(hit(1))+".", id:ds.find(x => x.n === 1).d.id};
   if (sch && sch.to === t) return {text:"School's back tomorrow."};
   const start = state.ranges.find(r => r.k === "school" && r.from === tm);
   if (start) return {text:(start.t || "School holidays")+" tomorrow."};
@@ -440,7 +447,7 @@ const WAVE = '<svg viewBox="0 0 120 24" aria-hidden="true"><path d="M2 12L4.3 14
 const $ = id => document.getElementById(id);
 const pick = (a,t) => a[((diff("2026-01-01",t) % a.length) + a.length) % a.length];
 
-let view = "today", just = "", late = false, peek = false, ideaShift = 0;
+let view = "today", just = "", peek = false, ideaShift = 0;
 
 function jobsCard(iso, title, note){
   const js = jobs(iso);
@@ -465,15 +472,17 @@ function memoryCard(t){
 
 function drawToday(){
   const t = today(), n = now(), s = slot(), real = isoOf(n), d = toDate(real), tm = addDays(t,1), js = jobs(t), open = js.filter(j => !j.d).length;
-  let sub = "", c = s === "night" ? null : context(t);
+  const early = s === "morning" || s === "day", big = early ? join(datesOn(t)) : "";
+  let sub = "", c = s === "night" ? null : context(t, early || (s === "evening" && datesOn(tm).length > 0));
   if (s === "home") sub = '<p class="sub">'+(c && /^Today:/.test(c.text) ? esc(c.text) : "Nothing here needs you before then.")+'</p>';
   else if (s === "night") sub = '<p class="sub">It\'ll all keep until morning.</p>';
   else if (c && c.id) sub = '<button type="button" class="sub" data-act="date" data-id="'+c.id+'">'+esc(c.text)+CHEV+'</button>';
   else if (c) sub = '<p class="sub">'+esc(c.text)+'</p>';
+  else if (big) sub = '<p class="sub">'+esc(js.length ? message(t,s) : "Nothing else needs you here.")+'</p>';
   else if (!state.used) sub = '<p class="sub">Nothing to set up. Tap + when something\'s on your mind.</p>';
 
   let h = '<header class="hero"><h1 class="date"><span class="wd">'+WD[d.getDay()]+'</span><span class="dm">'+d.getDate()+' '+MO[d.getMonth()]+'</span></h1>'+
-    '<p class="msg">'+esc(message(t,s))+'</p>'+sub+'</header><div class="stack">';
+    '<p class="msg">'+esc(big ? big+" today." : message(t,s))+'</p>'+sub+'</header><div class="stack">';
 
   if (s === "morning" || s === "day"){
     const mem = memoryCard(t);
@@ -516,20 +525,27 @@ function weekCards(t){
   return h;
 }
 
-function drawAhead(){
-  const t = today(), tm = addDays(t,1);
-  let h = '<header class="hero"><h1 class="title">Ahead</h1></header><div class="stack">';
-  h += jobsCard(tm, "Tomorrow", wday(tm));
-  const list = state.dates.map(d => { const on = nextOn(d,t); return {on, t:d.t, act:"date", id:d.id, ok:d.ok === on}; })
+const SOON = 30;
+function comingUp(t){
+  const tm = addDays(t,1);
+  return state.dates.map(d => { const on = nextOn(d,t); return {on, t:d.t, act:"date", id:d.id, ok:d.ok === on}; })
     .concat(state.ranges.filter(r => r.to >= t).map(r => ({on:r.from < t ? t : r.from, t:r.t || (r.k === "off" ? "Time off" : "School holidays"), act:"range", id:r.id, now:r.from <= t, to:r.to})))
     .concat(Object.keys(state.jobs).filter(k => k > tm).flatMap(k => jobs(k).map(j => ({on:k, t:j.t, act:"job", id:j.id, iso:k}))))
     .sort((a,b) => a.on < b.on ? -1 : a.on > b.on ? 1 : 0);
-  h += '<section class="card"><div class="head"><h2>Coming up</h2></div>';
+}
+function upRow(x, t){
+  return '<button type="button" class="line" data-act="'+x.act+'" data-id="'+x.id+'"'+(x.iso ? ' data-iso="'+x.iso+'"' : '')+'><span class="t">'+esc(x.t)+'</span><span class="m">'+
+    (x.now ? "Now, until "+short(x.to) : short(x.on)+", "+away(diff(t,x.on)))+(x.ok ? ". Sorted" : "")+'</span></button>';
+}
+function drawAhead(){
+  const t = today(), tm = addDays(t,1), list = comingUp(t), soon = list.filter(x => diff(t,x.on) <= SOON), later = list.length - soon.length;
+  let h = '<header class="hero"><h1 class="title">Ahead</h1></header><div class="stack">';
+  h += jobsCard(tm, "Tomorrow", wday(tm));
+  h += '<section class="card"><div class="head"><h2>Coming up</h2>'+(list.length ? '<small>Next '+SOON+' days</small>' : '')+'</div>';
   if (!list.length) h += '<p class="note">Birthdays, renewals, anything that sneaks up on you. You\'ll get a quiet line well before.</p>';
-  (late ? list : list.slice(0,4)).forEach(x => { h += '<button type="button" class="line" data-act="'+x.act+'" data-id="'+x.id+'"'+(x.iso ? ' data-iso="'+x.iso+'"' : '')+'><span class="t">'+esc(x.t)+'</span><span class="m">'+
-    (x.now ? "Now, until "+short(x.to) : short(x.on)+", "+away(diff(t,x.on)))+(x.ok ? ". Sorted" : "")+'</span></button>'; });
-  if (list.length > 4) h += '<button type="button" class="line" data-act="late"><span class="t">'+(late ? "Show less" : "Show all "+list.length)+'</span></button>';
-  h += '<button type="button" class="line" data-act="new-date"><span class="t">Add a date</span></button></section>';
+  else if (!soon.length) h += '<p class="note">Nothing in the next '+SOON+' days.</p>';
+  h += soon.map(x => upRow(x,t)).join("");
+  h += '<div class="foot"><button type="button" class="pill" data-act="new-date">Add a date</button>'+(later ? '<button type="button" class="pill" data-act="later">Later ('+later+')</button>' : '')+'</div></section>';
 
   h += '<section class="card"><div class="head"><h2>Parked</h2></div>';
   if (!state.parked.length) h += '<p class="note">Ideas, things to buy, things to look up. Put them here and get on with your day. You\'ll be asked about them on a Sunday evening.</p>';
@@ -693,6 +709,15 @@ function openDate(id, text, from){
     '<label id="lb2">First mention</label><div class="seg" role="group" aria-labelledby="lb2" data-seg="lead">'+LEADS.map(l => '<button type="button" data-v="'+l[0]+'" aria-pressed="'+(l[0] === near)+'">'+l[1]+'</button>').join("")+'</div><div class="gap"></div>'+
     '<div class="opts"><button type="button" class="solid" data-act="date-save">Save</button></div>', d || !text ? "" : "", {id:id || "", from:from || ""});
 }
+function openLater(){
+  const t = today(); let month = "", h = "";
+  comingUp(t).filter(x => diff(t,x.on) > SOON).forEach(x => {
+    const d = toDate(x.on), m = MO[d.getMonth()]+" "+d.getFullYear();
+    if (m !== month){ h += '<h3>'+m+'</h3>'; month = m; }
+    h += upRow(x,t);
+  });
+  sheet("Later", '<div class="later">'+h+'</div>', "");
+}
 function openRange(id){
   const r = state.ranges.find(x => x.id === id); if (!r) return;
   sheet(r.t || (r.k === "off" ? "Time off" : "School holidays"), '<p class="lead">'+short(r.from)+" to "+short(r.to)+'.</p><div class="opts"><button type="button" data-act="range-drop"><span>Remove</span></button></div>', "", {id});
@@ -841,7 +866,7 @@ const ACT = {
   "park-it":() => { closeSheet(); openAdd(); },
   tick:el => { const j = jobs(el.dataset.iso).find(x => x.id === el.dataset.id); if (j) change(() => { j.d = !j.d; if (j.d) just = j.id; }); },
   job:el => openJob(el.dataset.iso, el.dataset.id), parked:el => openParked(el.dataset.id), kept:el => openKept(el.dataset.id), date:el => openDateLine(el.dataset.id), range:el => openRange(el.dataset.id),
-  "new-date":() => openDate(), late:() => { late = !late; draw(); }, "all-parked":() => { peekParked = !peekParked; draw(); }, peek:() => { peek = true; draw(); }, idea:() => { ideaShift++; draw(); },
+  "new-date":() => openDate(), later:openLater, "all-parked":() => { peekParked = !peekParked; draw(); }, peek:() => { peek = true; draw(); }, idea:() => { ideaShift++; draw(); },
   "done-day":() => { change(() => { state.closed = today(); }); window.scrollTo(0,0); }, reopen:() => change(() => { state.closed = ""; }),
   "put-today":() => put("put-today"), "put-tomorrow":() => put("put-tomorrow"), "put-park":() => put("put-park"), "put-keep":() => put("put-keep"), "put-date":() => { openDate(null, val("addText")); },
   "job-save":() => { const v = val("edit"), c = ctx; closeSheet(); if (v) change(() => { const j = jobs(c.iso).find(x => x.id === c.id); if (j) j.t = str(v,160); }); },
