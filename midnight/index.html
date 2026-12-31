@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<title>Midnight over London</title>
+<meta name="claude:search" content="A New Year's Eve firework show that runs live in the browser. It opens on the Earth from orbit with midnight rolling across the cities, then dives to the Thames for Big Ben's twelve strokes and a scored display over the London Eye. You can write words in the sky, tap to fire your own shells, and play Auld Lang Syne with your fingers. Also a countdown clock, fireworks simulator, music visualiser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060d">
+<meta name="description" content="Midnight rolls round the Earth, then you dive to the Thames for Big Ben, a full firework score and Auld Lang Syne. It runs live, and you can fire your own.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070913'/%3E%3Cg stroke='%23ffd9a0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M16 5v6M16 21v6M5 16h6M21 16h6M8.2 8.2l4.2 4.2M19.6 19.6l4.2 4.2M23.8 8.2l-4.2 4.2M12.4 19.6l-4.2 4.2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="assets/hammersmith-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="loading">
+<canvas id="view" aria-label="A live 3D view of the Earth at night and a firework display over the River Thames"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<main id="orbit">
+  <div class="words">
+    <p class="name">Midnight over London</p>
+    <h1 id="count" aria-live="off">&nbsp;</h1>
+    <p id="until">Warming up the sky</p>
+    <p id="news" aria-live="polite"></p>
+    <form id="go">
+      <label for="message">Words for the sky</label>
+      <input id="message" maxlength="26" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Happy New Year">
+      <div class="acts">
+        <button id="start" type="submit" disabled><span id="startText">Loading</span></button>
+        <button id="free" type="button" disabled>Fire your own</button>
+      </div>
+    </form>
+    <p class="fine"><span>Three and a half minutes. Turn the sound up. Bright flashes.</span> <label class="soft"><input type="checkbox" id="gentle"> Soften the flashes</label></p>
+  </div>
+  <div class="day">
+    <label for="scrub" id="scrubText">Drag midnight round the world</label>
+    <input type="range" id="scrub" min="0" max="1560" step="1" value="0">
+    <button id="now" type="button" hidden>Back to now</button>
+  </div>
+</main>
+
+<p id="lyric" aria-hidden="true"></p>
+<p id="cue" aria-live="polite"></p>
+
+<section id="kit" aria-label="Your fireworks">
+  <div class="shells" id="shells" role="radiogroup" aria-label="Which shell"></div>
+  <form id="write"><label class="gone" for="sky">Write in the sky</label><input id="sky" maxlength="26" autocomplete="off" spellcheck="false" enterkeyhint="send" placeholder="Write in the sky"><button type="submit">Light it</button></form>
+</section>
+
+<nav id="corner" aria-label="Controls">
+  <span id="mini"></span>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+  <button id="full" type="button" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  <button id="back" type="button" aria-label="Back to orbit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</nav>
+<p id="sorry" hidden></p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+/* Hammersmith One comes from the lettering tradition of the London Underground. */
+@font-face{font-family:"Hammersmith One";src:url(assets/hammersmith-one-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cabin;src:url(assets/cabin-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Cabin;src:url(assets/cabin-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:dark;--ink:#fff5e4;--dim:#c9c3cf;--night:#05060d;--fire:#ffcf8f;--gut:max(20px,env(safe-area-inset-left,0px))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--ink);font:400 17px/1.45 Cabin,"Gill Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--fire);outline-offset:3px}
+.gone{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+#orbit{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(18px,3.4vh,38px);padding:24px clamp(20px,5vw,76px) max(22px,env(safe-area-inset-bottom,0px));pointer-events:none;transition:opacity .7s}
+#orbit>*>*{pointer-events:auto}
+.words{max-width:460px;display:flex;flex-direction:column}
+.words p{margin:0;pointer-events:none}
+.name{font-size:17px;color:var(--fire)}
+h1{margin:.06em 0 .02em -.03em;font:400 clamp(60px,9.4vw,118px)/.98 "Hammersmith One","Gill Sans",sans-serif;letter-spacing:-.02em;white-space:nowrap;pointer-events:none!important}
+h1 i{font-style:normal;display:inline-block;width:.585em;text-align:center}
+h1 b{font-weight:400;display:inline-block;width:.27em;text-align:center;opacity:.65}
+h1.long{font-size:clamp(46px,6.4vw,84px);white-space:normal;line-height:1}
+#until{font-size:20px}
+#news{color:var(--dim);margin-top:12px;min-height:3em}
+form#go{margin-top:20px;display:grid;gap:6px}
+form label{font-size:15px;color:var(--dim)}
+#message,#sky{height:48px;border:0;border-bottom:2px solid #fff5e466;background:none;border-radius:0;padding:0;font:400 22px "Hammersmith One","Gill Sans",sans-serif;outline-offset:6px}
+#message:focus,#sky:focus{border-color:var(--fire);outline:none}
+::placeholder{color:#fff5e48a;opacity:1}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.acts button,#write button,#now{height:54px;padding:0 28px;border-radius:27px;border:0;font-weight:600;font-size:18px;transition:transform .18s,background .18s}
+#start{background:var(--ink);color:#150d18;position:relative;overflow:hidden;min-width:178px}
+#start::before{content:"";position:absolute;inset:0;background:#ffb65c;transform:scaleX(var(--load,0));transform-origin:0 50%;opacity:.55}
+#start span{position:relative}
+#start:not(:disabled):hover{background:#fff;transform:translateY(-2px)}
+#start:not(:disabled)::before{display:none}
+#start:disabled{background:#fff5e4b0;cursor:progress}
+#free,#now{background:#0b0d1a80;box-shadow:inset 0 0 0 2px #fff5e47a}
+#free:not(:disabled):hover,#now:hover{background:#fff5e424}
+#free:disabled{opacity:.45;cursor:progress}
+.fine{font-size:15px;color:var(--dim);margin-top:14px!important}
+.soft{display:inline-flex;align-items:center;gap:8px;min-height:32px;color:var(--ink);pointer-events:auto;cursor:pointer;white-space:nowrap}
+.soft input{width:20px;height:20px;accent-color:var(--fire);margin:0}
+.day{display:flex;align-items:center;gap:16px;min-height:44px}
+.day label{font-size:15px;color:var(--dim);flex:none;width:17.5em;font-variant-numeric:tabular-nums}
+#scrub{appearance:none;-webkit-appearance:none;flex:1;height:44px;margin:0;background:none;cursor:grab}
+#scrub::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--fire) var(--at,0%),#9fb4ff55 var(--at,0%))}
+#scrub::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--fire) var(--at,0%),#9fb4ff55 var(--at,0%))}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-11.5px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 6px #ffcf8f40,0 0 26px #ffb65c}
+#scrub::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--ink);border:0;box-shadow:0 0 0 6px #ffcf8f40,0 0 26px #ffb65c}
+#now{height:44px;padding:0 18px;font-size:16px;flex:none}
+
+#labels span{position:fixed;left:0;top:0;font:400 17px/1 "Hammersmith One",sans-serif;text-shadow:0 0 12px #000,0 1px 3px #000;pointer-events:none;will-change:transform;white-space:nowrap}
+
+[data-state=show] #labels,[data-state=play] #labels{display:none}
+
+#corner{position:fixed;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:8px}
+#corner button{width:46px;height:46px;border-radius:50%;border:0;background:#0a0c188c;display:grid;place-items:center}
+#corner button:hover{background:#2a2c40c0}
+#corner button[hidden]{display:none}
+#corner svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sound .off,#sound[aria-pressed=true] .on{display:none}#sound[aria-pressed=true] .off{display:block}
+#mini{font:400 20px/1 "Hammersmith One",sans-serif;font-variant-numeric:tabular-nums;padding:0 10px;text-shadow:0 0 10px #000}
+
+#lyric{position:fixed;left:50%;bottom:max(7vh,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(94vw,1000px);margin:0;text-align:center;font:400 clamp(24px,4.3vw,46px)/1.18 "Hammersmith One",sans-serif;text-wrap:balance;text-shadow:0 2px 18px #000c,0 0 3px #000;pointer-events:none;opacity:0;transition:opacity .35s}
+#lyric.show{opacity:1}
+#lyric span{color:#fff5e47d}
+#lyric span.sung{color:var(--ink)}
+#lyric span.now{color:var(--fire)}
+#cue{position:fixed;left:0;right:0;top:max(9vh,70px);margin:0 auto;width:fit-content;max-width:92vw;text-align:center;font:400 clamp(20px,2.7vw,30px)/1.2 "Hammersmith One",sans-serif;text-shadow:0 2px 14px #000,0 0 3px #000;pointer-events:none;opacity:0;transition:opacity .5s}
+#cue.show{opacity:1}
+
+#kit{position:fixed;left:0;right:0;bottom:0;padding:44px 16px max(16px,env(safe-area-inset-bottom,0px));display:grid;gap:10px;justify-items:center;background:linear-gradient(#05060d00,#05060dc4 60%);pointer-events:none;transition:opacity .5s}
+.shells{display:flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding:4px}
+.shells::-webkit-scrollbar{display:none}
+.shells button{flex:none;display:grid;justify-items:center;gap:2px;width:68px;height:66px;padding:6px 0 0;border:0;border-radius:16px;background:none;font-size:14px;color:var(--dim)}
+.shells svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.shells button:hover{color:var(--ink)}
+.shells [aria-checked=true]{background:#fff5e421;color:var(--fire)}
+#write{display:flex;gap:12px;width:min(460px,100%);pointer-events:auto;align-items:end}
+#write input{flex:1}
+#write button{height:46px;padding:0 20px;font-size:16px;background:var(--ink);color:#150d18}
+
+#orbit,#kit,#back,#full,#mini{visibility:hidden;opacity:0}
+#full,#back{opacity:1}
+[data-state=loading] #orbit,[data-state=orbit] #orbit{visibility:visible;opacity:1}
+[data-state=play] #kit{visibility:visible;opacity:1}
+[data-state=play] #mini{visibility:visible;opacity:1}
+[data-state=play] #back,[data-state=show] #back,[data-state=play] #full,[data-state=show] #full,[data-state=orbit] #full{visibility:visible}
+[data-state=play] #lyric{bottom:calc(180px + env(safe-area-inset-bottom,0px))}
+[data-idle] #corner{opacity:0}#corner{transition:opacity .6s}[data-idle]{cursor:none}
+#sorry{position:fixed;inset:0;margin:0;display:grid;place-content:center;padding:32px;text-align:center;background:var(--night);font-size:20px}#sorry[hidden]{display:none}
+
+@media(max-width:700px),(max-aspect-ratio:1/1){
+ #orbit{gap:8px;padding-top:0}
+ .words{max-width:none}
+ #news{margin-top:6px;font-size:16px}
+ form#go{margin-top:10px}
+ .acts button{flex:1 1 150px;padding:0 14px}
+ .day{flex-wrap:wrap;gap:0 14px}.day label{width:auto;flex:1;font-size:14px}#scrub{order:3;flex:1 0 100%}#now{height:44px}
+ h1{font-size:clamp(58px,19vw,104px)}h1.long{font-size:clamp(44px,13vw,80px)}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #news,.fine span{display:none}h1{font-size:56px}form#go{margin-top:6px;grid-template-columns:auto 1fr;align-items:center;gap:4px 14px}.acts{grid-column:1/-1;margin-top:8px}.acts button{height:46px}#orbit{gap:4px}.words{max-width:430px}#until{font-size:17px}
+ #kit{display:flex;justify-content:center;align-items:end;padding-top:20px}#write{width:270px}.shells{max-width:56vw}[data-state=play] #lyric{bottom:92px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
