@@ -4,11 +4,11 @@ import { gl, program, bindTex, fullscreen, noAttribs, texture, M, V, clamp, smoo
 import { COL } from './fireworks.js';
 
 const VS = `out vec3 vD;uniform mat4 uInv;uniform vec3 uEye;uniform vec2 uOff;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vec4 a=uInv*vec4(p-uOff,1,1);vD=a.xyz/a.w-uEye;gl_Position=vec4(p,1,1);}`;
-const FS = `in vec3 vD;out vec4 o;uniform vec3 uEye,uSun;uniform sampler2D uDay,uLights,uClouds,uNoise;uniform float uT,uFront,uPx,uReady;
+const FS = `in vec3 vD;out vec4 o;uniform vec3 uEye,uSun;uniform sampler2D uDay,uLights,uClouds,uNoise;uniform float uT,uFront,uPx,uReady,uNear;
 const float PI=3.14159265;
 float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 vec3 space(vec3 d){vec3 c=vec3(.0012,.0016,.0035);
- for(int i=0;i<2;i++){float k=i==0?150.:62.;vec3 p=d*k,ip=floor(p);float s=h(ip+float(i)*7.);vec3 f=fract(p)-.5-(vec3(h(ip+3.),h(ip+5.),h(ip+9.))-.5)*.5;float m=step(i==0?.988:.991,s);c+=m*smoothstep(.16,.0,length(f))*mix(vec3(.6,.75,1.),vec3(1.,.82,.6),h(ip+1.))*(i==0?.5:1.5)*(.5+h(ip+2.));}
+ for(int i=0;i<2;i++){float k=i==0?150.:62.;vec3 p=d*k,ip=floor(p);float s=h(ip+float(i)*7.);vec3 f=fract(p)-.5-(vec3(h(ip+3.),h(ip+5.),h(ip+9.))-.5)*.5;float m=step(i==0?.982:.988,s);c+=m*smoothstep(.16,.0,length(f))*mix(vec3(.6,.75,1.),vec3(1.,.82,.6),h(ip+1.))*(i==0?.5:1.5)*(.5+h(ip+2.));}
  float g=dot(d,normalize(vec3(.42,.72,-.55)));float w=exp(-g*g*16.);vec2 q=vec2(atan(d.z,d.x)*.6,g*1.6);float n=texture(uNoise,q*.7).x*.6+texture(uNoise,q*2.3).y*.4;c+=w*(vec3(.030,.026,.040)*smoothstep(.25,.9,n)+vec3(.022,.014,.012)*smoothstep(.5,1.,n));return c;}
 vec4 eq(sampler2D t,vec3 n,float sh){float u=atan(n.x,n.z)/(2.*PI)+.5+sh,v=.5-asin(clamp(n.y,-1.,1.))/PI;vec2 a=vec2(u,v),b=vec2(fract(u+.5),v);vec2 dx=dFdx(a),dy=dFdy(a),ex=dFdx(b),ey=dFdy(b);if(dot(ex,ex)+dot(ey,ey)<dot(dx,dx)+dot(dy,dy)){dx=ex;dy=ey;}return textureGrad(t,a,dx,dy);}
 void main(){vec3 d=normalize(vD);float b=dot(uEye,d),c=dot(uEye,uEye)-1.,q=b*b-c;
@@ -27,7 +27,7 @@ void main(){vec3 d=normalize(vD);float b=dot(uEye,d),c=dot(uEye,uEye)-1.,q=b*b-c
   // Has the year turned here yet? Gold where it has, cold white where it hasn't.
   float past=lon-uFront;past=past-2.*PI*floor(past/(2.*PI));float lim=PI-uFront;float y=(uFront<PI&&uFront>-PI)?step(past,lim):step(uFront,-PI);
   float tw=.75+.5*texture(uNoise,n.xz*9.+uT*.02).x;
-  vec3 lc=mix(vec3(.62,.74,1.),vec3(1.,.60,.22),y)*mix(.75,1.25,y);nt+=lc*pow(L,1.5)*3.4*tw*(1.-cl*.65)*uReady;
+  vec3 lc=mix(vec3(.62,.74,1.),vec3(1.,.60,.22),y)*mix(.75,1.25,y);nt+=lc*pow(L,1.5)*3.4*uNear*tw*(1.-cl*.65)*uReady;
   float ld=(uFront<PI&&uFront>-PI)?abs(mod(lon-uFront+PI,2.*PI)-PI)*sqrt(max(0.,1.-n.y*n.y)):9.;
   nt+=vec3(1.,.55,.20)*(exp(-ld*260.)*.40+exp(-ld*22.)*.020)*(1.-day);
   vec3 g=mix(nt,dl,day);g+=rim*pow(f,3.4)*(.10+.95*day);
@@ -102,7 +102,7 @@ export class Earth {
   }
   draw(r, t, fov = .62) {
     const asp = r.w / r.h, c = this.cam = this.camera(asp, fov); r.into(r.main); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    const { p, u } = this.pr; gl.useProgram(p); gl.uniformMatrix4fv(u.uInv, false, c.inv); gl.uniform3fv(u.uEye, c.eye); gl.uniform2fv(u.uOff, this.off); gl.uniform3fv(u.uSun, sun(this.ms)); gl.uniform1f(u.uT, t); gl.uniform1f(u.uReady, this.ready);
+    const { p, u } = this.pr; gl.useProgram(p); gl.uniformMatrix4fv(u.uInv, false, c.inv); gl.uniform3fv(u.uEye, c.eye); gl.uniform2fv(u.uOff, this.off); gl.uniform3fv(u.uSun, sun(this.ms)); gl.uniform1f(u.uT, t); gl.uniform1f(u.uReady, this.ready); gl.uniform1f(u.uNear, lerp(.22, 1, smooth(.05, 1.3, this.dist - 1)));
     gl.uniform1f(u.uPx, Math.max(.0004, fov * this.dist / r.h * .8)); gl.uniform1f(u.uFront, (Date.UTC(this.year, 0, 1) - this.ms) / 86400000 * 2 * Math.PI);
     bindTex(0, this.day, u.uDay); bindTex(1, this.lights, u.uLights); bindTex(2, this.clouds, u.uClouds); bindTex(3, this.noise, u.uNoise); fullscreen();
     const b = this.bp; gl.useProgram(b.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); noAttribs(); gl.uniformMatrix4fv(b.u.uVP, false, c.vp); gl.uniform3fv(b.u.uEye, c.eye); gl.uniform2f(b.u.uRes, r.w, r.h); gl.uniform2fv(b.u.uOff, this.off);

@@ -1,8 +1,8 @@
 // The score streams from a file; everything you touch is made here, live.
 import { clamp } from './gl.js';
-let ctx, master, dry, wet, music, bells = {}, src = null, score = null, silent = null, voices = 0;
+let ctx, master, dry, wet, music, bells = {}, src = null, score = null, tape = null, silent = null, voices = 0;
 export const audio = {
-  get ctx() { return ctx; }, get ready() { return !!score; }, muted: false, startedAt: 0,
+  get ctx() { return ctx; }, get ready() { return !!(score || tape); }, muted: false, startedAt: 0,
   /** Must be called from a tap. */
   unlock() {
     if (!ctx) {
@@ -18,20 +18,25 @@ export const audio = {
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   },
-  async load(url, onProgress) {
+  async load(url, onProgress) { try { await this.pull(url, onProgress); } catch { this.spare = url; onProgress?.(1); } },
+  async pull(url, onProgress) {
     const r = await fetch(url), total = +r.headers.get('content-length') || 4241285, rd = r.body && r.body.getReader ? r.body.getReader() : null; let got = 0; const parts = [];
     if (!r.ok) throw new Error('score ' + r.status);
     if (rd) for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(.99, got / total)); } else parts.push(new Uint8Array(await r.arrayBuffer()));
     this.raw = await new Blob(parts).arrayBuffer(); onProgress?.(1);
   },
-  async decode() { if (score || !this.raw || !ctx) return; const raw = this.raw; this.raw = null; score = await new Promise((ok, no) => { const p = ctx.decodeAudioData(raw, ok, no); p && p.then && p.then(ok, no); }); },
+  async decode() {
+    if (this.spare && !tape && ctx) { tape = new Audio(this.spare); tape.preload = 'auto'; }      // some hosts allow media but not fetch
+    if (score || !this.raw || !ctx) return; const raw = this.raw; this.raw = null; score = await new Promise((ok, no) => { const p = ctx.decodeAudioData(raw, ok, no); p && p.then && p.then(ok, no); }); },
   /** Play the score so that musical time T is now. The file begins at T = -34. */
-  play(T, fade = .4) { this.stop(.1); if (!score || !ctx) return false; const g = ctx.createGain(); src = ctx.createBufferSource(); src.buffer = score; src.connect(g).connect(music); src.g = g; const now = ctx.currentTime + .03; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + fade); src.start(now, Math.max(0, T + 34)); this.zero = now - T; this.lat = ctx.outputLatency || ctx.baseLatency || 0; return true; },
-  stop(fade = .8) { if (!src) return; const s = src; src = null; this.zero = null; try { s.g.gain.cancelScheduledValues(ctx.currentTime); s.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 4); s.stop(ctx.currentTime + fade); } catch {} },
+  play(T, fade = .4) {
+    this.stop(.1); if (tape && !score) { tape.currentTime = Math.max(0, T + 34); tape.volume = this.muted ? 0 : 1; tape.play().catch(() => {}); this.zero = 1; return true; }
+    if (!score || !ctx) return false; const g = ctx.createGain(); src = ctx.createBufferSource(); src.buffer = score; src.connect(g).connect(music); src.g = g; const now = ctx.currentTime + .03; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + fade); src.start(now + Math.max(0, -34 - T), Math.max(0, T + 34)); this.zero = now - T; this.lat = ctx.outputLatency || ctx.baseLatency || 0; return true; },
+  stop(fade = .8) { if (tape && !score) { tape.pause(); this.zero = null; return; } if (!src) return; const s = src; src = null; this.zero = null; try { s.g.gain.cancelScheduledValues(ctx.currentTime); s.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 4); s.stop(ctx.currentTime + fade); } catch {} },
   /** Where the score has got to, or null if it isn't playing. */
-  time() { return src && this.zero != null && ctx.state === 'running' ? ctx.currentTime - this.zero - Math.min(.25, this.lat || 0) : null; },
-  mute(m) { this.muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05); },
-  hold(h) { if (ctx) h ? ctx.suspend() : ctx.resume(); if (silent) h ? silent.pause() : silent.play().catch(() => {}); },
+  time() { if (tape && !score) return this.zero && !tape.paused && tape.readyState > 2 ? tape.currentTime - 34 : null; return src && this.zero != null && ctx.state === 'running' ? ctx.currentTime - this.zero - Math.min(.25, this.lat || 0) : null; },
+  mute(m) { this.muted = m; if (tape) tape.volume = m ? 0 : 1; if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .05); },
+  hold(h) { if (tape && this.zero) h ? tape.pause() : tape.play().catch(() => {}); if (ctx) h ? ctx.suspend() : ctx.resume(); if (silent) h ? silent.pause() : silent.play().catch(() => {}); },
 
   /** One shell. d is the distance in metres; the bang arrives when sound would. */
   bang(kind, size, d, pan, level = 1) {

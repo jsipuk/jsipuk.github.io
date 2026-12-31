@@ -125,7 +125,8 @@ function build() {
     const w = 15 + r() * 14, d = 15 + r() * 18; if (x + w > bank(z - d, -1) - 14 && x - w < bank(z + d, 1) + 14 && z > -1520) continue; if (z <= -1450 && x > bank(-1450, -1) - 40 && x < 3000 && z > -1800) continue;
     if (keep.some(k => x + w > k[0] && x - w < k[1] && z + d > k[2] && z - d < k[3])) continue;
     const h = 14 + r() * 17 + (q > .965 && D > 1500 ? 40 + r() * 70 : 0) + (q > .9 ? 14 : 0), flat = h > 40 || r() < .5;
-    g.box(x - w, 6, z - d, x + w, 6 + h, z + d, h > 40 || r() < .4 ? GLASS : STONE, .1 + r() * .8); if (!flat) g.hip(x - w, z - d, x + w, z + d, 6 + h, 11 + h);
+    g.box(x - w, 6, z - d, x + w, 6 + h, z + d, h > 40 || r() < .4 ? GLASS : STONE, .1 + r() * .8); if (flat) for (let k = 0; k < 2; k++) { const ax = x + (r() - .5) * w, az = z + (r() - .5) * d, q2 = 2 + r() * 3.5; g.box(ax - q2, 6 + h, az - q2, ax + q2, 8.5 + h + r() * 3, az + q2, STONE, .15); }
+    if (!flat) g.hip(x - w, z - d, x + w, z + d, 6 + h, 11 + h);
     if (D < 1900 && r() < .8) pt(x + w + 3, 12, z + r() * 20, WARM, 1.6); if (h > 70) pt(x, 8 + h, z, RED, 1.6, 2);
     for (let k = 0; k < 2; k++) if (D > 500 && r() < .75) pt(x + (r() - .5) * 60, 13, z + d + 3, WARM, 2.3);
   }
@@ -176,7 +177,7 @@ void main(){
     lit=mix(lit*(.35+n2),avg*.8,far);
     vec3 wc=mix(vec3(1.,.60,.27),vec3(.78,.88,1.),step(.68,hh(id.yx+9.)))*1.0;wc=mix(wc,vec3(1.,.72,.45),far);
     em=wc*mask*lit*(m==0?.62:.55)*step(.2,1.-abs(N.y));
-    al=m==0?vec3(.07,.08,.10):vec3(.34,.31,.26);gloss=m==0?mask*.9:0.;
+    al=m==0?vec3(.07,.08,.10):vec3(.36,.32,.27)*(1.-.72*mask)*(.8+.4*texture(uNoise,uv*.03+vU.w).x);gloss=m==0?mask*.9:0.;
     if(m==1)em+=al*vec3(1.,.62,.3)*.26*exp(-max(h,0.)/14.);
     if(h<0.){al=vec3(.13,.12,.10);em=vec3(0);}
   }else if(m==2){
@@ -184,9 +185,10 @@ void main(){
     float fy=uv.y/5.2,cy=fract(fy),wy=fwidth(fy);float cor=mix(smoothstep(.0,.07,cy)*smoothstep(1.,.95,cy),.93,clamp(wy*2.,0.,1.));
     float win=smoothstep(.26,.34,b)*smoothstep(.74,.66,b)*smoothstep(.2,.26,cy)*smoothstep(.86-abs(b-.5)*.8,.80-abs(b-.5)*.8,cy);win=mix(win,.2,clamp(wb*2.,0.,1.));
     float n=texture(uNoise,uv*.021+vU.w).x;
-    al=vec3(.72,.56,.34)*(.55+.45*rib*cor)*(.75+.5*n);al=mix(al,vec3(.05,.045,.04),win*.8);
+    float fine=mix(smoothstep(.1,.35,abs(fract(uv.x*2.58)-.5))*.35+.65,.85,clamp(wb*4.,0.,1.));
+    al=vec3(.72,.60,.42)*(.30+.70*rib*cor)*fine*(.65+.7*n);al=mix(al,vec3(.035,.032,.03),win*.88);
     float up=.30+.95*exp(-max(uv.y,0.)/(vU.w<.2?34.:13.));
-    em=al*vec3(1.,.66,.28)*up*.82;
+    em=al*vec3(1.,.71,.37)*up*.80;
     float litw=step(.55,hh(vec2(floor(bay),floor(fy))));em+=vec3(1.,.62,.24)*win*litw*.7*(vU.w<.2?.25:1.);
     if(vU.w>.8){float a=fract(uv.x/2.5);float arch=smoothstep(.12,.2,a)*smoothstep(.88,.8,a)*step(uv.y,4.6);em=mix(em,vec3(.52,1.,.62)*1.25,arch*.85);}
   }else if(m==3){al=vec3(.07,.075,.085);float s=fract(uv.y/1.4);al*=.7+.5*s;gloss=.3;if(vU.w>.6){al=vec3(.12,.12,.13);em=vec3(1.,.68,.34)*.10*(.4+s);}}
@@ -197,11 +199,11 @@ void main(){
   else if(m==8){
     vec4 d=texture(uDial,uv*vec2(.5,-.5)+.5);vec2 p=uv;float rr=length(p);float aa=max(fwidth(p.x),.004);
     float g=min(hand(p,uClock.x,.50,.055),hand(p,uClock.y,.80,.036));float hd=smoothstep(aa,-aa,g);
-    vec3 face=d.rgb*d.rgb*vec3(1.,.93,.74)*1.05;em=mix(face,vec3(.012,.02,.05),hd);if(rr>1.0){em=vec3(.9,.6,.22)*.42;al=vec3(.6,.4,.15);}else al=vec3(.1);
+    vec3 face=d.rgb*d.rgb*vec3(1.,.93,.74)*.86;em=mix(face,vec3(.012,.02,.05),hd);if(rr>1.0){float t=atan(p.y,p.x);float q=.5+.5*sin(rr*42.)*cos(t*24.);em=vec3(.9,.58,.22)*(.10+.42*q*q);al=vec3(.6,.4,.15);}else al=vec3(.1);
   }else if(m==9){em=vec3(1.,.80,.46)*2.4*(step(.3,fract(uv.x*.9)));}
   else if(m==10){float rim=1.-abs(dot(N,V));em=mix(vec3(.7,.86,1.),uLed,.45)*(.55+rim*1.3)+uLed2*uPulse*.7;al=vec3(.3);gloss=.8;}
   else if(m==11){al=vec3(.06);gloss=.2;if(vU.w>.8){float q=smoothstep(.12,.2,fract(uv.x/2.1))*smoothstep(.98,.9,fract(uv.x/2.1))*smoothstep(.7,.9,uv.y)*smoothstep(2.1,1.9,uv.y);em=vec3(1.,.66,.32)*q*1.5*step(abs(N.y),.5);al=vec3(.4);}}
-  else{al=vec3(.85,.58,.2);em=al*.34;gloss=.5;}
+  else{al=vec3(.85,.58,.2);em=al*vec3(1.,.85,.6)*(.16+.14*max(0.,N.x*.5+N.z*.4+.5));gloss=.5;}
   vec3 lum=uAmb*(.55+.45*N.y)+vec3(.010,.011,.020)+vec3(1.,.55,.22)*street*.05;vec3 sp=vec3(0);
   for(int i=0;i<uLN;i++){vec3 d=uL[i].xyz-vP;float D=dot(d,d),r=uL[i].w;vec3 l=d*inversesqrt(D);float a=1./(1.+D/(r*r));lum+=uLC[i]*a*(max(dot(N,l),0.)*.85+.15);if(gloss>0.)sp+=uLC[i]*pow(max(dot(reflect(-V,N),l),0.),40.)*sqrt(a)*gloss;}
   vec3 c=al*lum+em*uDark+sp*.5;

@@ -93,7 +93,7 @@ void main(){
   float px=max(1.5,1.35*uRes.y/c.w);
   gl_Position=vec4(c.xy+e*px/uRes*2.*c.w,c.zw);vP=e;
   float on=mix(a.w,b.w,k);
-  vC=mix(uC1,uC2,clamp(q.y*.9+.5,0.,1.))*uAll*on*(.8+.4*r.z)*min(1.,1.35*uRes.y/c.w/1.2)*smoothstep(0.,.25,uFly);
+  vC=mix(uC1,uC2,clamp(q.y*.9+.5,0.,1.))*uAll*on*(.8+.4*r.z)*min(1.,pow(1.35*uRes.y/c.w/px,2.))*smoothstep(0.,.25,uFly);
 }`;
 const DFS = `in vec3 vC;in vec2 vP;out vec4 o;void main(){float d=dot(vP,vP);if(d>1.)discard;o=vec4(vC*(exp(-d*4.)*1.7),0.);}`;
 

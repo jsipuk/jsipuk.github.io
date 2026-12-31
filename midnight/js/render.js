@@ -12,10 +12,10 @@ void main(){vec3 d=normalize(vD);float y=max(d.y,0.);
  vec2 q=d.xz/(d.y+.16)*.035+uT*vec2(.0006,.0002);
  float n=texture(uNoise,q).x*.6+texture(uNoise,q*3.1+.3).y*.28+texture(uNoise,q*8.+.7).z*.14;
  float cl=smoothstep(.46,.86,n)*smoothstep(-.02,.22,d.y);
- vec3 sp=d*190.,ip=floor(sp);float s=h(ip);vec3 fp=fract(sp)-.5;float st=step(.9955,s)*smoothstep(.45,.0,length(fp))*(.6+.4*sin(uT*3.*s+s*900.));
- c+=vec3(.8,.88,1.)*st*.5*uStars*(1.-cl)*smoothstep(.03,.4,d.y);
+ vec3 sp=d*190.,ip=floor(sp);float s=h(ip);vec3 fp=fract(sp)-.5;float st=step(.9955,s)*smoothstep(.26,.0,length(fp))*(.6+.4*sin(uT*3.*s+s*900.));
+ c+=vec3(.8,.88,1.)*st*.8*uStars*(1.-cl)*smoothstep(.03,.4,d.y);
  c+=cl*(vec3(.060,.038,.036)*(1.-y*.75)+uAmb*.30*(.4+n));
- vec3 hl=halo(uEye,d,5200.)*.000034;c+=hl/(1.+dot(hl,vec3(.33))*1.1);
+ vec3 hl=halo(uEye,d,5200.)*.000021;c+=hl/(1.+dot(hl,vec3(.33))*1.1);
  o=vec4(c,1.);}`;
 
 const WVS = `uniform mat4 uVP;uniform vec3 uEye;out vec3 vP;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vP=vec3(p.x*7000.,0.,p.y*7000.);gl_Position=uVP*vec4(vP,1);}`;
@@ -37,7 +37,7 @@ void main(){
  o=vec4(col,1.);}`;
 
 const HAZE = LIGHTS + HALO + `in vec3 vD;in vec2 uv;out vec4 o;uniform vec3 uEye;uniform mat4 uInv;uniform float uHaze;uniform sampler2D uDepth;
-void main(){float z=texture(uDepth,uv).r;vec4 p=uInv*vec4(uv*2.-1.,z*2.-1.,1);float d=length(p.xyz/p.w-uEye);o=vec4(z>=1.?vec3(0):halo(uEye,normalize(vD),min(d,5200.))*.000034*uHaze,0.);o.rgb/=1.+dot(o.rgb,vec3(.33))*1.1;}`;
+void main(){float z=texture(uDepth,uv).r;vec4 p=uInv*vec4(uv*2.-1.,z*2.-1.,1);float d=length(p.xyz/p.w-uEye);o=vec4(z>=1.?vec3(0):halo(uEye,normalize(vD),min(d,5200.))*.000021*uHaze,0.);o.rgb/=1.+dot(o.rgb,vec3(.33))*1.1;}`;
 const PVS = LIGHTS + `layout(location=0) in vec4 aA;layout(location=1) in vec4 aB;uniform mat4 uVP;uniform vec3 uX,uY,uEye;out vec2 vQ,vN;out vec4 vC;out vec4 vS;
 void main(){vec2 e=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;float s=sin(aB.y*6.28+aB.z*.05),c=cos(aB.y*6.28+aB.z*.05);vec3 w=aA.xyz+(uX*e.x+uY*e.y)*aA.w;
  vec3 l=uAmb*.22+vec3(.040,.028,.031);for(int i=0;i<uLN;i++){vec3 d=uL[i].xyz-aA.xyz;l+=uLC[i]*.075/(1.+dot(d,d)/(uL[i].w*uL[i].w*.8));}
@@ -56,12 +56,12 @@ void main(){vec3 c=texture(uTex,uv).rgb*4.;c+=(texture(uTex,uv+vec2(uPx.x,0)).rg
  c+=texture(uTex,uv+uPx).rgb+texture(uTex,uv-uPx).rgb+texture(uTex,uv+vec2(uPx.x,-uPx.y)).rgb+texture(uTex,uv+vec2(-uPx.x,uPx.y)).rgb;o=vec4(c/16.*uK,1.);}`;
 const FINAL = `in vec2 uv;out vec4 o;uniform sampler2D uTex,uBloom;uniform float uExp,uT,uGlow,uAsp,uBlur;uniform vec4 uFade;uniform vec2 uC;
 vec3 film(vec3 x){x*=.82;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec2 d=uv-.5;float r=dot(d*vec2(min(uAsp,1.3),1),d*vec2(min(uAsp,1.3),1));vec2 ca=d*r*.006;
+void main(){vec2 d=uv-.5;float r=dot(d*vec2(min(uAsp,1.3),1),d*vec2(min(uAsp,1.3),1));vec2 ca=d*r*.003;
  vec3 c=vec3(texture(uTex,uv-ca).r,texture(uTex,uv).g,texture(uTex,uv+ca).b);
  if(uBlur>0.){vec3 s=vec3(0);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<14;i++){float k=(float(i)+j)/14.*uBlur;s+=texture(uTex,mix(uv,uC,k)).rgb;}c=s/14.;}
  c=c+texture(uBloom,uv).rgb*uGlow;c*=uExp*(1.-r*.62);
  float l=dot(c,vec3(.25,.6,.15));c=mix(c,vec3(l),smoothstep(4.,24.,l)*.22);
- c=film(c);c=pow(c,vec3(1./2.2));c=mix(c,uFade.rgb,uFade.a);
+ c=film(c);c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),.55);c=mix(c,uFade.rgb,uFade.a);
  c+=(fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;o=vec4(c,1.);}`;
 
 const NEAR = 1.5, FAR = 9500, MAXP = 260;

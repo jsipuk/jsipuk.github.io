@@ -12,25 +12,27 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ── which midnight ──
 const today = new Date(), YEAR = today.getMonth() === 0 && today.getDate() < 3 ? today.getFullYear() : today.getFullYear() + 1;
-const LOCAL = new Date(YEAR, 0, 1).getTime();                       // midnight on this device's own clock
+const OPENED = Date.now(), LOCAL = new Date(YEAR, 0, 1).getTime();                       // midnight on this device's own clock
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London', PLACE = ZONE.includes('/') && !/^Etc/.test(ZONE) ? ZONE.split('/').pop().replace(/_/g, ' ') : 'your time zone';
 
 let state = 'loading', t = 0, T = START, last = performance.now(), cam = null, prevT = -99, cursor = 0, score = [], shake = 0;
 let earth, city, fw, R, noise, dive = 0, rise = 0, real = false, message = '', freeze = false, seeded = false;
 let intro = 0, world = Date.now(), scrubbing = false, home = 12, drag = null, steer = [0, 0], idle = 0, played = 0, firstTap = false, finished = false;
+let rung = false, manual = false;
 let kind = 'any', noteAt = 0, pal = 0, touches = new Map(), smokes = [], nextIdle = 0, wheelA = 0, adapt = 1;
 
 function setState(s) { state = s; body.dataset.state = s; $('kit').inert = s !== 'play'; $('orbit').inert = s !== 'orbit'; idle = 0; delete body.dataset.idle; }
 function sorry(m) { $('sorry').textContent = m; $('sorry').hidden = false; $('orbit').inert = true; }
 
 // ── size and quality ──
-const Q = { scale: Math.min(devicePixelRatio || 1, 2), slow: 0, n: 0, acc: 0, top: 0, level: 0 };
+const Q = { scale: Math.min(devicePixelRatio || 1, 2), level: 0 };
 function fit() {
   const w = innerWidth, h = innerHeight, cap = Math.sqrt(2.6e6 / (w * h)); const s = Math.min(Q.scale, cap);
   view.width = Math.max(2, Math.round(w * s)); view.height = Math.max(2, Math.round(h * s)); R.resize(view.width, view.height);
 }
-function pace(ms) {
-  if (freeze || ms > 400) return; Q.acc += ms; if (++Q.n < 36) return; const a = Q.acc / Q.n; Q.n = Q.acc = 0;
+const took = [];
+function pace(ms) {      // the median, so one hitch while a shader compiles doesn't cost you the picture
+  if (freeze || ms > 400) return; took.push(ms); if (took.length < 40) return; const a = took.sort((x, y) => x - y)[20]; took.length = 0;
   if (a > 23 && Q.level < 6) { Q.level++; Q.scale = Math.max(.5, Math.min(Q.scale, Math.sqrt(2.6e6 / (innerWidth * innerHeight))) * .84); fw.density = Math.max(.45, fw.density * .85); if (Q.level >= 2) R.q.msaa = 2, R.q.puffs = .5; if (Q.level >= 4) R.q.msaa = 0, R.q.ref = .35; fit(); }
 }
 
@@ -57,21 +59,21 @@ function scrubTo(ms) { const s = $('scrub'), v = clamp((ms - spanA()) / 60000, 0
 
 // ── going places ──
 function begin(realTime = false) {
-  if (state === 'dive' || state === 'show') return; real = realTime; finished = false;
+  if (state === 'dive' || state === 'show' && !realTime) return; real = realTime; finished = false;
   message = ($('message').value.trim() || 'Happy New Year').slice(0, 26); store.set('words', $('message').value.trim());
   audio.decode().catch(() => {}); audio.stop(); fw.clear(); smokes = [];
   fw.gentle = $('gentle').checked; lyric(null); cue('');
-  if (state === 'play') { startShow(realTime ? (Date.now() - LOCAL) / 1000 : START + 4); return; }
+  if (state === 'play' || state === 'show') { startShow(realTime ? (Date.now() - LOCAL) / 1000 : START + 4); return; }
   dive = 0; dived = { lat: earth.lat, lon: earth.lon, dist: earth.dist, off: [...earth.off] }; diveTo = 'show'; setState('dive'); keepAwake();
 }
 let dived = null, diveTo = 'show';
 function freeplay() { if (state !== 'orbit') return; audio.decode().catch(() => {}); fw.gentle = $('gentle').checked; fw.clear(); smokes = []; dive = 0; dived = { lat: earth.lat, lon: earth.lon, dist: earth.dist, off: [...earth.off] }; diveTo = 'play'; setState('dive'); keepAwake(); }
-function arrive() { if (diveTo === 'play') { setState('play'); played = t; firstTap = false; noteAt = 0; nextIdle = t + 1.5; cue('Tap the sky. Each tap plays the next note of Auld Lang Syne.', 6500); } else startShow(real ? Math.max(START, (Date.now() - LOCAL) / 1000) : START); }
-function startShow(at) { setState('show'); fw.clear(); smokes = []; T = at; prevT = at - .001; rewind(); if (audio.ready) audio.play(T, .6); }
+function arrive() { if (diveTo === 'play') { setState('play'); played = t; firstTap = false; noteAt = 0; nextIdle = t + 1.5; cue('Tap the sky. Each tap plays the next note of Auld Lang Syne.', 6500); } else startShow(real ? (Date.now() - LOCAL) / 1000 : START); }
+function startShow(at) { setState('show'); fw.clear(); smokes = []; T = at; prevT = at - .001; LINES.forEach(l => l.told = false); rewind(); if (audio.ready) audio.play(T, .6); }
 function rewind() { cursor = 0; seeded = false; fw.clear(); while (cursor < score.length && score[cursor].from < T) { const b = score[cursor++]; if (b.t + 8 > T) fw.add({ ...b }); } fw.prune(T); smokes = score.filter(b => b.t > T - 13 && b.t < T).map(puffs); }
 function leave() { audio.stop(1.2); lyric(null); cue(''); fw.clear(); toOrbit(false); }
 function toOrbit(fromShow) { finished = fromShow; rise = 0; const [d, off] = framing(); dived = { lat: 40, lon: 10, dist: d, off }; world = Date.now(); intro = 1; earth.lat = 51.5; earth.lon = -.12; earth.dist = 1.03; earth.off = [0, 0]; setState('rise'); }
-const framing = () => innerWidth / innerHeight < 1 || innerWidth < 700 ? [lerp(6.6, 4.4, clamp((innerWidth / innerHeight - .45) / .55)), [0, .40]] : [3.75, [.36, .06]];
+const framing = () => innerWidth / innerHeight < 1 || innerWidth < 700 ? [lerp(7.0, 4.6, clamp((innerWidth / innerHeight - .45) / .55)), [0, .50]] : [3.75, [.36, .06]];
 
 // ── words ──
 function say(text, at, C) {
@@ -102,6 +104,9 @@ function clockHands(ms) { const d = new Date(ms), m = d.getMinutes() + d.getSeco
 function london(dt, shot, time, music) {
   const [asp, fy] = lens(shot); let eye = shot.eye, look = shot.look;
   if (asp < 1.2 && V.len(V.sub(look, eye)) > 260) look = V.mix(look, [30, look[1], -300], clamp((1.2 - asp) * 1.2) * .85);      // tall screens frame the wheel, wide ones the tower too
+  if (shot.cut === 3 && asp < 1.2) {        // on a tall screen, step back until all of 2027 fits either side of the wheel
+    const back = Math.max(0, 236 / (Math.tan(fy / 2) * asp) - (EYE[0] - eye[0])); eye = [eye[0] - back, eye[1] + back * .34, eye[2]]; look = [look[0], look[1] + back * .52, look[2]];
+  }
   const hand = calm ? .15 : 1; eye = [eye[0] + Math.sin(t * .43) * .5 * hand, eye[1] + Math.sin(t * .61) * .22 * hand, eye[2]]; look = [look[0] + Math.sin(t * .37) * 1.6 * hand + steer[0], look[1] + Math.cos(t * .31) * 1.1 * hand + steer[1], look[2]];
   if (shake > .01 && !calm) { look = [look[0] + (Math.random() - .5) * shake * 5, look[1] + (Math.random() - .5) * shake * 5, look[2]]; shake *= Math.exp(-dt * 7); }
   cam = camera(eye, look, fy, asp, Math.sin(t * .29) * .006 * hand);
@@ -119,11 +124,16 @@ function london(dt, shot, time, music) {
 }
 
 function frame(now) {
-  if (!freeze) requestAnimationFrame(frame); const raw = now - last; last = now; const dt = freeze ? 0 : Math.min(.08, raw / 1000); t += dt; if (gl.isContextLost()) return; pace(raw); step(dt);
+  if (manual) return; if (!freeze) requestAnimationFrame(frame); const raw = now - last; last = now; const dt = freeze ? 0 : Math.min(.08, raw / 1000); t += dt; if (gl.isContextLost()) return; pace(raw); step(dt);
 }
 function step(dt) {
   const clock = Date.now(); let fade = [0, 0, 0, 0], blur = 0, exposure = 1;
-  if (!freeze && (state === 'orbit' || state === 'play') && clock > LOCAL - 39500 && clock < LOCAL - 20000) begin(true);
+  // The real thing: if this page is open at 23:59:22, it goes on its own. It cuts in on a show you started
+  // too early, and if your phone was asleep at midnight it joins the display part-way through.
+  if (!freeze && !manual && !rung && OPENED < LOCAL - 6000 && clock < LOCAL + 120000 && (state === 'orbit' ? clock > LOCAL - 38200 : (state === 'play' || state === 'show') && clock > LOCAL - 32500)) {
+    rung = true; begin(true); if (audio.ctx?.state !== 'running') cue('Tap for sound', 9000);
+  }
+  if (!lock && clock > lockAt) { lockAt = clock + 20000; keepAwake(); }
 
   if (state === 'loading' || state === 'orbit' || state === 'dive' || state === 'rise') {
     const [D, off] = framing();
@@ -146,7 +156,7 @@ function step(dt) {
     }
     earth.tick(world, t, dt, state !== 'orbit'); tellTime(); earth.draw(R, t); label(); exposure = 1.25;
   } else if (state === 'show') {
-    const at = audio.time(); if (!freeze) { if (at !== null) { T += dt; const e = at - T; T += Math.abs(e) > .12 ? e : e * .12; } else { T += dt; if (audio.ready && audio.ctx?.state === 'running' && !audio.zero) audio.play(T); } }
+    const at = audio.time(); if (!freeze) { if (at !== null) { T += dt; const e = at - T; T += Math.abs(e) > .12 ? e : e * .12; } else { T += dt; if (real) { const e = (Date.now() - LOCAL) / 1000 - T; T += Math.abs(e) > .12 ? e : e * .12; } if (audio.ready && audio.ctx?.state === 'running' && !audio.zero) audio.play(T); } }
     while (cursor < score.length && score[cursor].from <= T) launch({ ...score[cursor++] });
     let shot = shotAt(T); const drop = 1 - smooth(START, START + 5.5, T);
     if (!seeded && T > 29 * BAR - 1.8 && T < 30 * BAR) { seeded = true; const [asp, fy] = lens(shotAt(29.5 * BAR)), s = shotAt(29.5 * BAR); say(message, Math.max(T + .2, 29 * BAR - .1), { eye: s.eye, look: s.look, asp, fovy: fy }).forEach(launch); }
@@ -173,7 +183,7 @@ function step(dt) {
 // City names, as their midnights arrive.
 const pool = Array.from({ length: 9 }, () => { const s = document.createElement('span'); s.style.opacity = 0; $('labels').append(s); return s; });
 function label() {
-  const taken = []; pool.forEach((s, i) => { const l = earth.labels[i], a = l ? t - l.t : 99; let on = l && a < 2.6 && (state === 'orbit' || state === 'loading' || state === 'rise'), p = on && earth.project(l.c.n); const x = p ? p[0] * innerWidth + 14 : 0, y = p ? p[1] * innerHeight - 26 : 0; if (p && (taken.some(q => Math.abs(q[0] - x) < 120 && Math.abs(q[1] - y) < 20) || x > innerWidth - 90 || y < 8 || (innerWidth < 700 && y > innerHeight * .46))) p = null; if (p) taken.push([x, y]); s.style.opacity = p ? clamp(a * 6) * clamp((2.6 - a) * 2) : 0; if (p) { if (s.textContent !== l.c.name) s.textContent = l.c.name; s.style.transform = `translate(${x}px,${y}px)`; } });
+  const taken = []; pool.forEach((s, i) => { const l = earth.labels[i], a = l ? t - l.t : 99; let on = l && a < 2.6 && (state === 'orbit' || state === 'loading' || state === 'rise'), p = on && earth.project(l.c.n); const x = p ? p[0] * innerWidth + 14 : 0, y = p ? p[1] * innerHeight - 26 : 0; if (p && (taken.some(q => Math.abs(q[0] - x) < 120 && Math.abs(q[1] - y) < 20) || x > innerWidth - 90 || y < 8 || (innerWidth < 700 && y > innerHeight * .34))) p = null; if (p) taken.push([x, y]); s.style.opacity = p ? clamp(a * 6) * clamp((2.6 - a) * 2) : 0; if (p) { if (s.textContent !== l.c.name) s.textContent = l.c.name; s.style.transform = `translate(${x}px,${y}px)`; } });
 }
 
 // ── your fireworks ──
@@ -200,7 +210,7 @@ function tapNote() {
 
 // ── fingers, mice and keys ──
 view.addEventListener('pointerdown', e => {
-  audio.unlock(); view.setPointerCapture?.(e.pointerId); idle = 0; delete body.dataset.idle; if (document.activeElement !== body) document.activeElement?.blur?.();
+  sound(); view.setPointerCapture?.(e.pointerId); idle = 0; delete body.dataset.idle; if (document.activeElement !== body) document.activeElement?.blur?.();
   if (state === 'orbit' || (state === 'loading' && earth)) { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; earth.vx = earth.vy = 0; if (intro < 1 && state === 'orbit') intro = 1, home = earth.lon; }
   else if (state === 'play') { if (!firstTap) { firstTap = true; cue(''); } touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t, big: false }); fireAt(e.clientX, e.clientY); tapNote(); }
   else if (state === 'show' && T > 0) { fireAt(e.clientX, e.clientY, { size: .8 }); }
@@ -228,8 +238,10 @@ $('gentle').checked = store.get('soft') === '1' || (calm && store.get('soft') !=
 $('scrub').addEventListener('input', e => { if (!earth) return; if (intro < 1) intro = 1; scrubbing = true; earth.vx = earth.vy = 0; world = spanA() + e.target.value * 60000; e.target.style.setProperty('--at', e.target.value / 15.6 + '%'); $('now').hidden = false; $('scrubText').textContent = `${hhmm(world)} your time, ${new Date(world).toLocaleDateString('en-GB', { weekday: 'long' })}`; });
 $('now').addEventListener('click', () => { scrubbing = false; $('now').hidden = true; $('scrubText').textContent = 'Drag midnight round the world'; });
 addEventListener('resize', () => R && fit());
-document.addEventListener('visibilitychange', () => { audio.hold(document.hidden); last = performance.now(); if (!document.hidden) keepAwake(); });
-let lock = null; async function keepAwake() { try { if (state !== 'orbit' && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch {} }
+document.addEventListener('visibilitychange', () => { audio.hold(document.hidden); last = performance.now(); if (!document.hidden) { keepAwake(); if (state === 'show' && real) { T = (Date.now() - LOCAL) / 1000; prevT = T; rewind(); if (audio.ready) setTimeout(() => audio.play((Date.now() - LOCAL) / 1000), 60); } } });
+const sound = () => { audio.unlock(); audio.decode().catch(() => {}); };
+// The screen stays on during a show, and all through the last three hours before midnight.
+let lock = null, lockAt = 0; async function keepAwake() { try { const left = LOCAL - Date.now(); if (!document.hidden && !lock && (state === 'dive' || state === 'show' || state === 'play' || left > 0 && left < 108e5)) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch {} }
 
 // ── start-up ──
 async function boot() {
@@ -246,8 +258,15 @@ async function boot() {
   await new Promise(r => setTimeout(r, 30)); city = new City(noise); $('free').disabled = false;
   if (state === 'loading') setState('orbit'); shown = '';
   const ok = () => { $('start').disabled = false; $('startText').textContent = 'Start the show'; };
-  audio.load('assets/score.mp3', p => $('start').style.setProperty('--load', p)).then(ok, ok);
+  $('message').addEventListener('input', shareable); shareable();
+  audio.load('assets/score.mp3', p => $('start').style.setProperty('--load', p)).then(ok, ok).then(() => audio.decode()).catch(() => {});
 }
+// A link that carries your words. The words sit after the #, so no server ever sees them.
+function shareable() { let top = false; try { top = window.top === window; } catch {} $('share').hidden = !top || !$('message').value.trim(); }
+$('share').addEventListener('click', async () => {
+  const url = location.href.split('#')[0] + '#' + encodeURIComponent($('message').value.trim().replace(/\s+/g, '-')), b = $('share'), say = m => { b.textContent = m; setTimeout(() => b.textContent = 'Send someone these words', 2600); };
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: document.title, url }); else { await navigator.clipboard.writeText(url); say('Link copied'); } } catch (e) { if (e.name !== 'AbortError') say('Couldn’t copy the link'); }
+});
 // For testing: jump to any moment of the show and draw it, exactly.
-window.midnight = { seek(at, w = 'show') { freeze = true; if (state !== w) { dive = 0; diveTo = w; setState(w); message = $('message').value || 'Happy New Year'; } T = at; if (w === 'show') { prevT = at; rewind(); if (at > 29 * BAR - 1.8 && at < 29 * BAR + 8) { const s = shotAt(29.5 * BAR), [asp, fy] = lens(s); seeded = true; say(message, 29 * BAR - .1, { eye: s.eye, look: s.look, asp, fovy: fy }).forEach(launch); } } step(0); gl.finish(); }, orbit(ms, la, lo) { freeze = true; intro = 1; scrubbing = true; world = ms; earth.lat = la; earth.lon = lo; earth.ready = 1; for (let i = 0; i < 30; i++) { t += .05; earth.tick(ms, t, .05); } step(0); gl.finish(); }, get state() { return { state, T, t, scale: Q.scale, level: Q.level, live: fw?.live.length, verts: city?.verts, audio: audio.time() }; }, resume() { if (freeze) { freeze = false; last = performance.now(); requestAnimationFrame(frame); } }, set quality(q) { Object.assign(R.q, q); fit(); } };
+window.midnight = { seek(at, w = 'show') { freeze = true; if (state !== w) { dive = 0; diveTo = w; setState(w); message = $('message').value || 'Happy New Year'; } T = at; if (w === 'show') { prevT = at; rewind(); if (at > 29 * BAR - 1.8 && at < 29 * BAR + 8) { const s = shotAt(29.5 * BAR), [asp, fy] = lens(s); seeded = true; say(message, 29 * BAR - .1, { eye: s.eye, look: s.look, asp, fovy: fy }).forEach(launch); } } step(0); gl.finish(); }, orbit(ms, la, lo) { freeze = true; intro = 1; scrubbing = true; world = ms; earth.lat = la; earth.lon = lo; earth.ready = 1; for (let i = 0; i < 30; i++) { t += .05; earth.tick(ms, t, .05); } step(0); gl.finish(); }, film() { manual = true; freeze = false; Q.level = 9; }, tick(dt) { t += dt; step(dt); gl.finish(); }, go: begin, score: () => score, camAt: shotAt, get state() { return { state, T, t, scale: Q.scale, level: Q.level, live: fw?.live.length, verts: city?.verts, audio: audio.time() }; }, resume() { if (freeze) { freeze = false; last = performance.now(); requestAnimationFrame(frame); } }, set quality(q) { Object.assign(R.q, q); fit(); } };
 boot().catch(e => { console.error(e); sorry('Something went wrong setting up the graphics: ' + e.message); });
