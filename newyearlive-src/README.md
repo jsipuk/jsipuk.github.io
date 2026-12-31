@@ -1,6 +1,6 @@
 # Midnight over London: how it's made
 
-The finished page is the folder next door, `midnight/`. It has no build step and loads nothing from other sites, so you can copy that folder anywhere and it runs. This folder holds the two scripts that made its sound and its Earth.
+The finished page is the folder next door, `newyearlive/`, live at https://jsip.uk/newyearlive. It has no build step and loads nothing from other sites, so you can copy that folder anywhere and it runs. This folder holds the two scripts that made its sound and its Earth.
 
 ## What happens
 
@@ -16,19 +16,19 @@ It uses the clock and time zone of the device it's on. Tap once beforehand, beca
 
 ## Files
 
-- `midnight/js/show.js`: the whole running order. Fireworks, cameras, lyrics and drones, all timed in bars from midnight (100 bpm).
-- `midnight/js/fireworks.js`: every kind of shell, worked out on the graphics chip from its launch time alone.
-- `midnight/js/city.js`: London, in metres, turned 13° so the river runs up the screen.
-- `midnight/js/earth.js`: the globe, the city list and their time zones.
-- `midnight/js/render.js`, `gl.js`: sky, water, smoke, glow and the final picture.
-- `midnight/js/audio.js`: plays the score, and makes every bang live.
-- `midnight/js/main.js`: moves between orbit, dive, show and free play.
+- `newyearlive/js/show.js`: the whole running order. Fireworks, cameras, lyrics and drones, all timed in bars from midnight (100 bpm).
+- `newyearlive/js/fireworks.js`: every kind of shell, worked out on the graphics chip from its launch time alone.
+- `newyearlive/js/city.js`: London, in metres, turned 13° so the river runs up the screen.
+- `newyearlive/js/earth.js`: the globe, the city list and their time zones.
+- `newyearlive/js/render.js`, `gl.js`: sky, water, smoke, glow and the final picture.
+- `newyearlive/js/audio.js`: plays the score, and makes every bang live.
+- `newyearlive/js/main.js`: moves between orbit, dive, show and free play.
 
 ## Rebuild the sound
 
 Needs Python with numpy and scipy, plus `espeak-ng` and `ffmpeg`.
 
-    python3 score.py ../midnight/assets/score.mp3
+    python3 score.py ../newyearlive/assets/score.mp3
 
 The file starts 34 seconds before midnight. If you change its length or tempo, change `START`, `END` and `BAR` in `show.js` to match.
 
@@ -37,7 +37,7 @@ The file starts 34 seconds before midnight. If you change its length or tempo, c
 `textures.py` makes the three `.webp` maps from the example images in the npm package `three-globe` 2.31.0.
 
     npm pack three-globe@2.31.0 && tar xzf three-globe-2.31.0.tgz
-    python3 textures.py package/example ../midnight/assets
+    python3 textures.py package/example ../newyearlive/assets
 
 ## Test it without waiting for midnight
 

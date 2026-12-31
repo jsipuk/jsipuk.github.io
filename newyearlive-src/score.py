@@ -4,7 +4,7 @@ No samples and no recordings. Every bell, drum, string and voice is built here
 with numpy, except the crowd's countdown, which is espeak-ng layered 44 times.
 
     pip install numpy scipy && apt-get install espeak-ng ffmpeg
-    python3 score.py ../midnight/assets/score.mp3
+    python3 score.py ../newyearlive/assets/score.mp3
 
 Time is measured from midnight: T = 0 is the first stroke of twelve.
 The music runs at 100 bpm in E major, because Big Ben strikes an E.

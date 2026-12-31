@@ -33,12 +33,12 @@ export function choreograph() {
   const comets = (t, col, tilt = 0, zs = BARGE) => zs.forEach((z, i) => add({ t: t + Math.abs(i - (zs.length - 1) / 2) * .05, kind: 'comet', x: BX, y: 3, z, c1: col, c2: G, U: V.norm([0, 1, tilt * (i - (zs.length - 1) / 2)]), R: [1, 0, 0] }));
   const wheel = (t, dur, c1, c2, o = {}) => add({ t, kind: 'wheel', x: EYE[0], y: EYE[1], z: EYE[2], c1, c2, R: [0, 0, 1], U: [0, 1, 0], dur, spin: o.spin ?? .5, swirl: o.swirl ?? 0, ...o });
   const fall = (t, dur) => { for (const s of [-1, 1]) add({ t, kind: 'waterfall', x: -116, y: 9, z: s * 13.6, to: [116, 9, s * 13.6], c1: C.magnesium, c2: G, dur }); };
-  const say = (t, row, x, y, z, scale, c1, c2, o = {}) => add({ t, kind: 'text', rowName: row, x, y, z, scale, c1, c2, n: 1100, ...o });
+  const say = (t, row, x, y, z, scale, c1, c2, o = {}) => add({ t, kind: 'text', rowName: row, x, y, z, scale, c1, c2, n: 1600, ...o });
   const rx = (a, b) => lerp(a, b, r()), pick = a => a[r() * a.length | 0];
 
   // ── midnight: 2, the Eye itself for the nought, 2, 7 ──
   wheel(0, 9, G, C.ember, { count: 1.2, bright: 1.15, spin: .9 });
-  say(.12, '2', EYE[0], 74, -455, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.25 }); say(.12, '2b', EYE[0], 74, -198, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.25 }); say(.12, '7', EYE[0], 74, -98, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.25 });
+  say(.12, '2', EYE[0], 74, -455, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.5 }); say(.12, '2b', EYE[0], 74, -198, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.5 }); say(.12, '7', EYE[0], 74, -98, 128, [1, .80, .46], G, { hold: 5.4, bright: 1.5 });
   BARGE.forEach((z, i) => { mine(0, z, C.magnesium, { size: 1.2 }); mine(1.2, z, PAL[i][0], { size: 1.1 }); });
   for (let i = 0; i < 7; i++) shell(.35 + i * .13, i % 2 ? 'brocade' : 'chrys', 30 + rx(0, 40), 235 + rx(-15, 45), -560 + i * 95, i % 2 ? [G, C.ember] : PAL[i], { size: 1.05, d: 1.1 });
   // ── twelve strokes, each one bigger than the last ──

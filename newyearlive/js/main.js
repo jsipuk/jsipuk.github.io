@@ -105,7 +105,7 @@ function london(dt, shot, time, music) {
   const [asp, fy] = lens(shot); let eye = shot.eye, look = shot.look;
   if (asp < 1.2 && V.len(V.sub(look, eye)) > 260) look = V.mix(look, [30, look[1], -300], clamp((1.2 - asp) * 1.2) * .85);      // tall screens frame the wheel, wide ones the tower too
   if (shot.cut === 3 && asp < 1.2) {        // on a tall screen, step back until all of 2027 fits either side of the wheel
-    const back = Math.max(0, 236 / (Math.tan(fy / 2) * asp) - (EYE[0] - eye[0])); eye = [eye[0] - back, eye[1] + back * .34, eye[2]]; look = [look[0], look[1] + back * .52, look[2]];
+    const back = Math.max(0, 276 / (Math.tan(fy / 2) * asp) - (EYE[0] - eye[0])); eye = [eye[0] - back, eye[1] + back * .34, eye[2] + 9]; look = [look[0], look[1] + back * .5, look[2] + 9];
   }
   const hand = calm ? .15 : 1; eye = [eye[0] + Math.sin(t * .43) * .5 * hand, eye[1] + Math.sin(t * .61) * .22 * hand, eye[2]]; look = [look[0] + Math.sin(t * .37) * 1.6 * hand + steer[0], look[1] + Math.cos(t * .31) * 1.1 * hand + steer[1], look[2]];
   if (shake > .01 && !calm) { look = [look[0] + (Math.random() - .5) * shake * 5, look[1] + (Math.random() - .5) * shake * 5, look[2]]; shake *= Math.exp(-dt * 7); }

@@ -2,7 +2,7 @@
 
 NASA imagery is public domain. The copies come from the three-globe npm package:
     npm pack three-globe@2.31.0 && tar xzf three-globe-2.31.0.tgz
-    python3 textures.py package/example ../midnight/assets
+    python3 textures.py package/example ../newyearlive/assets
 """
 import sys
 import numpy as np
