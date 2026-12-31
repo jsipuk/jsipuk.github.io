@@ -47,6 +47,17 @@ Open the page, then in the browser console:
     midnight.go()           // run it now
     midnight.state          // where it's got to
 
+## Re-record the film
+
+The film at `newyearlive/film/` is the page itself, drawn one frame at a time at 1920 by 1080 and 30 frames a second. It needs Node with Playwright, plus numpy, scipy and `ffmpeg`. Run it from a scratch folder; on four processors it takes about 25 minutes.
+
+    mkdir -p film
+    for i in 1 2 3 4; do node film.js film/hd 1920x1080 & done; wait   # stills
+    node film-sound.js film/show.wav                                   # the score and every bang, mixed as the page mixes them
+    python3 film-pad.py                                                # adds the music under the opening and the ending
+
+Then join the `a_*.jpg` frames (the opening) and the `s_*.jpg` frames (the rest) with `film/mix.wav` in `ffmpeg`.
+
 ## Credits
 
 - Earth imagery: NASA Blue Marble and Black Marble, public domain.

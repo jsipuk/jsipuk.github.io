@@ -40,6 +40,7 @@ form label{font-size:15px;color:var(--dim)}
 #free:disabled{opacity:.45;cursor:progress}
 #share{align-self:start;min-height:44px;margin-top:8px;padding:0;border:0;background:none;color:var(--fire);font-size:16px;text-decoration:underline;text-underline-offset:4px}
 .fine{font-size:15px;color:var(--dim);margin-top:14px!important}
+.fine a{color:var(--fire);text-underline-offset:4px;display:inline-block;padding:6px 0;margin:-6px 0}
 #share:not([hidden])+.fine{margin-top:2px!important}
 .soft{display:inline-flex;align-self:start;align-items:center;gap:8px;min-height:32px;color:var(--ink);pointer-events:auto;cursor:pointer;white-space:nowrap}
 .soft input{width:20px;height:20px;accent-color:var(--fire);margin:0}
