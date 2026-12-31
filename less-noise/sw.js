@@ -1,5 +1,5 @@
 // Less Noise: keeps the app working offline.
-const CACHE = "less-noise-v7";
+const CACHE = "less-noise-v8";
 const FILES = [
   "./",
   "./index.html",
