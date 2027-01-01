@@ -43,6 +43,7 @@
       for (const k of ['start', 'deadline']) w[k] = C.isDay(w[k]) ? w[k] : null; w.deadline_label = w.deadline_label || null; w.next_action_id = w.next_action_id || null; w.exit_criteria = w.exit_criteria || null;
       w.milestones = w.milestones.filter(e => C.isDay(e?.date)).map(e => ({ ...e, name: String(e.name || 'Date') })); w.waiting_on = w.waiting_on.filter(e => C.isDay(e?.asked)).map(e => ({ ...e, who: String(e.who || 'Someone'), what: String(e.what || 'a reply'), due: C.isDay(e.due) ? e.due : null, last_chased: C.isDay(e.last_chased) ? e.last_chased : null, ...(C.isDay(e.hold) ? { hold: e.hold } : {}) }));
     }
+    for (const w of S.workstreams) { const m = x.more && typeof x.more === 'object' && x.more[w.id]; if (!m) continue; for (const [list, like] of [['people', (a, b) => a.name === b.name], ['waiting_on', (a, b) => a.who === b.who && a.what === b.what]]) for (const e of [].concat(m[list === 'people' ? 'people' : 'waits'] || [])) { const to = e && w[list].find(q => like(q, e)); if (to) for (const k of ['email', 'slack', 'slackName', 'hold', 'chased_at']) if (typeof e[k] === 'string' && !to[k]) to[k] = e[k]; } } delete x.more;
     if (!byId(S, 'TASKS')) S.workstreams.push(workstream({ id: 'TASKS', short: 'Loose tasks', name: 'Loose tasks', type: 'task', owner: m.owner }));
     S.actions = S.actions.filter(a => a && typeof a === 'object' && a.id).map(a => action({ ...a, workstream: byId(S, a.workstream) ? a.workstream : 'TASKS' }, today)); return S;
   }

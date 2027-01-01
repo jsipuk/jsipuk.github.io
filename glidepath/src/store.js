@@ -107,11 +107,13 @@
   /* Another tab may have saved since we last looked. Take its version before changing anything. */
   function adopt() { if (!st.local || get('rev') === st.rev) return false; const S = load(st.mode); if (S) st.S = S; return !!S; }
   /* Your own data, whichever week is on the screen. */
+  /* Permission to use a connector belongs to this browser's own data. It never comes in with a file, or from the made-up week. */
+  const bare = S => { delete M.settings(S).links; return S; };
   const own = () => { if (st.mode === 'mine') return st.S; const d = get('mine'); return d?.S ? M.settle(M.normalise(d.S)) : null; };
   /* The made-up week, keeping whatever you chose for sound and motion. */
   const made = was => { const S = GP.sample(), q = was && M.settings(was); if (q) { M.settings(S).sound = q.sound; M.settings(S).calm = q.calm; } return S; };
   function boot(given) {
-    st.local = put('here', 1); st.mode = get('mode') || 'sample'; const old = get('mine')?.S; if (given && (!old || !old.actions.length && old.workstreams.length < 2 && !M.ext(old)?.moved)) { st.given = true; st.S = M.settle(M.normalise(given)); delete M.ext(st.S).sample; M.ext(st.S).moved = true; st.mode = 'mine'; st.shadow = Object.fromEntries(flat(st.S)); save(); }   // the copy in the page is only a starting point: anything newer in the database wins
+    st.local = put('here', 1); st.mode = get('mode') || 'sample'; const old = get('mine')?.S; if (given && (!old || !old.actions.length && old.workstreams.length < 2 && !M.ext(old)?.moved)) { st.given = true; st.S = bare(M.settle(M.normalise(given))); delete M.ext(st.S).sample; M.ext(st.S).moved = true; st.mode = 'mine'; st.shadow = Object.fromEntries(flat(st.S)); save(); }   // the copy in the page is only a starting point: anything newer in the database wins
     else if (st.mode === 'mine') st.S = load('mine') || M.blank();
     else { const d = get('sample'), was = load('sample'); st.S = d?.day === C.today() && was || made(was); }   // the made-up week starts again every morning
     connect();
@@ -128,8 +130,8 @@
   }
   const push = () => { if (st.mode === 'mine' && remote) merge(); };
   function use(mode, S) {
-    save(); st.undo = []; put('chose', 1); const was = st.S; st.mode = mode; st.S = S ? M.settle(M.normalise(S)) : mode === 'sample' ? made(was) : load('mine') || (b => { if (was) Object.assign(M.settings(b), M.settings(was)); return b; })(M.blank()); if (mode === 'mine') delete M.ext(st.S).sample; save(); push(); st.changed('data');
+    save(); st.undo = []; put('chose', 1); const was = st.S; st.mode = mode; st.S = S ? M.settle(M.normalise(S)) : mode === 'sample' ? made(was) : load('mine') || (b => { if (was) Object.assign(M.settings(b), M.settings(was)); return bare(b); })(M.blank()); if (mode === 'mine') delete M.ext(st.S).sample; save(); push(); st.changed('data');
   }
   const hasMine = () => !!get('mine');
-  GP.store = Object.assign(st, { made, adopt, own, blend, stable, get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
+  GP.store = Object.assign(st, { bare, made, adopt, own, blend, stable, get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
 })(globalThis.GP ??= {});
