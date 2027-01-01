@@ -5,3 +5,12 @@
 @media(max-width:360px){.bar{gap:10px}.brand{font-size:18px}nav{gap:8px}.route svg{width:54px}}
 #yard{object-fit:cover;object-position:52% 52%}#ticket{position:absolute;bottom:8%;left:6%;width:min(310px,88%);padding:16px 19px 12px;background:#e4ddc8;color:#282b22;box-shadow:2px 5px 15px #0f120c70;transform:rotate(-3deg);border-right:5px dotted #22271e;font-family:var(--mono)}#ticket:not([hidden]){animation:ticket-in .65s cubic-bezier(.18,.72,.2,1)}.tickethead{display:flex;justify-content:space-between;gap:10px;font-size:9px;letter-spacing:1px;border-bottom:1px solid #8d8e7f;padding-bottom:6px}#ticketname{font:800 26px/1.2 Arial;display:block;margin:9px 0 5px;letter-spacing:-1px}#ticketmeta{font-size:10px}.stamp{position:absolute;right:12px;bottom:13px;border:2px solid #925c39;color:#925c39;font:bold 14px var(--mono);letter-spacing:1px;padding:4px;transform:rotate(-8deg)}#saveTicket{font:11px var(--mono);color:#303a2e;text-decoration:underline;margin-top:8px;padding:6px 0}.calm #ticket:not([hidden]){animation:none}@keyframes ticket-in{from{transform:translateY(80px) rotate(6deg);opacity:0}to{transform:rotate(-3deg);opacity:1}}@media(prefers-reduced-motion:reduce){#ticket:not([hidden]){animation:none}}
 .record{align-items:center;gap:1rem}.record small{display:block;margin-top:4px;letter-spacing:.1px}.record button{font:12px var(--mono);border:1px solid var(--hair);border-radius:4px;padding:8px 10px}.stat{line-height:2}.stat strong{font-size:clamp(21px,4vw,36px)}@media(max-width:400px){.stat{font-size:13px}.stat strong:nth-child(2){margin-left:6px}}
+footer a{color:#bdc2b7;text-decoration:none;padding:5px 0}footer a:hover{text-decoration:underline}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1000px){
+ .bar{height:42px}.brand{font-size:19px}.brand img{width:26px}
+ .intro{padding:12px 0}.intro h1{font-size:32px;margin:1px 0}.intro .eyeline,.intro p,.clockbox small:last-child{display:none}
+ .clockbox strong{font-size:18px}.console{grid-template-columns:minmax(0,1.65fr) minmax(235px,1fr)}
+ .panelhead{height:30px}.controlbody{padding:8px 13px 3px}.controlbody h3{font-size:19px}.digits{font-size:35px;letter-spacing:-2px;line-height:1;margin:3px 0}
+ .controlbody p{font-size:12px;min-height:34px}.meter{margin:7px 0}.primary{padding:7px 10px}.secondary{min-height:27px}
+ .scene{min-height:150px}.telemetry{padding:6px 12px}.lines{margin-top:14px}
+}
