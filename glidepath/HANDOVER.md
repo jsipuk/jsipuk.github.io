@@ -16,11 +16,11 @@ Real customer names belong in the work copy only.
 
 ## Your connectors
 
-Turn them on one at a time, in this order. Each works without the others, and **Turn off** stops it straight away.
+Turn them on one at a time, in this order. Each works without the others, and **Turn off** stops it straight away. Permission stays with the copy you gave it in: a saved file never carries it.
 
 | Turn on | You get | Good to know |
 |---|---|---|
-| Google Calendar | Meetings keep themselves in step, with a Join button. Your plan goes into the diary as private, busy blocks when you ask | It only moves blocks it made |
+| Google Calendar | Meetings keep themselves in step, with a Join button. Your plan goes into the diary as private, busy blocks when you ask | It only moves blocks it made, and leaves alone any you rename or invite people to |
 | Gmail | Replies to your chasers, things you promised, questions you haven't answered, out-of-office dates. Chasers, updates and thank-yous as drafts | It can't send |
 | Microsoft 365 | Next steps pulled from a Teams transcript | Your Teams admin has to allow it first (below) |
 | Slack | Replies, and chasers sent from the page once you've read them | It can't post to channels shared with a customer |
@@ -30,6 +30,8 @@ Turn them on one at a time, in this order. Each works without the others, and **
 | Highspot, Crayon, Drive, Zoom | Answers, competitor notes, latest files, Zoom summaries | |
 
 **For Teams transcripts**, send your Teams admin this: "Please could you turn on Microsoft Graph access for meeting transcripts? It's in the Teams admin center under Meetings, Meeting settings, Transcript API access. I'd like Claude's Microsoft 365 connector to read transcripts of meetings I'm in." Until then, download the transcript from the meeting and drop it in; that works today.
+
+If a calendar block or a Slack message might have gone in but no answer came back, it says so and asks you to look. It never sends twice on its own.
 
 If one won't play, press **Copy a note for Claude** on the Data page and paste it into a chat. It lists exactly what Claude needs to put it right.
 
