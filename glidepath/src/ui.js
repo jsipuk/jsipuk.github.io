@@ -7,18 +7,22 @@
   function morph(a, b) {
     let at = a.firstChild;
     for (const n of [...b.childNodes]) {
-      const k = n.dataset?.k, m = k ? [...a.children].find(c => c.dataset.k === k) : at && !at.dataset?.k && at.nodeName === n.nodeName && at.className === n.className ? at : null;
+      const k = n.dataset?.k, fits = c => c && !c.dataset?.k && c.nodeName === n.nodeName && c.className === n.className; let m = k ? [...a.children].find(c => c.dataset.k === k) : fits(at) ? at : null;
+      if (!m && !k && n.nodeType === 1) { let c = at; while (c && !fits(c) && !c.dataset?.k) c = c.nextSibling; if (fits(c)) { while (at !== c) { const x = at.nextSibling; at.remove(); at = x; } m = c; } }      // something before it has gone
       if (!m) { a.insertBefore(n, at); continue; } if (m === at) at = at.nextSibling; else a.insertBefore(m, at);
       if (m.nodeType === 3) { if (m.data !== n.data) m.data = n.data; } else if (m.nodeType === 1) sync(m, n);
     }
     while (at) { const x = at.nextSibling; at.remove(); at = x; }
   }
+  /* What you've typed is yours: a field only changes when the value behind it does, and never while you're partway through a form. */
   function sync(m, n) {
+    const was = m.getAttribute('value'), on = m.hasAttribute('checked'), picked = m.hasAttribute('selected');
     for (const { name } of [...m.attributes]) if (!n.hasAttribute(name) && !(name === 'open' && m.tagName === 'DETAILS')) m.removeAttribute(name);
     for (const { name, value } of [...n.attributes]) if (m.getAttribute(name) !== value && !(name === 'open' && m.tagName === 'DETAILS')) m.setAttribute(name, value);
     const typing = m === document.activeElement && /INPUT|TEXTAREA|SELECT/.test(m.tagName);
-    if (m.tagName === 'TEXTAREA') { if (!typing && m.defaultValue !== n.defaultValue) m.value = m.defaultValue = n.defaultValue; return; }
-    if (m.tagName === 'INPUT' && !typing) { if (m.type === 'checkbox' || m.type === 'radio') m.checked = n.hasAttribute('checked'); else if (m.type !== 'file' && m.type !== 'range') m.value = n.getAttribute('value') || ''; }
+    if (m.tagName === 'TEXTAREA') { const old = m.defaultValue; if (!typing && old !== n.defaultValue) { const mine = m.value !== old && m.closest('[data-on]'); m.defaultValue = n.defaultValue; if (!mine) m.value = n.defaultValue; } return; }
+    if (m.tagName === 'INPUT' && !typing) { if (m.type === 'checkbox' || m.type === 'radio') { if (on !== n.hasAttribute('checked')) m.checked = !on; } else if (m.type !== 'file' && m.type !== 'range' && was !== n.getAttribute('value') && !(m.value !== (was || '') && m.closest('[data-on]'))) m.value = n.getAttribute('value') || ''; }
+    if (m.tagName === 'OPTION' && !picked && n.hasAttribute('selected')) m.selected = true;
     if (!typing) morph(m, n);
   }
 
@@ -33,13 +37,15 @@
 
   /* One sheet at a time: up from the bottom on a phone, in from the side on a laptop. */
   let sheetView = null, opener = null;
-  const box = () => $('#sheet');
-  function sheet(view) { const d = box(); if (!d.open) opener = document.activeElement; sheetView = view; const v = view(); if (d.open && d.firstElementChild?.dataset.k === (v.k || 'pane')) patch(d, frame(v)); else { d.innerHTML = frame(v); d.scrollTop = 0; } if (!d.open) { d.showModal ? d.showModal() : d.setAttribute('open', ''); d.scrollTop = 0; } const f = d.querySelector('[data-first]'); if (f) f.focus(); }
+  const box = () => $('#sheet'), host = () => box().firstElementChild;
+  function sheet(view) { const d = box(); const v = view(); if (!v) return; if (!d.open) opener = document.activeElement; sheetView = view; if (d.open && host().firstElementChild?.dataset.k === (v.k || 'pane')) patch(host(), frame(v)); else { host().innerHTML = frame(v); d.scrollTop = 0; } if (!d.open) { d.showModal ? d.showModal() : d.setAttribute('open', ''); d.scrollTop = 0; if (!fresh) quiet(); d.append($('#toast')); } const f = d.querySelector('[data-first]'); if (f) f.focus(); }
   const frame = v => `<div class="pane" data-k="${esc(v.k || 'pane')}"><header><h2 tabindex="-1">${v.title}</h2><button class="icon" data-do="close" aria-label="Close">${icon('x')}</button></header>${v.html}</div>`;
-  const redraw = () => { if (sheetView && box().open) { const v = sheetView(); v ? patch(box(), frame(v)) : close(); } };
-  function close() { const d = box(); sheetView = null; if (d.open) d.close ? d.close() : d.removeAttribute('open'); if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; }
+  const redraw = () => { if (sheetView && box().open) { const v = sheetView(); v ? patch(host(), frame(v)) : close(); } };
+  /* True when there's typing in the sheet that closing it would lose. */
+  const dirty = () => [...host().querySelectorAll('[data-on] input:not([type=radio]):not([type=checkbox]), [data-on] textarea:not([data-live])')].some(e => e.value.trim() !== e.defaultValue.trim());
+  function close() { const d = box(); sheetView = null; if (d.contains($('#toast'))) document.body.append($('#toast')); if (d.open) d.close ? d.close() : d.removeAttribute('open'); if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; }
 
-  let hush; function toast(text, act, go) { const t = $('#toast'); clearTimeout(hush); t.innerHTML = `<span>${esc(text)}</span>${act ? `<button>${esc(act)}</button>` : ''}`; t.classList.add('on'); const b = t.querySelector('button'); if (b) b.onclick = () => { t.classList.remove('on'); go(); }; hush = setTimeout(() => t.classList.remove('on'), act ? 7000 : 3500); }
+  let hush, fresh = false; function toast(text, act, go) { const t = $('#toast'); fresh = true; setTimeout(() => { fresh = false; }); clearTimeout(hush); t.innerHTML = `<span>${esc(text)}</span>${act ? `<button>${esc(act)}</button>` : ''}`; t.classList.add('on'); const b = t.querySelector('button'); if (b) b.onclick = () => { t.classList.remove('on'); go(); }; hush = setTimeout(() => t.classList.remove('on'), act ? 7000 : 3500); }
 
   const quiet = () => $('#toast').classList.remove('on');
 
@@ -54,5 +60,5 @@
     if (d) { try { await d.save({ filename, data }); return 'saved'; } catch (e) { return e?.code === 'declined' ? 'declined' : e?.code === 'rate_limited' ? 'busy' : 'failed'; } }
     if (window.claude?.use) return 'failed'; const u = URL.createObjectURL(new Blob([data])), a = document.createElement('a'); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3e4); return 'saved';
   }
-  GP.ui = { $, patch, icon, sheet, redraw, close, toast, quiet, copy, save, get open() { return !!sheetView; } };
+  GP.ui = { $, patch, icon, sheet, redraw, close, dirty, toast, quiet, copy, save, get open() { return !!sheetView; } };
 })(globalThis.GP ??= {});

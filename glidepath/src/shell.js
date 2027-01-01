@@ -21,7 +21,7 @@
 Title: Glidepath
 Capabilities, if you can set them: db with the rule path "", read owner, write owner; and downloads.
 
-My data is inside the file and loads the first time I open the page. When I ask you to change data later, change the page's database documents and leave the page alone. The notes at the top of the file explain the layout.
+Any data of mine is inside the file and loads the first time I open the page. When I ask you to change data later, change the page's database documents and leave the page alone. The notes at the top of the file explain the layout.
 
 If you can't publish a file directly, just tell me. It also works if I open it in a browser.`;
   GP.shell = (css, js, data, head = '') => `<!DOCTYPE html>
@@ -39,7 +39,7 @@ ${head}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pre
 <body>
 <canvas id="sky" aria-hidden="true"></canvas><div id="air"></div>
 <div id="app"><header id="top"></header><main id="main"></main><nav id="bar" aria-label="Screens"></nav></div>
-<section id="film" hidden aria-live="polite"></section><dialog id="sheet"></dialog><div id="toast" role="status"></div>
+<section id="film" hidden aria-live="polite" tabindex="-1"></section><button id="warn" data-do="savecopy" hidden></button><dialog id="sheet"><div></div></dialog><div id="toast" role="status"></div>
 <noscript><p style="position:relative;padding:20px">Glidepath needs JavaScript.</p></noscript>
 <\script type="application/json" id="gp-data">${data ? data.replace(/</g, '\\u003c') : ''}<\/script>
 <\script id="gp-js">${js}<\/script>

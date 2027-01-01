@@ -3,7 +3,7 @@
 
    Database layout (one small document per item, so two devices can edit different things at once):
      projects/<id>   a workstream, plus glide:{ customer, landing, criteria }
-     tasks/<id>      an action, plus snooze
+     tasks/<id>      an action, plus snooze and repeat (0 to 6 for a weekday from Sunday, or "d" for every working day)
      meetings/<id>   a meeting
      app/main        settings, lastUpdate, best
    To change data from a Claude chat, edit those documents. Never republish the page just to change data. */
@@ -15,23 +15,23 @@
   const safe = id => String(id).replace(/[^\w-]/g, '_').slice(0, 150) || 'x';
 
   const st = { S: null, mode: 'sample', sync: 'off', shadow: {}, undo: [], changed: () => {}, error: '', local: true, rev: null };
-  let db = null, remote = null, queue = new Map(), acked = new Map(), busy = false, again = false, wait = 2000;
+  let first = false, db = null, remote = null, queue = new Map(), acked = new Map(), busy = false, again = false, wait = 2000;
 
   /* One string per item, in a fixed key order, so "has this changed?" is a plain comparison. */
   function flat(S) {
     const m = new Map(), x = M.ext(S), set = (c, id, v) => m.set(c + '/' + safe(id), stable(v));
     for (const w of S.workstreams) { const { health, health_reason, next_action_id, ...rest } = w; set('projects', w.id, { ...rest, glide: { customer: x.customers[w.id] || null, landing: x.landings[w.id] || null, criteria: x.criteria[w.id] || null } }); }
-    for (const a of S.actions) set('tasks', a.id, { ...a, snooze: x.snooze[a.id] || null });
+    for (const a of S.actions) set('tasks', a.id, { ...a, snooze: x.snooze[a.id] || null, ...(x.repeat[a.id] != null ? { repeat: x.repeat[a.id] } : {}) });
     for (const e of x.meetings) set('meetings', e.id, e);
-    set('app', 'main', { settings: x.settings, lastUpdate: x.lastUpdate, best: x.best || null, owner: S.meta.owner }); return m;
+    set('app', 'main', { settings: x.settings, lastUpdate: x.lastUpdate, best: x.best || null, owner: S.meta.owner, ...(x.moved ? { moved: true } : {}) }); return m;
   }
   function unflat(m) {
     const S = M.blank(), x = M.ext(S), by = (a, b) => a.id < b.id ? -1 : 1; S.workstreams = [];
     for (const [k, s] of m) {
       const v = JSON.parse(s), c = k.split('/')[0];
       if (c === 'projects') { const { glide = {}, ...w } = v; S.workstreams.push(w); if (glide.customer) x.customers[w.id] = glide.customer; if (glide.landing) x.landings[w.id] = glide.landing; if (glide.criteria) x.criteria[w.id] = glide.criteria; }
-      else if (c === 'tasks') { const { snooze, ...a } = v; S.actions.push(a); if (snooze) x.snooze[a.id] = snooze; }
-      else if (c === 'meetings') x.meetings.push(v); else { Object.assign(x, { settings: v.settings || {}, lastUpdate: v.lastUpdate || null, best: v.best || null }); S.meta.owner = v.owner || 'Me'; }
+      else if (c === 'tasks') { const { snooze, repeat, ...a } = v; S.actions.push(a); if (snooze) x.snooze[a.id] = snooze; if (repeat != null) x.repeat[a.id] = repeat; }
+      else if (c === 'meetings') x.meetings.push(v); else { Object.assign(x, { settings: v.settings || {}, lastUpdate: v.lastUpdate || null, best: v.best || null, moved: !!v.moved }); S.meta.owner = v.owner || 'Me'; }
     }
     S.workstreams.sort(by); S.actions.sort(by); return M.settle(M.normalise(S));
   }
@@ -53,7 +53,7 @@
 
   /* Bring this side, the database, and what both agreed on last time (the shadow) together. */
   function merge() {
-    if (st.mode !== 'mine' || !remote) return; if (busy) { again = true; return; } if (!remote.size) st.shadow = {};
+    if (st.mode !== 'mine' || !remote) return; if (busy) { again = true; return; } if (!remote.size || first) st.shadow = {}; first = false;
     const B = st.shadow; let L = flat(st.S), took = 0; queue.clear();
     const clash = [...L].filter(([k, l]) => B[k] === undefined && remote.has(k) && remote.get(k) !== l && /^(tasks|meetings)/.test(k) && JSON.parse(l).title !== JSON.parse(remote.get(k)).title).map(([k]) => k);
     if (clash.length) { renumber(clash); L = flat(st.S); took++; } const out = new Map(L);
@@ -67,7 +67,7 @@
   const put2 = m => { const was = M.ext(st.S).sample; st.S = unflat(m); if (was) M.ext(st.S).sample = was; };
   /* A last resort: two devices, apart, gave different things the same number. Keep both; this side's gets a new one. */
   function renumber(keys) {
-    const S = st.S, x = M.ext(S); for (const k of keys) { const task = k.startsWith('tasks'), o = (task ? S.actions : x.meetings).find(q => safe(q.id) === k.split('/')[1]), old = o.id; do o.id = `${task ? 'A' : 'E'}-${M.stamp()}`; while (remote.has(k.split('/')[0] + '/' + o.id)); if (x.snooze[old]) { x.snooze[o.id] = x.snooze[old]; delete x.snooze[old]; } } M.settle(S);
+    const S = st.S, x = M.ext(S); for (const k of keys) { const task = k.startsWith('tasks'), o = (task ? S.actions : x.meetings).find(q => safe(q.id) === k.split('/')[1]), old = o.id; do o.id = `${task ? 'A' : 'E'}-${M.stamp()}`; while (remote.has(k.split('/')[0] + '/' + o.id)); if (x.repeat[old] != null) { x.repeat[o.id] = x.repeat[old]; delete x.repeat[old]; } if (x.snooze[old]) { x.snooze[o.id] = x.snooze[old]; delete x.snooze[old]; } } M.settle(S);
   }
   async function flush() {
     if (busy || !db) return; if (!queue.size) { say('on'); return; } busy = true; say('saving');
@@ -84,29 +84,32 @@
   const say = s => { if (st.sync !== s) { st.sync = s; st.changed('status'); } };
 
   async function connect() {
-    let ns = null; try { ns = await window.claude?.use?.('db'); } catch {} if (!ns) return; db = ns; remote = null; const fresh = new Set(), parts = {}; say('loading');
+    let ns = null; try { ns = await window.claude?.use?.('db'); } catch {} if (!ns) return; db = ns; remote = null; let given = st.given; const fresh = new Set(), parts = {}; say('loading');
     const slow = setTimeout(() => { if (fresh.size < COL.length) say('waiting'); }, 1e4);
     for (const c of COL) db.collection(c).onSnapshot(q => {
       if (q.metadata.fromCache && !fresh.has(c)) return; if (q.metadata.hasPendingWrites) return; fresh.add(c);
       parts[c] = new Map(q.docs.map(d => [c + '/' + d.id, stable(d.data())])); if (fresh.size < COL.length) return; clearTimeout(slow);
       remote = new Map(COL.flatMap(k => [...parts[k]])); for (const [k, a] of acked) { if (Date.now() - a.at > 2e4) acked.delete(k); else if (remote.get(k) === a.was && a.was !== a.v) a.v ? remote.set(k, a.v) : remote.delete(k); }   // news from before our own last write
       if (busy) { again = true; return; } const has = [...remote.keys()].some(k => k.startsWith('projects/') || k.startsWith('tasks/'));
-      if (st.mode === 'sample' && has && !get('chose')) { st.mode = 'mine'; st.shadow = {}; st.S = load('mine') || M.blank(); if (!get('mine')) st.S = unflat(remote); st.changed('sync'); }   // a new device: open on the real thing
+      if (st.mode === 'sample' && has && !get('chose')) { st.mode = 'mine'; st.shadow = {}; st.S = load('mine') || M.blank(); if (!get('mine')) st.S = unflat(remote); st.changed('switch'); }
+      if (given && !has && !/"moved":true/.test(remote.get('app/main'))) first = true; given = false;   // a page that arrived with data inside fills a database that has never held any   // a new device: open on the real thing
       if (st.mode === 'mine') merge(); else say('on');
     }, e => { clearTimeout(slow); st.error = e?.code || ''; db = null; remote = null; say('off'); });
   }
 
-  const load = mode => { const d = get(mode); if (!d?.S) return null; if (mode === 'mine') { st.shadow = d.shadow || {}; st.rev = get('rev'); } try { return M.settle(M.normalise(d.S)); } catch { return null; } };
+  const load = mode => { const d = get(mode); if (!d?.S) return null; if (mode === 'mine') st.shadow = d.shadow || {}; st.rev = get('rev'); try { return M.settle(M.normalise(d.S)); } catch { return null; } };
   const save = () => {
     const d = st.mode === 'mine' ? { S: st.S, shadow: st.shadow } : { S: st.S, day: C.today() }; let ok = put(st.mode, d); if (!ok && st.mode === 'mine') { put('sample', null); ok = put('mine', d); }
-    if (ok && st.mode === 'mine') put('rev', st.rev = Math.random().toString(36).slice(2)); put('mode', st.mode); if (st.local !== ok) { st.local = ok; st.changed('local'); }
+    if (ok) put('rev', st.rev = Math.random().toString(36).slice(2)); put('mode', st.mode); if (st.local !== ok) { st.local = ok; st.changed('local'); }
   };
   /* Another tab may have saved since we last looked. Take its version before changing anything. */
-  function adopt() { if (st.mode !== 'mine' || !st.local || get('rev') === st.rev) return false; const S = load('mine'); if (S) st.S = S; return !!S; }
+  function adopt() { if (!st.local || get('rev') === st.rev) return false; const S = load(st.mode); if (S) st.S = S; return !!S; }
+  /* Your own data, whichever week is on the screen. */
+  const own = () => { if (st.mode === 'mine') return st.S; const d = get('mine'); return d?.S ? M.settle(M.normalise(d.S)) : null; };
   /* The made-up week, keeping whatever you chose for sound and motion. */
   const made = was => { const S = GP.sample(), q = was && M.settings(was); if (q) { M.settings(S).sound = q.sound; M.settings(S).calm = q.calm; } return S; };
   function boot(given) {
-    st.local = put('here', 1); st.mode = get('mode') || 'sample'; if (given && !get('mine')) { st.S = M.settle(M.normalise(given)); delete M.ext(st.S).sample; st.mode = 'mine'; st.shadow = Object.fromEntries(flat(st.S)); save(); }   // the copy in the page is only a starting point: anything newer in the database wins
+    st.local = put('here', 1); st.mode = get('mode') || 'sample'; const old = get('mine')?.S; if (given && (!old || !old.actions.length && old.workstreams.length < 2 && !M.ext(old)?.moved)) { st.given = true; st.S = M.settle(M.normalise(given)); delete M.ext(st.S).sample; M.ext(st.S).moved = true; st.mode = 'mine'; st.shadow = Object.fromEntries(flat(st.S)); save(); }   // the copy in the page is only a starting point: anything newer in the database wins
     else if (st.mode === 'mine') st.S = load('mine') || M.blank();
     else { const d = get('sample'), was = load('sample'); st.S = d?.day === C.today() && was || made(was); }   // the made-up week starts again every morning
     connect();
@@ -126,5 +129,5 @@
     save(); st.undo = []; put('chose', 1); const was = st.S; st.mode = mode; st.S = S ? M.settle(M.normalise(S)) : mode === 'sample' ? made(was) : load('mine') || (b => { if (was) Object.assign(M.settings(b), M.settings(was)); return b; })(M.blank()); if (mode === 'mine') delete M.ext(st.S).sample; save(); push(); st.changed('data');
   }
   const hasMine = () => !!get('mine');
-  GP.store = Object.assign(st, { made, adopt, blend, stable, get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
+  GP.store = Object.assign(st, { made, adopt, own, blend, stable, get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
 })(globalThis.GP ??= {});
