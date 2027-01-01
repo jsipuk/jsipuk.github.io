@@ -127,7 +127,7 @@
   function next(S, at = C.now(), o = {}) {
     const t = iso(at), m = C.minsOf(at), set = settings(S), fc = o.fc || forecast(S, at), ms = meetings(S, t), ends = hm(set.end);
     const inOne = ms.find(e => { const [a, b] = span(e); return !e.done && m >= a && m < b; }), soon = ms.find(e => { const a = span(e)[0]; return a > m && a - m <= 10; }), after = ms.filter(e => span(e)[0] > m)[0];
-    const unsaid = ms.filter(e => { const b = span(e)[1]; return !e.done && m >= b && m - b < 240 && e.workstream; }).pop(), work = workday(t, set), on = work && m >= hm(set.start) - 60 && m < ends;
+    const work = workday(t, set), on = work && m >= hm(set.start) - 60 && m < ends, unsaid = ms.filter(e => { const b = span(e)[1]; return !e.done && m >= b && m - b < (on || o.show ? 240 : 30) && e.workstream; }).pop();
     const T = o.T || clamp((after ? span(after)[0] : on ? ends : m + 120) - m, 0, 120);
     const base = { T, after, until: after ? span(after)[0] - m : null, fc };
     if (inOne) return { kind: 'meeting', e: inOne, left: span(inOne)[1] - m, ...base };
@@ -202,7 +202,16 @@
     const items = fc.filter(f => f.w.type !== 'task').map(f => { const ms = f.w.milestones.filter(m => m.status !== 'done' && m.date >= to)[0], mv = moved(f.w); return { id: f.w.id, name: nm(f.w), type: TYPES[f.w.type], health: f.health, status: label[f.health], why: f.why, due: f.w.deadline, moved: mv.slice(0, 3), more: Math.max(0, mv.length - 3), next: ms ? `${ms.name.split(':')[0]}, ${day(ms.date)}` : f.acts[0] ? f.acts[0].title : 'Nothing booked', done: f.done, all: f.all }; }).sort((a, b) => 'rag'.indexOf(a.health[0]) - 'rag'.indexOf(b.health[0]));
     const asks = []; for (const f of fc) { const q = f.waits[0]; if (q && silent(q, to) >= 8) asks.push(`Help getting ${q.what} from ${names ? q.who : 'a colleague'}. Asked ${rel(q.asked, to)}${q.blocks ? `; it's holding up ${q.blocks}` : ''}.`); if (f.ratio > 1) asks.push(`${names ? f.w.short : nm(f.w)} has ${mins(f.over)} more work than time before ${day(f.w.deadline)}. I need to move a date, drop something or borrow a person.`); }
     const n = { red: 0, amber: 0, green: 0 }; items.forEach(i => n[i.health]++); const closed = S.actions.filter(a => a.status === 'done' && inside(a.completed)).length, bits = []; if (n.green) bits.push(`${n.green} on track`); if (n.amber) bits.push(`${n.amber} to watch`); if (n.red) bits.push(`${n.red} needing help`);
-    return { from, to, headline: `${count(items.length, 'project')} in progress: ${bits.join(', ') || 'none yet'}.`, second: `${count(closed, 'task')} closed${landed.length ? ` and ${landed.map(w => nm(w)).join(', ')} finished` : ''} since ${day(from)}.`, asks: asks.slice(0, 4), items, landed: landed.map(w => ({ name: nm(w), line: ext(S).landings[w.id].line, result: ext(S).landings[w.id].result })), closed };
+    const out = { from, to, headline: `${count(items.length, 'project')} in progress: ${bits.join(', ') || 'none yet'}.`, second: `${count(closed, 'task')} closed${landed.length ? ` and ${landed.map(w => nm(w)).join(', ')} finished` : ''} since ${day(from)}.`, asks: asks.slice(0, 4), items, landed: landed.map(w => ({ name: nm(w), line: ext(S).landings[w.id].line, result: ext(S).landings[w.id].result })), closed }; return names ? out : hide(S, out, nm);
+  }
+
+  /* Names turn up inside task titles too, so go through every line and swap each one we know. */
+  function hide(S, out, nm) {
+    const swap = [], dull = /^(the|bank|city|north|south|east|west|royal|national|british|united|first|global|council|group|health|new|data|cloud|network|security)$/i, put = (s, to) => { s = String(s || '').trim(); if (s.length > 1) swap.push([s, to]); };
+    for (const w of S.workstreams) { if (w.type === 'task') continue; for (const c of [ext(S).customers[w.id], w.short]) if (c) { put(c, nm(w)); const f = c.split(/[\s,/-]+/)[0]; if (f.length > 2 && !dull.test(f)) put(f, nm(w)); } for (const who of [...w.people.map(p => p.name), ...w.waiting_on.map(q => q.who)]) { put(who, 'someone'); put(String(who).replace(/\s*\(.*/, ''), 'someone'); put(first(who), 'someone'); } }
+    swap.sort((a, b) => b[0].length - a[0].length); const to = new Map(swap.map(([a, b]) => [a.toLowerCase(), b]).reverse()); if (!to.size) return out;
+    const re = new RegExp('(?<![\\p{L}\\d])(' + [...to.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d])', 'giu'), fix = s => { s = s.replace(re, m => to.get(m.toLowerCase()) || m); return s && s[0].toUpperCase() + s.slice(1); };
+    const walk = v => typeof v === 'string' ? fix(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ['id', 'from', 'to', 'due', 'health', 'result'].includes(k) ? x : walk(x)])) : v; return walk(out);
   }
 
   /* ---------- changes ---------- */

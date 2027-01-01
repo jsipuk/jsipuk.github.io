@@ -4,7 +4,7 @@
 (GP => {
   const { clamp, mix, smooth } = GP.core, fly = GP.fly, now = () => performance.now() / 1000;
   const g = { mode: 'off', ok: false, c: {}, calm: false, ahead: 0, scale: 1, ms: 0 };
-  let canvas, scene, raf = 0, last = 0, active = 0, shown = new Map(), slow = 0, quick = 0, settled = 0, drawn = 0, cap = 1;
+  let canvas, scene, lanes = new Map(), lane = 0, raf = 0, last = 0, active = 0, shown = new Map(), slow = 0, quick = 0, settled = 0, drawn = 0, cap = 1;
   const asp = () => canvas.clientWidth / Math.max(1, canvas.clientHeight), dpr = () => window.devicePixelRatio || 1;
 
   function init(el) {
@@ -13,7 +13,7 @@
     addEventListener('resize', () => { size(); g.c.size?.(); kick(); }); document.addEventListener('visibilitychange', () => document.hidden ? stop() : kick()); active = now();
   }
   /* Start at a sensible number of pixels for the screen; the loop adjusts from there. */
-  function size() { const px = innerWidth * innerHeight; cap = Math.min(dpr(), Math.sqrt((g.mode === 'land' ? 2.2e6 : 1.5e6) / px)); g.scale = clamp(Math.min(g.best ?? 1.25, cap), .3, cap); scene.size(g.scale); }
+  function size() { const px = innerWidth * innerHeight; cap = Math.min(dpr(), Math.sqrt((g.mode === 'land' ? 2.2e6 : 1.5e6) / px)); g.scale = clamp(Math.min(g.best ?? 1.25, cap), g.mode === 'land' ? .42 : .3, cap); scene.size(g.scale); }
   const stop = () => { cancelAnimationFrame(raf); raf = 0; }, kick = () => { if (!raf && g.mode !== 'off' && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } };
   const gap = t => g.mode === 'home' ? t - active > 300 ? 1 : t - active > 45 ? .12 : 1 / 30 : g.mode === 'focus' ? 1 / 24 : 0;
 
@@ -23,10 +23,10 @@
   /* Three slow seconds: drop the detail. Ten easy ones: put a little back. */
   function pace(dt, want) {
     g.ms = mix(g.ms || dt * 1000, dt * 1000, .1); if (want > .1 || !g.ok) return; if (dt > want * 1.45 + .006) { slow += dt; quick = 0; } else { slow = Math.max(0, slow - dt * 1.5); quick += dt; }
-    if (slow > (g.mode === 'land' ? .7 : 2) && g.scale > .3) { g.scale = Math.max(.3, g.scale * .78); settled = now(); slow = 0; } else if (quick > 10 && g.scale < cap && now() - settled > 40) { g.scale = Math.min(cap, g.scale * 1.15); quick = 0; } else return;
+    const low = g.mode === 'land' ? .42 : .3; if (slow > (g.mode === 'land' ? .7 : 2) && g.scale > low) { g.scale = Math.max(low, g.scale * .78); settled = now(); slow = 0; } else if (quick > 10 && g.scale < cap && now() - settled > 40) { g.scale = Math.min(cap, g.scale * 1.15); quick = 0; } else return;
     g.best = g.scale; scene.size(g.scale);
   }
-  function paint(t, dt = 0) { const v = g.c.frame?.(t, dt); if (v && g.ok) scene.draw(v); drawn++; }
+  function paint(t, dt = 0) { const v = g.c.frame?.(t, dt); if (v && g.ok) { if (g.scale < .6) v.steps = Math.round((v.steps || 20) * .65); scene.draw(v); } drawn++; }
 
   /* A mode is an object with frame(t, dt) returning a view for scene.js. */
   function set(name, c = {}) { g.mode = name; g.c = c; slow = quick = 0; canvas.style.visibility = name === 'off' ? 'hidden' : ''; if (name === 'off') return stop(); size(); c.size?.(); active = now(); kick(); paint(now()); }
@@ -34,8 +34,8 @@
   /* Home: the planes ease to wherever the data says they are, so finishing something visibly moves one. */
   function home(get) {
     let t0 = 0; return { frame(t, dt) {
-      const o = get(), items = o.items.map(f => { const want = f.dist - g.ahead, was = shown.get(f.id), d = was == null || g.calm ? want : was + (want - was) * (1 - Math.exp(-dt * 7)); shown.set(f.id, d); return { ...f, dist: Math.max(0, d), gone: smooth(0, .9, -d - .15) }; });
-      const h = fly.home(items, { asp: asp(), t: g.calm ? 0 : t % 7200, when: o.when, calm: g.calm, horizon: o.horizon, area: o.area, cover: o.cover }); o.place?.(h.marks, items); g.home = h; return h.view;
+      const o = get(), items = o.items.map(f => { const want = f.dist - g.ahead, was = shown.get(f.id), d = was == null || g.calm ? want : was + (want - was) * (1 - Math.exp(-dt * 7)); shown.set(f.id, d); if (!lanes.has(f.id)) lanes.set(f.id, lane++); return { ...f, lane: lanes.get(f.id), dist: Math.max(0, d), gone: smooth(0, .9, -d - .15) }; });
+      const h = fly.home(items, { asp: asp(), t: g.calm ? 0 : t % 7200, when: o.when, calm: g.calm, horizon: o.horizon, area: o.area, cover: o.cover }); o.place?.(h.marks, items); g.look = h; return h.view;
     } };
   }
   function focus(get) { return { size() { scene.setTitle?.(get().title); }, frame(t) { const o = get(); return fly.focus(clamp(o.k, 0, .992), { asp: asp(), t: g.calm ? 0 : t % 7200, when: o.when, fin: o.fin, calm: g.calm }); } }; }
@@ -59,5 +59,5 @@
       for (let k = dt; k > 0; k -= 1 / 60) s.step(Math.min(k, 1 / 60)); if (!s.down) A?.engine?.(true, .45 + s.pitch * 2, clamp(s.v / 90)); else if (!told) { told = true; A?.touch?.(clamp(s.down.fpm / 900, .1)); A?.engine?.(true, .15, .5); setTimeout(() => A?.engine?.(false), 2500); } o.tick?.(s); return s.view(asp());
     } };
   }
-  GP.stage = Object.defineProperties(Object.assign(g, { init, set, home, focus, landing, handfly, kick, stop, paint, forget: () => shown.clear() }), { scene: { get: () => scene }, drawn: { get: () => drawn } });
+  GP.stage = Object.defineProperties(Object.assign(g, { init, set, home, focus, landing, handfly, kick, stop, paint, forget: () => { shown.clear(); lanes.clear(); lane = 0; } }), { scene: { get: () => scene }, drawn: { get: () => drawn } });
 })(globalThis.GP ??= {});

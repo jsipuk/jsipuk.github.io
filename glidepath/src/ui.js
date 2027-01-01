@@ -34,12 +34,14 @@
   /* One sheet at a time: up from the bottom on a phone, in from the side on a laptop. */
   let sheetView = null, opener = null;
   const box = () => $('#sheet');
-  function sheet(view) { const d = box(); if (!d.open) opener = document.activeElement; sheetView = view; patch(d, frame(view())); if (!d.open) { d.showModal ? d.showModal() : d.setAttribute('open', ''); d.scrollTop = 0; } const f = d.querySelector('[data-first]'); if (f) f.focus(); }
+  function sheet(view) { const d = box(); if (!d.open) opener = document.activeElement; sheetView = view; const v = view(); if (d.open && d.firstElementChild?.dataset.k === (v.k || 'pane')) patch(d, frame(v)); else { d.innerHTML = frame(v); d.scrollTop = 0; } if (!d.open) { d.showModal ? d.showModal() : d.setAttribute('open', ''); d.scrollTop = 0; } const f = d.querySelector('[data-first]'); if (f) f.focus(); }
   const frame = v => `<div class="pane" data-k="${esc(v.k || 'pane')}"><header><h2 tabindex="-1">${v.title}</h2><button class="icon" data-do="close" aria-label="Close">${icon('x')}</button></header>${v.html}</div>`;
   const redraw = () => { if (sheetView && box().open) { const v = sheetView(); v ? patch(box(), frame(v)) : close(); } };
   function close() { const d = box(); sheetView = null; if (d.open) d.close ? d.close() : d.removeAttribute('open'); if (opener?.isConnected) opener.focus({ preventScroll: true }); opener = null; }
 
   let hush; function toast(text, act, go) { const t = $('#toast'); clearTimeout(hush); t.innerHTML = `<span>${esc(text)}</span>${act ? `<button>${esc(act)}</button>` : ''}`; t.classList.add('on'); const b = t.querySelector('button'); if (b) b.onclick = () => { t.classList.remove('on'); go(); }; hush = setTimeout(() => t.classList.remove('on'), act ? 7000 : 3500); }
+
+  const quiet = () => $('#toast').classList.remove('on');
 
   async function copy(text, html) {
     try { if (html && window.ClipboardItem && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]); return true; } } catch { }
@@ -52,5 +54,5 @@
     if (d) { try { await d.save({ filename, data }); return 'saved'; } catch (e) { return e?.code === 'declined' ? 'declined' : e?.code === 'rate_limited' ? 'busy' : 'failed'; } }
     if (window.claude?.use) return 'failed'; const u = URL.createObjectURL(new Blob([data])), a = document.createElement('a'); a.href = u; a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3e4); return 'saved';
   }
-  GP.ui = { $, patch, icon, sheet, redraw, close, toast, copy, save, get open() { return !!sheetView; } };
+  GP.ui = { $, patch, icon, sheet, redraw, close, toast, quiet, copy, save, get open() { return !!sheetView; } };
 })(globalThis.GP ??= {});

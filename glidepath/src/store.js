@@ -39,15 +39,24 @@
 
   /* Three-way merge: what's here, what's in the database, and what both agreed on last time (the shadow). */
   function merge() {
-    if (st.mode !== 'mine' || !remote) return; const L = flat(st.S), B = st.shadow, out = new Map(L); let took = 0; queue.clear();
+    if (st.mode !== 'mine' || !remote) return; const B = st.shadow; let L = flat(st.S), took = 0; queue.clear();
+    const clash = [...L].filter(([k, l]) => !B[k] && remote.has(k) && remote.get(k) !== l && /^(tasks|meetings)/.test(k) && JSON.parse(l).title !== JSON.parse(remote.get(k)).title).map(([k]) => k);
+    if (clash.length) { renumber(clash); L = flat(st.S); took++; } const out = new Map(L);
     for (const k of new Set([...L.keys(), ...remote.keys(), ...Object.keys(B)])) {
       const l = L.get(k), r = remote.get(k), hl = l && hash(l), hr = r && hash(r), b = B[k];
       if (hl === hr) { if (hr) B[k] = hr; else delete B[k]; continue; }
-      const mine = l ? hl !== b : r && hr === b;                                    // did this side change it?
+      const mine = l && r && !b && /^(app|projects\/TASKS)/.test(k) ? false : l ? hl !== b : hr === b;   // did this side change it?
       if (mine) queue.set(k, l || null); else { r ? (out.set(k, r), B[k] = hr) : (out.delete(k), delete B[k]); took++; }
     }
     if (took) { st.S = unflat(out); st.undo = []; } save(); if (took) st.changed('sync'); flush();
   }
+  /* Two devices, apart, both called something A-102. Keep both: this side's gets the next free number. */
+  function renumber(keys) {
+    const S = st.S, x = M.ext(S), used = [...L0(), ...remote.keys()].map(k => +(/-(\d+)$/.exec(k)?.[1] || 0)); let n = Math.max(100, ...used);
+    for (const k of keys) { const list = k.startsWith('tasks') ? S.actions : x.meetings, o = list.find(q => safe(q.id) === k.split('/')[1]), old = o.id, id = o.id = old.replace(/-?\d*$/, '') + '-' + ++n; if (list !== S.actions) continue; for (const a of S.actions) if (a.depends_on && !B0('tasks/' + safe(a.id))) a.depends_on = a.depends_on.map(d => d === old ? id : d); if (x.snooze[old]) { x.snooze[id] = x.snooze[old]; delete x.snooze[old]; } }
+    M.settle(S);
+  }
+  const L0 = () => flat(st.S).keys(), B0 = k => st.shadow[k];
   async function flush() {
     if (busy || !db || !queue.size) { if (!queue.size && db && st.sync !== 'off') say('on'); return; } busy = true; say('saving');
     while (queue.size && db) {
@@ -63,7 +72,7 @@
   const say = s => { if (st.sync !== s) { st.sync = s; st.changed('status'); } };
 
   async function connect() {
-    let ns = null; try { ns = await window.claude?.use?.('db'); } catch {} if (!ns) return; db = ns; remote = new Map(); const fresh = new Set(), parts = {}; say('loading');
+    let ns = null; try { ns = await window.claude?.use?.('db'); } catch {} if (!ns) return; db = ns; remote = null; const fresh = new Set(), parts = {}; say('loading');
     const slow = setTimeout(() => { if (fresh.size < COL.length) say('waiting'); }, 1e4);
     for (const c of COL) db.collection(c).onSnapshot(q => {
       if (q.metadata.fromCache && !fresh.has(c)) return; if (q.metadata.hasPendingWrites) return; fresh.add(c);
@@ -76,10 +85,12 @@
 
   const load = mode => { const d = get(mode); if (!d?.S) return null; if (mode === 'mine') st.shadow = d.shadow || {}; try { return M.settle(M.normalise(d.S)); } catch { return null; } };
   const save = () => { st.local = put(st.mode, st.mode === 'mine' ? { S: st.S, shadow: st.shadow } : { S: st.S, day: C.today() }); put('mode', st.mode); };
+  /* The made-up week, keeping whatever you chose for sound and motion. */
+  const made = was => { const S = GP.sample(), q = was && M.settings(was); if (q) { M.settings(S).sound = q.sound; M.settings(S).calm = q.calm; } return S; };
   function boot(given) {
-    st.local = put('here', 1);     st.mode = get('mode') || 'sample'; if (given && !get('mine')) { st.S = M.settle(M.normalise(given)); delete M.ext(st.S).sample; st.mode = 'mine'; st.shadow = {}; save(); }
+    st.local = put('here', 1); st.mode = get('mode') || 'sample'; if (given && !get('mine')) { st.S = M.settle(M.normalise(given)); delete M.ext(st.S).sample; st.mode = 'mine'; st.shadow = {}; save(); }
     else if (st.mode === 'mine') st.S = load('mine') || M.blank();
-    else { const d = get('sample'); st.S = d?.day === C.today() && load('sample') || GP.sample(); }                    // the made-up week starts again every morning
+    else { const d = get('sample'), was = load('sample'); st.S = d?.day === C.today() && was || made(was); }   // the made-up week starts again every morning
     connect();
   }
   /* Every change goes through here, so every change can be undone. */
@@ -87,8 +98,8 @@
   function undo() { const s = st.undo.pop(); if (!s) return false; st.S = M.settle(M.normalise(JSON.parse(s))); save(); push(); st.changed('data'); return true; }
   const push = () => { if (st.mode === 'mine' && remote && !busy) merge(); else if (busy) setTimeout(push, 700); };
   function use(mode, S) {
-    save(); st.undo = []; put('chose', 1); st.mode = mode; st.S = S ? M.settle(M.normalise(S)) : mode === 'sample' ? GP.sample() : load('mine') || M.blank(); if (mode === 'mine') delete M.ext(st.S).sample; save(); push(); st.changed('data');
+    save(); st.undo = []; put('chose', 1); const was = st.S; st.mode = mode; st.S = S ? M.settle(M.normalise(S)) : mode === 'sample' ? made(was) : load('mine') || (b => { if (was) Object.assign(M.settings(b), M.settings(was)); return b; })(M.blank()); if (mode === 'mine') delete M.ext(st.S).sample; save(); push(); st.changed('data');
   }
   const hasMine = () => !!get('mine');
-  GP.store = Object.assign(st, { get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
+  GP.store = Object.assign(st, { made, get, put, boot, commit, undoLast: undo, use, hasMine, flat, unflat, merge, flush, save });
 })(globalThis.GP ??= {});
