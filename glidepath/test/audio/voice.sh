@@ -14,7 +14,7 @@ ffmpeg -v error -y -i "$tmp/q0.wav" -i "$tmp/q1.wav" -i "$tmp/q2.wav" -filter_co
 ffmpeg -v error -y -i "$tmp/raw.wav" -af "highpass=f=350:p=2,highpass=f=350:p=2,equalizer=f=2300:t=q:w=.6:g=14,equalizer=f=550:t=q:w=.8:g=-4,lowpass=f=2900:p=2,lowpass=f=2900:p=2,
 acompressor=threshold=.06:ratio=5:attack=4:release=90:makeup=5,volume=2.2,asoftclip=type=tanh:threshold=.8,highpass=f=330:p=2,lowpass=f=2950:p=2,lowpass=f=3000:p=2,volume=-1.5dB" -ar 16000 -ac 1 "$tmp/radio.wav"
 # An 8 kHz recording labelled 16 kHz, so it plays back at half speed in audio.js (rate .5). Half as many frames for the same voice, and no MPEG-2.5, which some phones won't decode.
-ffmpeg -v error -y -i "$tmp/radio.wav" -af "aresample=8000,asetrate=16000" -ar 16000 -c:a libmp3lame -abr 1 -b:a "${RATE:-10k}" -compression_level 0 -cutoff 5900 -write_xing 0 -id3v2_version 0 -write_id3v1 0 -map_metadata -1 -fflags +bitexact "$tmp/call.mp3"
+ffmpeg -v error -y -i "$tmp/radio.wav" -af "aresample=8000,asetrate=16000" -ar 16000 -c:a libmp3lame -abr 1 -b:a "${RATE:-16k}" -compression_level 0 -cutoff 5900 -write_xing 0 -id3v2_version 0 -write_id3v1 0 -map_metadata -1 -fflags +bitexact "$tmp/call.mp3"
 ls -l "$tmp"/*.wav "$tmp/call.mp3"; ffprobe -v error -show_entries format=duration,bit_rate -of csv=p=0 "$tmp/call.mp3"
 [ -n "${KEEP:-}" ] && cp "$tmp"/* "$KEEP"/
 js="$here/../../src/audio.js"

@@ -35,8 +35,8 @@
     drum: () => { let ph = 0, l = 0, m = 0; return drawn(2.2, t => { l += (hiss() - l)*(.02 + .16*exp(-t/.012)); m += (l - m)*.3; ph += TAU*(73.4 + 90*exp(-t/.03))/RATE; return .8*tanh(1.5*(sin(ph)*exp(-t/.36) + .5*sin(ph*1.5)*exp(-t/.12) + 3.4*m*exp(-t/.11))); }); },
     tyre: () => { let ph = 0, s = 0; return drawn(.3, t => { s += (hiss() - s)*.02; ph += TAU*(1150 + 1100*exp(-t/.06) + 2600*s)/RATE; return (.5*sin(ph) + .3*hiss())*exp(-t/.055); }); },
     hum: () => {   // drifts in whole cycles, so the 24-second loop never shows
-      const b = loop(19, [air(f => (1 + sqrt(f/900)/2)/(1 + (f/95)**1.25)), many(82, 5, h => [0,50,34,12,6][h] || 0)], 22050), n = b.length;
-      [b.L, b.R].forEach((d, c) => { let y = d[n - 1]; for (let i = 0; i < n; i++) { const p = TAU*i/n, x = d[i]; d[i] = (1 + .1*sin(2*p + c))*(x + (1.3 + .7*sin(3*p + 2*c) + .4*sin(7*p - c))*(x - y)); y = x; } }); return b; },
+      const b = loop(19, [air(f => (1 + sqrt(f/900)/2)/(1 + (f/95)**1.25)), many(82, 5, h => [0,6,4,2,1][h] || 0)], 22050), n = b.length;
+      [b.L, b.R].forEach((d, c) => { let y = d[n - 1]; for (let i = 0; i < n; i++) { const p = TAU*i/n, x = d[i]; d[i] = (1 + .05*sin(2*p + c))*(x + (1.3 + .7*sin(3*p + 2*c) + .4*sin(7*p - c))*(x - y)); y = x; } }); return b; },
     done: () => struck(81, 1, [[1,1,.34], [2,.16,.2], [3.98,.1,.09], [.5,.2,.3]], .12, .2, .8), start: () => struck(74, 1.6, [[1,1,.5], [2,.2,.3], [3,.06,.16], [.5,.12,.4]]),
     add: () => struck(90, .09, [[1,1,.012], [.5,.6,.016]], .6, .4), nope: () => struck(49, .3, [[1,1,.05], [1.5,.5,.035], [3,.12,.012]], 1.2, .06),
   };
@@ -77,7 +77,7 @@
     const path = (p, a, curve = 'exponential') => a.forEach((t, i) => i % 2 || (i ? p[curve + 'RampToValueAtTime'](a[i + 1], t) : p.setValueAtTime(a[1], t)));
     // channels 1 and 2 are dry, 3 and 4 go to the hall; the cloud shuts it all out and one beat opens it again
     const [[out, cloud], [, mist]] = [[0,26], [2,130]].map(([i, f]) => { const s = new ChannelSplitterNode(c), o = filt('high', f, .6, s), l = filt('low', 16e3, .5, o); s.connect(join, 0, i); s.connect(join, 1, i + 1); path(l.frequency, [0,16e3, 10,16e3, 11.3,2600, 14.5,340, 15,340, 15.5,16e3]); return [o, l]; });
-    for (const [k, v, wet, ...tone] of [['choir', .34, .8], ['piano', .25, .7], ['bell', .25, .5], ['drum', .32, .2], ['bass', .12, 0], ['work', .26, .5], ['pluck', .23, .3, 15,900, 22.5,1500, 30,3800, 35,3400, 47.5,900],
+    for (const [k, v, wet, ...tone] of [['choir', .34, .8], ['piano', .25, .7], ['bell', .25, .5], ['drum', .32, .2], ['bass', .12, 0], ['work', .22, .5], ['pluck', .23, .3, 15,900, 22.5,1500, 30,3800, 35,3400, 47.5,900],
       ['strings', 1, .45, 0,900, 4,1900, 7,1200, 10,2e3, 15,2400, 22,3200, 29.9,5500, 30,2600, 34.9,1800, 35,8e3, 41,5500, 47.5,2600, 52,900]]) { const f = filt('low', 16e3, .4, cloud); f.connect(gain(wet, mist)); path(f.frequency, tone); bus[k] = gain(v, f); }
     path(bus.strings.gain, [0,.38, 11.4,.36, 11.8,.25, 14.9,.3, 15,.32, 30,.44, 35,.44, 40,.4, 47,.32]);
     // notes join just before they sound, so only those you can hear cost anything
@@ -153,7 +153,7 @@
   /* Null: not playing, or not allowed to start yet, so run on your own clock. */
   const scoreTime = () => film && now() - film.zero > film.from ? max(film.from, now() - film.zero - min(.3, ctx.outputLatency || ctx.baseLatency || 0)) : null;
   function touch(hard = .5) {
-    if (!wake(3)) return; hard = clamp(hard); const t = now(); chirps(desk, t, .1 + .22*hard); hit(one('drum'), desk, t, .2 + .7*hard, { rate: 1 - .3*hard });
+    if (!wake(3)) return; hard = clamp(hard); const t = now(); chirps(desk, t, .1 + .22*hard); hit(one('drum'), desk, t, .15 + .5*hard, { rate: 1 - .3*hard });
     aim(hit(one('air'), filt('low', 240 + 500*hard, .5, desk), t, .25 + .5*hard, { a: .04, d: .35, r: 2.2 }).playbackRate, .5, t, .9);
   }
   function engine(on, power = .5, speed = .5) {
