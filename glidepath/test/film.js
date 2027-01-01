@@ -1,5 +1,5 @@
 // node test/film.js: films the demo, frame by frame, from the real page with the clock in our hands. Needs Playwright and ffmpeg.
-//   node test/film.js          everything, to demo.mp4          node test/film.js still 12 40 61     a few frames, to look at
+//   SCORE=mix.wav node test/film.js   everything, to demo.mp4 (mix.wav: 93 s of sound, landing score from 46 s)          node test/film.js still 12 40 61     a few frames, to look at
 const { chromium } = require('playwright'), { execFileSync, spawn } = require('child_process'), fs = require('fs'), path = require('path'), http = require('http');
 const root = path.join(__dirname, '..'), out = path.join(root, 'film'), FPS = 30, W = 1280, H = 720, GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--lang=en-GB'];
 
@@ -42,5 +42,5 @@ if (require.main === module) (async () => {
   if (a[0] === 'still') { for (const t of a.slice(1).map(Number)) await shoot(t, t + 1 / FPS, 1, () => `still-${t}.jpg`); return; }
   if (a[0] === 'part') return shoot(+a[1], +a[2], 1, n => `f${String(n).padStart(5, '0')}.jpg`);
   const cuts = [0, 20, LAND, LAND + 17, LAND + 33, END], run = i => new Promise(r => spawn(process.execPath, [__filename, 'part', cuts[i], cuts[i + 1]], { stdio: 'inherit' }).on('exit', r)), q = cuts.slice(1).map((_, i) => i); await Promise.all([0, 1, 2].map(async () => { while (q.length) await run(q.shift()); }));
-  const score = process.env.SCORE; execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(out, 'f%05d.jpg'), ...(score ? ['-itsoffset', String(LAND), '-i', score] : []), '-c:v', 'libx264', '-crf', '21', '-preset', 'slow', '-pix_fmt', 'yuv420p', ...(score ? ['-c:a', 'aac', '-b:a', '160k'] : []), '-t', String(END), '-movflags', '+faststart', path.join(root, 'demo.mp4')], { stdio: 'inherit' }); console.log('demo.mp4', Math.round(fs.statSync(path.join(root, 'demo.mp4')).size / 1e5) / 10, 'MB');
+  const score = process.env.SCORE; execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(out, 'f%05d.jpg'), ...(score ? ['-i', score] : []), '-c:v', 'libx264', '-crf', '21', '-preset', 'slow', '-pix_fmt', 'yuv420p', ...(score ? ['-c:a', 'aac', '-b:a', '160k'] : []), '-t', String(END), '-movflags', '+faststart', path.join(root, 'demo.mp4')], { stdio: 'inherit' }); console.log('demo.mp4', Math.round(fs.statSync(path.join(root, 'demo.mp4')).size / 1e5) / 10, 'MB');
 })();

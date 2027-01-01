@@ -15,7 +15,7 @@
   /* Start at a sensible number of pixels for the screen; the loop adjusts from there. */
   function size() { const px = innerWidth * innerHeight; cap = Math.min(dpr(), Math.sqrt((g.mode === 'land' ? 2.2e6 : 1.5e6) / px)); g.scale = clamp(Math.min(g.best ?? 1.25, cap), g.mode === 'land' ? .42 : .3, cap); scene.size(g.scale); }
   const stop = () => { cancelAnimationFrame(raf); raf = 0; }, kick = () => { if (!raf && g.mode !== 'off' && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } };
-  const gap = t => g.mode === 'home' ? t - active > 300 ? 1 : t - active > 45 ? .12 : 1 / 30 : g.mode === 'focus' ? 1 / 24 : 0;
+  const gap = t => g.c.wait ? .5 : g.mode === 'home' ? t - active > 300 ? 1 : t - active > 45 ? .12 : 1 / 30 : g.mode === 'focus' ? 1 / 24 : 0;
 
   function loop() {
     raf = requestAnimationFrame(loop); const t = now(), G = gap(t); if (last && t - last < G - .006) return; const dt = last ? Math.min(.25, t - last) : 1 / 60; if (last) pace(dt, Math.max(G, 1 / 60)); last = t; paint(t, dt);
@@ -42,7 +42,7 @@
 
   /* The landing. Runs off the music when there is any, so picture and sound can't drift apart. */
   function landing(o) {
-    const t0 = now() - (o.from || 0), me = { t: o.from || 0, done: false, rows: fly.rows(o.words.length), size() { scene.setWords?.(o.words, asp() < 1); scene.setTitle?.(o.title); }, frame(t) {
+    const t0 = now() - (o.from || 0), me = { wait: o.to < 1, t: o.from || 0, done: false, rows: fly.rows(o.words.length), size() { scene.setWords?.(o.words, asp() < 1); scene.setTitle?.(o.title); }, frame(t) {
       const a = GP.audio?.scoreTime?.(); me.t = a != null ? a : Math.max(me.t, t - t0); if (me.skew) me.t = me.skew(me.t); o.tick?.(me.t); if (me.t >= (o.to || fly.END) && !me.done) { me.done = true; o.end?.(); }
       const v = fly.landing(Math.min(me.t, o.to || fly.END), { asp: asp(), rows: me.rows, others: o.others, fin: o.fin, calm: g.calm, sky: o.sky }); v.t = me.t; return v;
     } }; return me;

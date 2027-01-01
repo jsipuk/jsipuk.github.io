@@ -147,7 +147,7 @@
   // [sound, when, level, semitones]. 'done' is the theme's first two notes, so each finished job hums the start of its own landing.
   const CHIMES = { done: [['done', 0, .14], ['done', .17, .16, -3], ['done', .17, .06, -19]], add: [['add', 0, .1]], start: [['start', 0, .18]], nope: [['nope', 0, .3], ['nope', .13, .2, -1]] };
   const chime = kind => { if (!muted && wake(1.6)) for (const [k, d, g, m = 0] of CHIMES[kind] || []) hit(one(k), desk, now() + .015 + d, g, { rate: 2**(m/12) }); };
-  const hum = (on, fade = 2) => { if (!ctx || !on === !hums) return; if (on) hums = hit(one('hum'), desk, now(), .42, { a: fade, loop: true }), wake(fade); else drop(hums, fade), hums = null; };
+  const hum = (on, fade = 2) => { if (!ctx || !on === !hums) return; if (on) hums = hit(one('hum'), desk, now(), .2, { a: fade, loop: true }), wake(fade); else drop(hums, fade), hums = null; };
   function playScore(buf, from = 0) { stopScore(.05); if (!ctx || !buf) return false; const t = now() + .03, s = film = hit(buf, vol, t, 1, { a: .01, off: from }); s.from = from; s.zero = t - from; s.onended = () => { if (film === s) film = null; }; return wake(); }
   const stopScore = (fade = .6) => { film && drop(film, fade); film = null; };
   /* Null: not playing, or not allowed to start yet, so run on your own clock. */

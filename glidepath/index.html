@@ -1077,7 +1077,7 @@ void main(){ vec2 u=v*.5+.5; vec3 c=texture(uS,u).rgb+texture(uB,u).rgb*uBloom; 
     s.step = dt => {
       dt = Math.min(dt, .05); s.t += dt; if (s.down) { const k = s.down; k.t += dt; s.v = Math.max(8, s.v - dt * 9); s.z -= s.v * dt; s.pitch *= Math.exp(-dt * 1.5); s.roll *= Math.exp(-dt * 4); s.x += Math.sin(s.yaw) * s.v * dt; s.yaw *= Math.exp(-dt); s.y = 4.2 + Math.abs(Math.sin(k.t * 9)) * Math.min(1.2, k.fpm / 900) * Math.exp(-k.t * 4); return s; }
       s.roll += (s.ix * .52 - s.roll) * Math.min(1, dt * 2.6); s.pitch += (s.iy * .115 - .035 - s.pitch) * Math.min(1, dt * 2.1); s.yaw += (s.roll * .22 - s.yaw * .55) * dt; s.x += Math.sin(s.yaw) * s.v * dt * 1.5;
-      const want = s.v * Math.sin(s.pitch) * 1.15 - .6, cushion = s.y < 16 ? 1 - .28 * (1 - s.y / 16) : 1; s.vy += (want * (want < 0 ? cushion : 1) - s.vy) * Math.min(1, dt * 1.7); s.y += s.vy * dt; s.z -= s.v * dt;
+      s.low = s.y < 16 && s.z < 60 ? (s.low || 0) + dt : 0; const want = s.v * Math.sin(s.pitch) * 1.15 - .6 - clamp(s.low - 1.5, 0, 9) * .45, cushion = s.y < 16 ? 1 - .28 * (1 - s.y / 16) : 1; s.vy += (want * (want < 0 ? cushion : 1) - s.vy) * Math.min(1, dt * 1.7); s.y += s.vy * dt; s.z -= s.v * dt;
       if (s.y <= 4.2) { s.y = 4.2; const fpm = Math.round(Math.max(20, -s.vy * 196.85)), on = Math.abs(s.x) < 21 && s.z < 20 && s.z > -2700; s.down = { t: 0, fpm, off: Math.round(Math.abs(s.x)), on, z: s.z, word: !on ? (s.z > 20 ? 'Short of the runway. Nobody saw.' : 'In the grass. It happens.') : fpm < 120 ? 'Butter.' : fpm < 260 ? 'Lovely.' : fpm < 480 ? 'Firm but fair.' : fpm < 800 ? 'They felt that in row 30.' : 'That’ll be a report.' }; }
       if (s.z < -2750) s.down = { t: 0, fpm: 0, off: Math.round(Math.abs(s.x)), on: false, z: s.z, word: 'Ran out of runway. Go round again.', miss: true }; return s;
     };
@@ -1237,7 +1237,7 @@ void main(){ vec2 u=v*.5+.5; vec3 c=texture(uS,u).rgb+texture(uB,u).rgb*uBloom; 
   // [sound, when, level, semitones]. 'done' is the theme's first two notes, so each finished job hums the start of its own landing.
   const CHIMES = { done: [['done', 0, .14], ['done', .17, .16, -3], ['done', .17, .06, -19]], add: [['add', 0, .1]], start: [['start', 0, .18]], nope: [['nope', 0, .3], ['nope', .13, .2, -1]] };
   const chime = kind => { if (!muted && wake(1.6)) for (const [k, d, g, m = 0] of CHIMES[kind] || []) hit(one(k), desk, now() + .015 + d, g, { rate: 2**(m/12) }); };
-  const hum = (on, fade = 2) => { if (!ctx || !on === !hums) return; if (on) hums = hit(one('hum'), desk, now(), .42, { a: fade, loop: true }), wake(fade); else drop(hums, fade), hums = null; };
+  const hum = (on, fade = 2) => { if (!ctx || !on === !hums) return; if (on) hums = hit(one('hum'), desk, now(), .2, { a: fade, loop: true }), wake(fade); else drop(hums, fade), hums = null; };
   function playScore(buf, from = 0) { stopScore(.05); if (!ctx || !buf) return false; const t = now() + .03, s = film = hit(buf, vol, t, 1, { a: .01, off: from }); s.from = from; s.zero = t - from; s.onended = () => { if (film === s) film = null; }; return wake(); }
   const stopScore = (fade = .6) => { film && drop(film, fade); film = null; };
   /* Null: not playing, or not allowed to start yet, so run on your own clock. */
@@ -1273,7 +1273,7 @@ void main(){ vec2 u=v*.5+.5; vec3 c=texture(uS,u).rgb+texture(uB,u).rgb*uBloom; 
   /* Start at a sensible number of pixels for the screen; the loop adjusts from there. */
   function size() { const px = innerWidth * innerHeight; cap = Math.min(dpr(), Math.sqrt((g.mode === 'land' ? 2.2e6 : 1.5e6) / px)); g.scale = clamp(Math.min(g.best ?? 1.25, cap), g.mode === 'land' ? .42 : .3, cap); scene.size(g.scale); }
   const stop = () => { cancelAnimationFrame(raf); raf = 0; }, kick = () => { if (!raf && g.mode !== 'off' && !document.hidden) { last = 0; raf = requestAnimationFrame(loop); } };
-  const gap = t => g.mode === 'home' ? t - active > 300 ? 1 : t - active > 45 ? .12 : 1 / 30 : g.mode === 'focus' ? 1 / 24 : 0;
+  const gap = t => g.c.wait ? .5 : g.mode === 'home' ? t - active > 300 ? 1 : t - active > 45 ? .12 : 1 / 30 : g.mode === 'focus' ? 1 / 24 : 0;
 
   function loop() {
     raf = requestAnimationFrame(loop); const t = now(), G = gap(t); if (last && t - last < G - .006) return; const dt = last ? Math.min(.25, t - last) : 1 / 60; if (last) pace(dt, Math.max(G, 1 / 60)); last = t; paint(t, dt);
@@ -1300,7 +1300,7 @@ void main(){ vec2 u=v*.5+.5; vec3 c=texture(uS,u).rgb+texture(uB,u).rgb*uBloom; 
 
   /* The landing. Runs off the music when there is any, so picture and sound can't drift apart. */
   function landing(o) {
-    const t0 = now() - (o.from || 0), me = { t: o.from || 0, done: false, rows: fly.rows(o.words.length), size() { scene.setWords?.(o.words, asp() < 1); scene.setTitle?.(o.title); }, frame(t) {
+    const t0 = now() - (o.from || 0), me = { wait: o.to < 1, t: o.from || 0, done: false, rows: fly.rows(o.words.length), size() { scene.setWords?.(o.words, asp() < 1); scene.setTitle?.(o.title); }, frame(t) {
       const a = GP.audio?.scoreTime?.(); me.t = a != null ? a : Math.max(me.t, t - t0); if (me.skew) me.t = me.skew(me.t); o.tick?.(me.t); if (me.t >= (o.to || fly.END) && !me.done) { me.done = true; o.end?.(); }
       const v = fly.landing(Math.min(me.t, o.to || fly.END), { asp: asp(), rows: me.rows, others: o.others, fin: o.fin, calm: g.calm, sky: o.sky }); v.t = me.t; return v;
     } }; return me;

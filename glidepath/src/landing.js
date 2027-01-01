@@ -73,7 +73,7 @@
     s.step = dt => {
       dt = Math.min(dt, .05); s.t += dt; if (s.down) { const k = s.down; k.t += dt; s.v = Math.max(8, s.v - dt * 9); s.z -= s.v * dt; s.pitch *= Math.exp(-dt * 1.5); s.roll *= Math.exp(-dt * 4); s.x += Math.sin(s.yaw) * s.v * dt; s.yaw *= Math.exp(-dt); s.y = 4.2 + Math.abs(Math.sin(k.t * 9)) * Math.min(1.2, k.fpm / 900) * Math.exp(-k.t * 4); return s; }
       s.roll += (s.ix * .52 - s.roll) * Math.min(1, dt * 2.6); s.pitch += (s.iy * .115 - .035 - s.pitch) * Math.min(1, dt * 2.1); s.yaw += (s.roll * .22 - s.yaw * .55) * dt; s.x += Math.sin(s.yaw) * s.v * dt * 1.5;
-      const want = s.v * Math.sin(s.pitch) * 1.15 - .6, cushion = s.y < 16 ? 1 - .28 * (1 - s.y / 16) : 1; s.vy += (want * (want < 0 ? cushion : 1) - s.vy) * Math.min(1, dt * 1.7); s.y += s.vy * dt; s.z -= s.v * dt;
+      s.low = s.y < 16 && s.z < 60 ? (s.low || 0) + dt : 0; const want = s.v * Math.sin(s.pitch) * 1.15 - .6 - clamp(s.low - 1.5, 0, 9) * .45, cushion = s.y < 16 ? 1 - .28 * (1 - s.y / 16) : 1; s.vy += (want * (want < 0 ? cushion : 1) - s.vy) * Math.min(1, dt * 1.7); s.y += s.vy * dt; s.z -= s.v * dt;
       if (s.y <= 4.2) { s.y = 4.2; const fpm = Math.round(Math.max(20, -s.vy * 196.85)), on = Math.abs(s.x) < 21 && s.z < 20 && s.z > -2700; s.down = { t: 0, fpm, off: Math.round(Math.abs(s.x)), on, z: s.z, word: !on ? (s.z > 20 ? 'Short of the runway. Nobody saw.' : 'In the grass. It happens.') : fpm < 120 ? 'Butter.' : fpm < 260 ? 'Lovely.' : fpm < 480 ? 'Firm but fair.' : fpm < 800 ? 'They felt that in row 30.' : 'That’ll be a report.' }; }
       if (s.z < -2750) s.down = { t: 0, fpm: 0, off: Math.round(Math.abs(s.x)), on: false, z: s.z, word: 'Ran out of runway. Go round again.', miss: true }; return s;
     };
