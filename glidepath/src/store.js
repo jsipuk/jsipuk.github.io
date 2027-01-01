@@ -5,7 +5,8 @@
      projects/<id>   a workstream, plus glide:{ customer, landing, criteria }
      tasks/<id>      an action, plus snooze and repeat (0 to 6 for a weekday from Sunday, or "d" for every working day)
      meetings/<id>   a meeting
-     app/main        settings, lastUpdate, best
+     app/main        settings, lastUpdate, best, blocks (focus time Glidepath put in the calendar, by event id), seen (news already dealt with)
+     inbox/<any>     { at, items: [{ id, kind: task | followup | fyi, what, who, due, customer, why, url }] }, suggestions you say yes or no to
    To change data from a Claude chat, edit those documents. Never republish the page just to change data. */
 (GP => {
   const C = GP.core, M = GP.model, K = 'glidepath:', COL = ['projects', 'tasks', 'meetings', 'app'];
@@ -23,7 +24,7 @@
     for (const w of S.workstreams) { const { health, health_reason, next_action_id, ...rest } = w; set('projects', w.id, { ...rest, glide: { customer: x.customers[w.id] || null, landing: x.landings[w.id] || null, criteria: x.criteria[w.id] || null } }); }
     for (const a of S.actions) set('tasks', a.id, { ...a, snooze: x.snooze[a.id] || null, ...(x.repeat[a.id] != null ? { repeat: x.repeat[a.id] } : {}) });
     for (const e of x.meetings) set('meetings', e.id, e);
-    set('app', 'main', { settings: x.settings, lastUpdate: x.lastUpdate, best: x.best || null, owner: S.meta.owner, ...(x.moved ? { moved: true } : {}) }); return m;
+    set('app', 'main', { settings: x.settings, lastUpdate: x.lastUpdate, best: x.best || null, owner: S.meta.owner, ...(x.moved ? { moved: true } : {}), ...(x.blocks?.length ? { blocks: x.blocks } : {}), ...(x.seen && Object.keys(x.seen).length ? { seen: x.seen } : {}) }); return m;
   }
   function unflat(m) {
     const S = M.blank(), x = M.ext(S), by = (a, b) => a.id < b.id ? -1 : 1; S.workstreams = [];
@@ -31,7 +32,7 @@
       const v = JSON.parse(s), c = k.split('/')[0];
       if (c === 'projects') { const { glide = {}, ...w } = v; S.workstreams.push(w); if (glide.customer) x.customers[w.id] = glide.customer; if (glide.landing) x.landings[w.id] = glide.landing; if (glide.criteria) x.criteria[w.id] = glide.criteria; }
       else if (c === 'tasks') { const { snooze, repeat, ...a } = v; S.actions.push(a); if (snooze) x.snooze[a.id] = snooze; if (repeat != null) x.repeat[a.id] = repeat; }
-      else if (c === 'meetings') x.meetings.push(v); else { Object.assign(x, { settings: v.settings || {}, lastUpdate: v.lastUpdate || null, best: v.best || null, moved: !!v.moved }); S.meta.owner = v.owner || 'Me'; }
+      else if (c === 'meetings') x.meetings.push(v); else { Object.assign(x, { settings: v.settings || {}, lastUpdate: v.lastUpdate || null, best: v.best || null, moved: !!v.moved, blocks: v.blocks || [], seen: v.seen || {} }); S.meta.owner = v.owner || 'Me'; }
     }
     S.workstreams.sort(by); S.actions.sort(by); return M.settle(M.normalise(S));
   }
@@ -86,6 +87,7 @@
   async function connect() {
     let ns = null; try { ns = await window.claude?.use?.('db'); } catch {} if (!ns) return; db = ns; remote = null; let given = st.given; const fresh = new Set(), parts = {}; say('loading');
     const slow = setTimeout(() => { if (fresh.size < COL.length) say('waiting'); }, 1e4);
+    try { db.collection('inbox').onSnapshot(q => { st.inbox = q.docs.map(d => ({ id: d.id, ...d.data() })); st.changed('links'); }, () => { }); } catch { }      // what a morning routine left for you to say yes or no to
     for (const c of COL) db.collection(c).onSnapshot(q => {
       if (q.metadata.fromCache && !fresh.has(c)) return; if (q.metadata.hasPendingWrites) return; fresh.add(c);
       parts[c] = new Map(q.docs.map(d => [c + '/' + d.id, stable(d.data())])); if (fresh.size < COL.length) return; clearTimeout(slow);

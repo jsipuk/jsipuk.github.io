@@ -26,7 +26,7 @@
     return normalise({ meta: { schema_version: '0.2', today, week_start: today }, workstreams: [], actions: [] }, today);
   }
   const tidySettings = q => { const d = C.SETTINGS, s = { ...d, ...(q && typeof q === 'object' ? q : {}) }, time = k => /^([01]\d|2[0-3]):[0-5]\d$/.test(s[k]) ? s[k] : d[k], num = (k, a, b) => Number.isFinite(+s[k]) ? Math.min(b, Math.max(a, +s[k])) : d[k], days = (Array.isArray(s.days) ? s.days : d.days).map(Number).filter(n => n >= 0 && n < 7);
-    const o = { ...s, start: time('start'), end: time('end'), lunch: time('lunch'), lunchMins: num('lunchMins', 0, 180), focus: num('focus', 10, 100), days: days.length ? [...new Set(days)] : d.days, off: (Array.isArray(s.off) ? s.off : []).filter(C.isDay), signoff: String(s.signoff ?? '').slice(0, 40), sound: s.sound !== false, holidays: s.holidays !== false }; if (o.end <= o.start) { o.start = d.start; o.end = d.end; } return o; };
+    const o = { ...s, start: time('start'), end: time('end'), lunch: time('lunch'), lunchMins: num('lunchMins', 0, 180), focus: num('focus', 10, 100), days: days.length ? [...new Set(days)] : d.days, off: (Array.isArray(s.off) ? s.off : []).filter(C.isDay), signoff: String(s.signoff ?? '').slice(0, 40), ...(s.boss ? { boss: String(s.boss).slice(0, 120) } : {}), ...(s.me ? { me: String(s.me).slice(0, 80) } : {}), ...(s.links && typeof s.links === 'object' ? { links: Object.fromEntries(Object.entries(s.links).filter(([, v]) => v === false || typeof v === 'string')) } : {}), sound: s.sound !== false, holidays: s.holidays !== false }; if (o.end <= o.start) { o.start = d.start; o.end = d.end; } return o; };
   function normalise(raw, today = C.today()) {
     const S = JSON.parse(JSON.stringify(raw || {})), m = S.meta = S.meta || {};
     m.schema_version = m.schema_version || '0.2'; m.today = today; m.generated = m.generated || isoTime(C.now()); m.owner = m.owner || 'Me'; m.written_by = m.written_by || 'glidepath';
@@ -34,12 +34,14 @@
     const x = m.glidepath = m.glidepath || {}; x.v = 1;
     for (const k of ['customers', 'landings', 'criteria', 'snooze', 'repeat']) x[k] = x[k] && typeof x[k] === 'object' ? x[k] : {}; for (const k in x.customers) x.customers[k] = String(x.customers[k] ?? '').slice(0, 60);
     x.meetings = (Array.isArray(x.meetings) ? x.meetings : []).filter(e => e && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.start)).map(e => ({ ...e, id: String(e.id ?? 'E-' + stamp()), title: String(e.title || 'Meeting').slice(0, 160), start: e.start.slice(0, 16), mins: Math.min(1440, Math.max(5, +e.mins || 30)) })); x.settings = tidySettings(x.settings); x.lastUpdate = C.isDay(x.lastUpdate) ? x.lastUpdate : null; x.best = +x.best || null;
+    x.blocks = (Array.isArray(x.blocks) ? x.blocks : []).filter(b => b && b.id && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(b.start)).map(b => ({ id: String(b.id), start: b.start, end: String(b.end || b.start), ws: String(b.ws || 'TASKS'), what: (Array.isArray(b.what) ? b.what : []).map(String) })); x.seen = x.seen && typeof x.seen === 'object' && !Array.isArray(x.seen) ? Object.fromEntries(Object.entries(x.seen).filter(([, d]) => C.isDay(d))) : {};
+    for (const e of x.meetings) { if (e.link && !/^https:\/\/[^\s"'<>]+$/.test(e.link)) delete e.link; if (e.page && !/^https:\/\/[^\s"'<>]+$/.test(e.page)) delete e.page; if (e.with) e.with = (Array.isArray(e.with) ? e.with : []).filter(p => p && p.email).map(p => ({ name: String(p.name || ''), email: String(p.email) })); }
     for (const k in x.landings) { const l = x.landings[k]; if (!l || typeof l !== 'object') delete x.landings[k]; else Object.assign(l, { at: /^\d{4}-\d\d-\d\d/.test(l.at) ? l.at : today + 'T12:00', line: String(l.line || ''), things: +l.things || 0, days: +l.days || null, mins: +l.mins || 0 }); } for (const k in x.repeat) if (!(x.repeat[k] === 'd' || x.repeat[k] >= 0 && x.repeat[k] < 7)) delete x.repeat[k];
     S.workstreams = S.workstreams.filter(w => w && typeof w === 'object' && w.id); for (const w of S.workstreams) {
       w.id = String(w.id); w.short = String(w.short || w.name || w.id).slice(0, 18); w.name = String(w.name || w.short); w.name = w.name || w.short; w.type = TYPES[w.type] ? w.type : 'account'; w.status = w.status || 'active'; w.owner = w.owner || m.owner; w.health = w.health || 'green';
       for (const k of ['people', 'success_criteria', 'milestones', 'raid', 'waiting_on', 'decisions', 'log']) w[k] = (Array.isArray(w[k]) ? w[k] : []).map(v => k === 'success_criteria' ? String(v?.text ?? v ?? '') : v && typeof v === 'object' ? v : typeof v === 'string' ? { name: v, text: v } : null).filter(Boolean);
       for (const k of ['start', 'deadline']) w[k] = C.isDay(w[k]) ? w[k] : null; w.deadline_label = w.deadline_label || null; w.next_action_id = w.next_action_id || null; w.exit_criteria = w.exit_criteria || null;
-      w.milestones = w.milestones.filter(e => C.isDay(e?.date)).map(e => ({ ...e, name: String(e.name || 'Date') })); w.waiting_on = w.waiting_on.filter(e => C.isDay(e?.asked)).map(e => ({ ...e, who: String(e.who || 'Someone'), what: String(e.what || 'a reply'), due: C.isDay(e.due) ? e.due : null, last_chased: C.isDay(e.last_chased) ? e.last_chased : null }));
+      w.milestones = w.milestones.filter(e => C.isDay(e?.date)).map(e => ({ ...e, name: String(e.name || 'Date') })); w.waiting_on = w.waiting_on.filter(e => C.isDay(e?.asked)).map(e => ({ ...e, who: String(e.who || 'Someone'), what: String(e.what || 'a reply'), due: C.isDay(e.due) ? e.due : null, last_chased: C.isDay(e.last_chased) ? e.last_chased : null, ...(C.isDay(e.hold) ? { hold: e.hold } : {}) }));
     }
     if (!byId(S, 'TASKS')) S.workstreams.push(workstream({ id: 'TASKS', short: 'Loose tasks', name: 'Loose tasks', type: 'task', owner: m.owner }));
     S.actions = S.actions.filter(a => a && typeof a === 'object' && a.id).map(a => action({ ...a, workstream: byId(S, a.workstream) ? a.workstream : 'TASKS' }, today)); return S;
@@ -69,7 +71,7 @@
   function freeUntil(S, at, d) { let s = iso(at), n = 0, g = 0; while (s <= d && g++ < 400) { n += freeOn(S, s, s === iso(at) ? C.minsOf(at) : 0); s = add(s, 1); } return n * settings(S).focus / 100; }
 
   /* ---------- where every project is on its way in ---------- */
-  const silent = (w, t) => diff(w.last_chased && w.last_chased > w.asked ? w.last_chased : w.asked, t);
+  const silent = (w, t) => Math.max(0, diff([w.asked, w.last_chased, w.hold].filter(Boolean).sort().at(-1), t));      // hold: the day they're back
   function forecast(S, at = C.now()) {
     const t = iso(at), items = live(S).map(w => {
       const acts = open(S, w.id), days = w.deadline ? diff(t, w.deadline) : null, work = acts.reduce((n, a) => n + cost(a), 0);

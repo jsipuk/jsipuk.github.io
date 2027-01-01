@@ -207,7 +207,7 @@
     return { kind, items, columns, skipped };
   }
   /* An .xlsx is a zip of XML. Read the index at the end, unpack what's needed, and pick the cells out. */
-  async function xlsx(buf) {
+  async function xlsx(buf, word) {
     const u = new Uint8Array(buf), v = new DataView(u.buffer, u.byteOffset, u.byteLength), bad = 'That file is damaged, so save it again as .xlsx or .csv and try once more.', files = new Map(), dec = new TextDecoder(); if (u[0] === 0xD0 && u[1] === 0xCF) oops('That’s an older or password-protected Excel file, so save it as a normal .xlsx or .csv and try again.');
     if (u.length < 22 || u[0] !== 0x50 || u[1] !== 0x4B) oops('That isn’t a spreadsheet I can read, so save it as .xlsx or .csv and try again.'); let e = u.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) oops(bad);
     const get = async name => {
@@ -218,6 +218,7 @@
     const all = (s, t) => [...s.matchAll(new RegExp(`<(?:\\w+:)?${t}(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${t}>)`, 'g'))].map(m => [m[1], m[2] || '']), text = s => un(all(s, 't').map(x => x[1]).join(''));
     try {
       for (let p = v.getUint32(e + 16, true), n = v.getUint16(e + 10, true); n-- > 0 && v.getUint32(p, true) === 0x02014b50;) { const nl = v.getUint16(p + 28, true); files.set(dec.decode(u.subarray(p + 46, p + 46 + nl)), p); p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+      if (word) return all((await get('word/document.xml')).replace(/<w:(?:br|cr)(?:\s[^>]*)?\/>/g, '<w:t>\n</w:t>').replace(/<w:tab\/>/g, '<w:t>   </w:t>'), 'p').map(x => text(x[1])).join('\n');      // a Word file: just its words, a line for each paragraph
       const rels = new Map(all(await get('xl/_rels/workbook.xml.rels'), 'Relationship').map(([a]) => [attr(a, 'Id'), attr(a, 'Target')])), shared = all((await get('xl/sharedStrings.xml')).replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''), 'si').map(x => text(x[1]));
       for (const [a] of all(await get('xl/workbook.xml'), 'sheet')) {
         const to = rels.get(attr(a, 'id')) || '', rows = all(await get(to[0] === '/' ? to.slice(1) : 'xl/' + to), 'row').map(([, r]) => {
@@ -274,6 +275,8 @@
 
   /* ---------- a file or a paste, whatever it turns out to be ---------- */
   const some = r => r.items.length ? r : oops(`I couldn’t find any ${r.kind === 'notes' ? 'tasks' : r.kind} in that.`), asNotes = (s, S, at) => some({ kind: 'notes', items: lines(s, S, at) }), asTable = (s, S, at) => some(fromRows(table(s), S, at));
+  /* A transcript gives up its next steps. Anything else with words in is read as notes. */
+  function asTalk(s, S, at) { const R = GP.reader, T = R.turns(s), me = GP.links?.me() || ''; if (T.length < 3 || new Set(T.map(t => t.who)).size < 2) return readText(s, S, at); const r = R.talk(T, { me, S, at }); return r.found.length ? { kind: 'notes', items: lines(R.lines(r.found.filter(f => f.kind !== 'agreed')), S, at), note: `From a conversation between ${r.people.slice(0, 5).join(', ')}. To be sure what’s yours, open the meeting and use the transcript there.` } : oops('That’s a transcript, but I couldn’t hear any clear next steps in it.'); }
   function asState(s) { let j; try { j = JSON.parse(s.replace(/^\s*```\w*|```\s*$/g, '')); } catch { oops('That looks like a backup with part of it missing, so export it again and use the whole file.'); } return Array.isArray(j?.workstreams) && Array.isArray(j.actions) ? { kind: 'state', state: j } : oops('That isn’t a Glidepath or Command Deck backup, so I’ve left everything as it was.'); }
   function asMeetings(s, S, at) { const from = iso(at), to = plus(from, 90), items = ics(s, { from, to }).map(({ notes, ...e }) => item({ type: 'meeting', ...e, workstream: match(S, e.title), due: e.start.slice(0, 10), time: e.start.slice(11), detail: notes })); return items.length ? { kind: 'meetings', items, note: `Meetings from today to ${C.day(to)}.` } : oops('That calendar has no meetings in the next three months.'); }
   function readText(text, S, at = new Date()) {
@@ -283,10 +286,10 @@
   async function read(file, S, at = new Date()) {
     const ext = lc((String(file.name).match(/\.(\w+)$/) || [])[1]); let s = typeof file.text === 'string' ? file.text : null; if (file.size > 2e7) oops('That file is over 20 MB, so cut it down and try again.');
     if (s == null) {
-      const u = new Uint8Array(file.buffer || await file.arrayBuffer()), zip = u[0] === 0x50 && u[1] === 0x4B; if (/^(?:pdf|docx?|pptx?|msg|zip|png|jpe?g|gif|heic)$/.test(ext)) oops('I can only read .xlsx, .csv, .ics, .json, .md and .txt files, so copy the words out of that one and paste them in.'); if (zip || /^xls/.test(ext)) return some(fromRows(await xlsx(u), S, at));
+      const u = new Uint8Array(file.buffer || await file.arrayBuffer()), zip = u[0] === 0x50 && u[1] === 0x4B; if (ext === 'docx' && zip) return asTalk(await xlsx(u, true), S, at); if (/^(?:pdf|docx?|pptx?|msg|zip|png|jpe?g|gif|heic)$/.test(ext)) oops('I can only read .xlsx, .csv, .ics, .docx, .vtt, .json, .md and .txt files, so copy the words out of that one and paste them in.'); if (zip || /^xls/.test(ext)) return some(fromRows(await xlsx(u), S, at));
       try { s = new TextDecoder(u[0] === 0xFF ? 'utf-16le' : 'utf-8', { fatal: true }).decode(u); } catch { s = new TextDecoder('windows-1252').decode(u); }       // Excel still saves the old way
     }
-    const as = { json: asState, ics: asMeetings, csv: asTable, tsv: asTable, md: asNotes }[ext]; return as && s.trim() ? as(s, S, at) : readText(s, S, at);
+    if (/^(?:vtt|srt)$/.test(ext)) return asTalk(s, S, at); const as = { json: asState, ics: asMeetings, csv: asTable, tsv: asTable, md: asNotes }[ext]; return as && s.trim() ? as(s, S, at) : readText(s, S, at);
   }
 
   /* ---------- putting it in ---------- */
@@ -355,5 +358,6 @@
       'Say by or due before a date, m or h for how long, and # with a customer’s name or a project id. Only list new things, with no bullets and no notes.'].join('\n');
   }
 
-  GP.io = { daysOff, daysText, quick, lines, table, fromRows, ics, xlsx, read, readText, add, toCsv, toIcs, toJson, brief, tag, match };
+  const wordsIn = async file => { const u = new Uint8Array(await file.arrayBuffer()); return u[0] === 0x50 && u[1] === 0x4B ? xlsx(u, true) : new TextDecoder(u[0] === 0xFF ? 'utf-16le' : 'utf-8').decode(u); };
+  GP.io = { wordsIn, daysOff, daysText, quick, lines, table, fromRows, ics, xlsx, read, readText, add, toCsv, toIcs, toJson, brief, tag, match };
 })(globalThis.GP ??= {});
