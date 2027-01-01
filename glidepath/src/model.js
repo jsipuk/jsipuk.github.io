@@ -25,21 +25,23 @@
   function blank(today = C.today()) {
     return normalise({ meta: { schema_version: '0.2', today, week_start: today }, workstreams: [], actions: [] }, today);
   }
+  const tidySettings = q => { const d = C.SETTINGS, s = { ...d, ...(q && typeof q === 'object' ? q : {}) }, time = k => /^([01]\d|2[0-3]):[0-5]\d$/.test(s[k]) ? s[k] : d[k], num = (k, a, b) => Number.isFinite(+s[k]) ? Math.min(b, Math.max(a, +s[k])) : d[k], days = (Array.isArray(s.days) ? s.days : d.days).map(Number).filter(n => n >= 0 && n < 7);
+    const o = { ...s, start: time('start'), end: time('end'), lunch: time('lunch'), lunchMins: num('lunchMins', 0, 180), focus: num('focus', 10, 100), days: days.length ? [...new Set(days)] : d.days, off: (Array.isArray(s.off) ? s.off : []).filter(C.isDay), signoff: String(s.signoff ?? '').slice(0, 40), sound: s.sound !== false, holidays: s.holidays !== false }; if (o.end <= o.start) { o.start = d.start; o.end = d.end; } return o; };
   function normalise(raw, today = C.today()) {
     const S = JSON.parse(JSON.stringify(raw || {})), m = S.meta = S.meta || {};
     m.schema_version = m.schema_version || '0.2'; m.today = today; m.generated = m.generated || isoTime(C.now()); m.owner = m.owner || 'Me'; m.written_by = m.written_by || 'glidepath';
     m.week_start = C.isDay(m.week_start) ? m.week_start : today; S.workstreams = Array.isArray(S.workstreams) ? S.workstreams : []; S.actions = Array.isArray(S.actions) ? S.actions : []; S.momentum = S.momentum || { streak_days: 0, days_since_slip: 0 };
     const x = m.glidepath = m.glidepath || {}; x.v = 1;
-    for (const k of ['customers', 'landings', 'criteria', 'snooze']) x[k] = x[k] || {};
-    x.meetings = (x.meetings || []).filter(e => e && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.start)); x.settings = { ...C.SETTINGS, ...x.settings }; x.lastUpdate = x.lastUpdate || null;
-    for (const w of S.workstreams) {
-      w.short = (w.short || w.name || w.id).slice(0, 18); w.name = w.name || w.short; w.type = TYPES[w.type] ? w.type : 'account'; w.status = w.status || 'active'; w.owner = w.owner || m.owner; w.health = w.health || 'green';
+    for (const k of ['customers', 'landings', 'criteria', 'snooze', 'repeat']) x[k] = x[k] && typeof x[k] === 'object' ? x[k] : {}; for (const k in x.customers) x.customers[k] = String(x.customers[k] ?? '').slice(0, 60);
+    x.meetings = (Array.isArray(x.meetings) ? x.meetings : []).filter(e => e && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(e.start)).map(e => ({ ...e, id: String(e.id ?? 'E-' + stamp()), title: String(e.title || 'Meeting').slice(0, 160), start: e.start.slice(0, 16), mins: Math.min(1440, Math.max(5, +e.mins || 30)) })); x.settings = tidySettings(x.settings); x.lastUpdate = x.lastUpdate || null;
+    S.workstreams = S.workstreams.filter(w => w && typeof w === 'object' && w.id); for (const w of S.workstreams) {
+      w.id = String(w.id); w.short = String(w.short || w.name || w.id).slice(0, 18); w.name = String(w.name || w.short); w.name = w.name || w.short; w.type = TYPES[w.type] ? w.type : 'account'; w.status = w.status || 'active'; w.owner = w.owner || m.owner; w.health = w.health || 'green';
       for (const k of ['people', 'success_criteria', 'milestones', 'raid', 'waiting_on', 'decisions', 'log']) w[k] = Array.isArray(w[k]) ? w[k] : [];
       for (const k of ['start', 'deadline']) w[k] = C.isDay(w[k]) ? w[k] : null; w.deadline_label = w.deadline_label || null; w.next_action_id = w.next_action_id || null; w.exit_criteria = w.exit_criteria || null;
-      w.milestones = w.milestones.filter(e => C.isDay(e.date)); w.waiting_on = w.waiting_on.filter(e => C.isDay(e.asked));
+      w.milestones = w.milestones.filter(e => C.isDay(e?.date)).map(e => ({ ...e, name: String(e.name || 'Date') })); w.waiting_on = w.waiting_on.filter(e => C.isDay(e?.asked)).map(e => ({ ...e, who: String(e.who || 'Someone'), what: String(e.what || 'a reply') }));
     }
     if (!byId(S, 'TASKS')) S.workstreams.push(workstream({ id: 'TASKS', short: 'Loose tasks', name: 'Loose tasks', type: 'task', owner: m.owner }));
-    S.actions = S.actions.map(a => action({ ...a, workstream: byId(S, a.workstream) ? a.workstream : 'TASKS' }, today)); return S;
+    S.actions = S.actions.filter(a => a && typeof a === 'object' && a.id).map(a => action({ ...a, workstream: byId(S, a.workstream) ? a.workstream : 'TASKS' }, today)); return S;
   }
   const workstream = o => ({ id: '', short: '', name: '', type: 'account', status: 'active', health: 'green', health_reason: '', start: null, deadline: null, deadline_label: null, owner: 'Me', summary: '', next_action_id: null, people: [], success_criteria: [], exit_criteria: null, milestones: [], raid: [], waiting_on: [], decisions: [], log: [], ...o });
   const EFFORT = [2, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120, 180], WARM = [0, 5, 10, 15, 20, 30], near = (list, n) => list.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a);
@@ -47,8 +49,10 @@
     const k = ['do', ...CHIEF].includes(o.kind) ? o.kind : 'do', quick = k !== 'do';
     return { id: o.id, workstream: o.workstream || 'TASKS', title: String(o.title || 'Untitled').slice(0, 120), detail: o.detail || '', kind: k, effort_mins: near(EFFORT, +o.effort_mins || (quick ? 5 : 30)), warmup_mins: near(WARM, o.warmup_mins == null ? 0 : +o.warmup_mins), energy: o.energy === 'low' || o.energy === 'high' ? o.energy : quick || (+o.effort_mins || 30) <= 15 ? 'low' : 'high', context: ['desk', 'call', 'mobile', 'anywhere'].includes(o.context) ? o.context : quick ? 'anywhere' : 'desk', blocks: o.blocks || null, due: C.isDay(o.due) ? o.due : null, status: ['open', 'done', 'dropped'].includes(o.status) ? o.status : 'open', rollovers: +o.rollovers || 0, created: C.isDay(o.created) ? o.created : today, completed: o.status === 'done' ? (C.isDay(o.completed) ? o.completed : today) : null, actual_mins: o.actual_mins ?? null, weekend_ok: !!o.weekend_ok, seeded: !!o.seeded };
   }
-  const nextId = (S, p) => { const ids = p === 'A' ? S.actions.map(a => a.id) : S.workstreams.flatMap(w => [...w.milestones, ...w.raid, ...w.waiting_on, ...w.decisions].map(x => x.id)).concat(ext(S).meetings.map(x => x.id)); let n = 100; for (const i of ids) { const m = String(i).match(new RegExp('^' + p + '-(\\d+)$')); if (m) n = Math.max(n, +m[1]); } return `${p}-${n + 1}`; };
-  const wsId = (S, type, name) => { const base = (type === 'account' ? 'ACC' : type.toUpperCase()) + '-' + (name.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ')[0] || 'NEW').slice(0, 10); let n = 1; while (byId(S, base + '-' + C.pad(n))) n++; return base + '-' + C.pad(n); };
+  /* Ids are made from the time, so two devices working apart never pick the same one. The made-up week just counts. */
+  let last = 0; const stamp = () => last = Math.max(last + 1, Math.floor((C.now().getTime() - 17672256e5) / 1000) * 1000 + Math.floor(Math.random() * 1000));
+  const nextId = (S, p) => { if (!ext(S).sample) return `${p}-${stamp()}`; let n = 100; for (const i of p === 'A' ? S.actions.map(a => a.id) : S.workstreams.flatMap(w => [...w.milestones, ...w.raid, ...w.waiting_on, ...w.decisions].map(x => x.id)).concat(ext(S).meetings.map(x => x.id))) { const m = String(i).match(new RegExp('^' + p + '-(\\d+)$')); if (m) n = Math.max(n, +m[1]); } return `${p}-${n + 1}`; };
+  const wsId = (S, type, name) => { const base = (type === 'account' ? 'ACC' : type.toUpperCase()) + '-' + (name.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ')[0] || 'NEW').slice(0, 10); if (!ext(S).sample) return `${base}-${stamp().toString(36).toUpperCase()}`; let n = 1; while (byId(S, base + '-' + C.pad(n))) n++; return base + '-' + C.pad(n); };
 
   /* ---------- time you really have ---------- */
   const meetings = (S, d) => ext(S).meetings.filter(e => !e.skipped && (!d || e.start.slice(0, 10) === d)).sort((a, b) => a.start < b.start ? -1 : 1);
@@ -162,12 +166,12 @@
   /* ---------- follow-ups, graded the way the chase library does it ---------- */
   function grade(w, t) { const n = silent(w, t); return n >= 10 || (n >= 8 && w.blocks) ? 'escalate' : n >= 7 ? 'firm' : 'nudge'; }
   function chase(S, ws, w, g, channel, t = C.today()) {
-    const sd = s => `${+s.slice(8, 10)} ${C.M[+s.slice(5, 7) - 1]}`, ahead = ws.milestones.filter(m => m.date >= t && m.status !== 'done'), next = ahead.find(m => w.blocks && w.blocks.toLowerCase().includes(m.name.split(':')[0].toLowerCase())) || ahead[0], by = w.due && w.due >= t ? w.due : next ? add(next.date, -1) <= t ? next.date : add(next.date, -1) : nextWork(t, settings(S), 2);
-    const who = first(w.who), what = w.what, asked = sd(w.asked), need = day(by), why = w.blocks || (next ? next.name : ws.name), sign = settings(S).signoff ? `Thanks,\n${settings(S).signoff}` : 'Thanks', cap = what[0].toUpperCase() + what.slice(1);
+    const sd = s => `${+s.slice(8, 10)} ${C.M[+s.slice(5, 7) - 1]}`, ahead = ws.milestones.filter(m => m.date >= t && m.status !== 'done'), hit = ahead.find(m => w.blocks && w.blocks.toLowerCase().includes(m.name.split(':')[0].toLowerCase())) || (w.blocks ? null : ahead[0]), next = hit || ahead[0], by = w.due && w.due >= t ? w.due : next ? add(next.date, -1) <= t ? next.date : add(next.date, -1) : nextWork(t, settings(S), 2);
+    const who = first(w.who), what = w.what, asked = sd(w.asked), need = day(by), why = w.blocks || (next ? next.name.split(':')[0] : ws.name), on = hit ? `, due ${day(hit.date)}` : '', sign = settings(S).signoff ? `Thanks,\n${settings(S).signoff}` : 'Thanks', cap = what[0].toUpperCase() + what.slice(1);
     const T = {
       nudge: [`${who}, quick one: any movement on ${what}? I asked on ${asked}. Needed by ${need} for ${why}. If a partial is easier, that works.`, `${cap}: by ${need}?`, `Following up on ${what} from ${asked}. I need it by ${need} so it can go into ${why}. A partial, or a pointer to the right person, is fine if the full thing isn't ready.`],
       firm: [`${who}, ${what} is now on the critical path. I need it by ${need} or ${why} slips. Can you confirm today whether that's possible, and if not, what you can give me by then?`, `${cap}: needed by ${need}`, `${cap} (asked ${asked}) is now holding up ${why}. I need it by ${need}. Could you confirm today whether that's achievable? If it isn't, tell me what is, and I'll plan around it.`],
-      escalate: [`${who}, flagging that ${what} is blocking ${why}, which is due ${need}. First asked ${asked}. If it can't land by ${need} I need to know today so I can plan without it.`, `${why} at risk: ${what}`, `${cap}, first requested ${asked}, is now the only thing holding up ${why}, due ${need}. If there's a reason it can't be done, I'd rather know today.`]
+      escalate: [`${who}, flagging that ${what} is blocking ${why}${on}. First asked ${asked}. If it can't land by ${need} I need to know today so I can plan without it.`, `${why} at risk: ${what}`, `${cap}, first requested ${asked}, is now the only thing holding up ${why}${on}. I need it by ${need}. If there's a reason it can't be done, I'd rather know today.`]
     }[g];
     return channel === 'email' ? { subject: T[1], text: `Hi ${who},\n\n${T[2]}\n\n${sign}` } : { text: T[0] };
   }
@@ -184,7 +188,7 @@
       const p = pink || red; A('Map every question to an answer and flag the gaps', 90, 20, add(p, -1), { blocks: 'the first draft' }); A('Write the win theme for the executive summary', 25, 10, add(p, -1)); A('Give every mandatory requirement an owner and evidence', 45, 15, add(red, -3)); A('Draft the clarification questions', 60, 15, nextWork(today, set, 2)); A('Book the review meetings', 10, 0, nextWork(today, set, 2));
       w.raid.push({ id: '', type: 'dependency', text: 'Legal review of customer terms before Gold', impact: 'H', likelihood: null, owner: 'TBC', mitigation: 'Name someone this week', status: 'watch' });
     } else if (type === 'pov') {
-      M(w.start, 'Kick-off', null, w.start <= today ? 'done' : 'due');
+      M(w.start, 'Kick-off', null, w.start < today ? 'done' : 'due');
       if (deadline && N > 6) { const mid = back(add(w.start, Math.round(diff(w.start, deadline) / 2))); if (mid > today) { M(mid, 'Midpoint review'); A('Pull the first results for the midpoint review', 25, 10, add(mid, -2)); } M(back(add(deadline, -4)), 'Success criteria scored'); }
       A('Agree the success criteria in writing with the sponsor', 10, 5, nextWork(today, set, 2), { blocks: 'the whole POV' }); A('Book the midpoint review', 10, 0, nextWork(today, set, 2)); A('Write the exit report', 60, 15, deadline && back(add(deadline, -1)));
       w.raid.push({ id: '', type: 'risk', text: 'Sponsor goes quiet before results land', impact: 'H', likelihood: 'M', owner: S.meta.owner, mitigation: 'Weekly check-in', status: 'watch' });
@@ -195,32 +199,52 @@
   }
 
   /* ---------- what a manager reads ---------- */
+  const letters = n => (n > 25 ? letters((n / 26 | 0) - 1) : '') + String.fromCharCode(65 + n % 26);
   function report(S, { from, to = C.today(), at = C.now(), names = true } = {}) {
     const fc = forecast(S, at), inside = s => s && s >= from && s <= to, label = { green: 'On track', amber: 'Watch', red: 'Needs help' }, landed = S.workstreams.filter(w => w.status === 'done' && ext(S).landings[w.id] && inside(ext(S).landings[w.id].at.slice(0, 10)));
-    const nm = w => names ? (ext(S).customers[w.id] ? `${ext(S).customers[w.id]}: ${w.name}` : w.name) : `${TYPES[w.type]} ${String.fromCharCode(65 + S.workstreams.filter(x => x.type === w.type).indexOf(w))}`;
-    const moved = w => { const a = S.actions.filter(x => x.workstream === w.id && x.status === 'done' && inside(x.completed)).sort((p, q) => q.effort_mins - p.effort_mins), m = w.milestones.filter(x => x.status === 'done' && inside(x.date)).map(x => x.name.split(':')[0] + ' done'), d = w.decisions.filter(x => inside(x.date)).map(x => 'Decided: ' + x.text); return [...m, ...d, ...a.map(x => x.title)]; };
+    const nm = w => names ? (ext(S).customers[w.id] ? `${ext(S).customers[w.id]}: ${w.name}` : w.name) : `${TYPES[w.type]} ${letters(S.workstreams.filter(x => x.type === w.type).indexOf(w))}`;
+    const moved = w => { const a = S.actions.filter(x => x.workstream === w.id && x.status === 'done' && inside(x.completed)).sort((p, q) => q.effort_mins - p.effort_mins), m = w.milestones.filter(x => x.status === 'done' && inside(x.done_on || x.date)).map(x => x.name.split(':')[0] + ' done'), d = w.decisions.filter(x => inside(x.date)).map(x => 'Decided: ' + x.text); return [...m, ...d, ...a.map(x => x.title)]; };
     const items = fc.filter(f => f.w.type !== 'task').map(f => { const ms = f.w.milestones.filter(m => m.status !== 'done' && m.date >= to)[0], mv = moved(f.w); return { id: f.w.id, name: nm(f.w), type: TYPES[f.w.type], health: f.health, status: label[f.health], why: f.why, due: f.w.deadline, moved: mv.slice(0, 3), more: Math.max(0, mv.length - 3), next: ms ? `${ms.name.split(':')[0]}, ${day(ms.date)}` : f.acts[0] ? f.acts[0].title : 'Nothing booked', done: f.done, all: f.all }; }).sort((a, b) => 'rag'.indexOf(a.health[0]) - 'rag'.indexOf(b.health[0]));
     const asks = []; for (const f of fc) { const q = f.waits[0]; if (q && silent(q, to) >= 8) asks.push(`Help getting ${q.what} from ${names ? q.who : 'a colleague'}. Asked ${rel(q.asked, to)}${q.blocks ? `; it's holding up ${q.blocks}` : ''}.`); if (f.ratio > 1) asks.push(`${names ? f.w.short : nm(f.w)} has ${mins(f.over)} more work than time before ${day(f.w.deadline)}. I need to move a date, drop something or borrow a person.`); }
     const n = { red: 0, amber: 0, green: 0 }; items.forEach(i => n[i.health]++); const closed = S.actions.filter(a => a.status === 'done' && inside(a.completed)).length, bits = []; if (n.green) bits.push(`${n.green} on track`); if (n.amber) bits.push(`${n.amber} to watch`); if (n.red) bits.push(`${n.red} needing help`);
     const out = { from, to, headline: `${count(items.length, 'project')} in progress: ${bits.join(', ') || 'none yet'}.`, second: `${count(closed, 'task')} closed${landed.length ? ` and ${landed.map(w => nm(w)).join(', ')} finished` : ''} since ${day(from)}.`, asks: asks.slice(0, 4), items, landed: landed.map(w => ({ name: nm(w), line: ext(S).landings[w.id].line, result: ext(S).landings[w.id].result })), closed }; return names ? out : hide(S, out, nm);
   }
 
-  /* Names turn up inside task titles too, so go through every line and swap each one we know. */
+  /* Names turn up inside task titles too, so go through every line and swap each one we know: the whole name, and any run of its
+     words that has something telling in it ("The Crown Estate" also goes when it's written "Crown"). */
+  const DULL = /^(a|an|the|and|of|for|in|on|at|to|bank|banking|city|county|north|south|east|west|northern|southern|eastern|western|central|royal|national|british|united|first|global|international|group|health|healthcare|new|data|cloud|digital|network|networks|security|water|energy|power|homes|home|housing|foods|food|rail|trust|council|borough|district|estate|estates|university|college|school|schools|hospital|care|services|service|solutions|systems|technology|technologies|media|retail|insurance|finance|financial|capital|partners|partnership|association|society|limited|ltd|plc|llp|inc|uk|nhs|st|saint|team|support|legal|sales|compliance|procurement|hr|it|bid|board|manager|lead|head|director|office|desk|admin|operations|ops|engineering|product|marketing|point|park|street|house|hall)$/i;
   function hide(S, out, nm) {
-    const swap = [], dull = /^(the|bank|city|north|south|east|west|royal|national|british|united|first|global|council|group|health|new|data|cloud|network|security)$/i, put = (s, to) => { s = String(s || '').trim(); if (s.length > 1) swap.push([s, to]); };
-    for (const w of S.workstreams) { if (w.type === 'task') continue; for (const c of [ext(S).customers[w.id], w.short]) if (c) { put(c, nm(w)); const f = c.split(/[\s,/-]+/)[0]; if (f.length > 2 && !dull.test(f)) put(f, nm(w)); } for (const who of [...w.people.map(p => p.name), ...w.waiting_on.map(q => q.who)]) { put(who, 'someone'); put(String(who).replace(/\s*\(.*/, ''), 'someone'); put(first(who), 'someone'); } }
-    swap.sort((a, b) => b[0].length - a[0].length); const to = new Map(swap.map(([a, b]) => [a.toLowerCase(), b]).reverse()); if (!to.size) return out;
-    const re = new RegExp('(?<![\\p{L}\\d])(' + [...to.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![\\p{L}\\d])', 'giu'), fix = s => { s = s.replace(re, m => to.get(m.toLowerCase()) || m); return s && s[0].toUpperCase() + s.slice(1); };
-    const walk = v => typeof v === 'string' ? fix(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ['id', 'from', 'to', 'due', 'health', 'result'].includes(k) ? x : walk(x)])) : v; return walk(out);
+    const to = new Map(), set = (s, v) => { s = s.toLowerCase(); if (s.length > 1 && !to.has(s)) to.set(s, v); }, words = s => String(s || '').normalize('NFC').replace(/[’‘]/g, "'").split(/[^\p{L}\p{N}'&.]+/u).map(t => t.replace(/^['.&]+|['.]+$/g, '').replace(/'s$/i, '')).filter(Boolean);
+    const runs = (s, v, min) => { const q = words(s); for (let n = q.length; n > 0; n--) for (let i = 0; i + n <= q.length; i++) { const part = q.slice(i, i + n); if (part.some(t => t.length >= min && !DULL.test(t) && !/^\d+$/.test(t))) set(part.join(' '), v); } };
+    for (const w of S.workstreams) if (w.type !== 'task') for (const c of [ext(S).customers[w.id], w.short]) if (c) { set(words(c).join(' '), nm(w)); runs(c, nm(w), 3); }
+    for (const w of S.workstreams) for (const who of [...w.people.map(p => p.name), ...w.waiting_on.map(q => q.who), ...w.raid.map(q => q.owner), ...w.decisions.map(q => q.by)]) if (who && !/^(me|i|tbc|someone|a colleague)$/i.test(who)) runs(String(who).replace(/\(.*/, ''), 'someone', 2);
+    const re = to.size && new RegExp("(?<![\\p{L}\\p{N}])(" + [...to.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]").replace(/ /g, "(?:['’]s)?[\\s,.-]+")).join('|') + ")(?![\\p{L}\\p{N}])", 'giu');
+    const key = m => words(m).join(' ').toLowerCase(), fix = s => { s = s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, 'someone'); if (re) s = s.replace(re, m => { const v = to.get(key(m)); return !v || v === 'someone' && m[0] === m[0].toLowerCase() && m[0] !== m[0].toUpperCase() ? m : v; }); s = s.replace(/someone(?:,? (?:and )?someone)+/gi, 'someone').replace(/someone\s*\([^)]*\)/gi, 'someone'); return s && s[0].toUpperCase() + s.slice(1); };
+    const walk = v => typeof v === 'string' ? fix(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ['id', 'from', 'to', 'due', 'health', 'status', 'type', 'result'].includes(k) ? x : walk(x)])) : v; return walk(out);
   }
 
   /* ---------- changes ---------- */
   const settle = S => { const t = C.today(), fc = forecast(S); for (const f of fc) { f.w.health = f.health; f.w.health_reason = f.why; const o = f.acts[0] && rank(S, C.now(), 0, { any: true, fc }).find(x => x.a.workstream === f.w.id); f.w.next_action_id = o ? o.a.id : f.acts[0] ? f.acts[0].id : null; } for (const w of S.workstreams) if (w.status === 'done') w.next_action_id = null; Object.assign(S.meta, { today: t, generated: isoTime(C.now()), written_by: 'glidepath' }); S.momentum.streak_days = streak(S, t); return S; };
-  const finish = (S, id, actual) => { const a = S.actions.find(x => x.id === id); if (!a) return; a.status = 'done'; a.completed = C.today(); if (actual) a.actual_mins = Math.max(1, Math.round(actual)); delete ext(S).snooze[id]; return a; };
+  /* A repeat is a weekday (0 to 6), or 'd' for every working day. Finishing one puts the next one up. */
+  const nextOn = (e, d, set) => e === 'd' ? (workday(d, set) ? d : nextWork(d, set)) : add(d, (e - C.dow(d) + 7) % 7);
+  const finish = (S, id, actual) => { const a = S.actions.find(x => x.id === id); if (!a || a.status === 'done') return a; const e = ext(S).repeat[id], t = C.today(); if (e != null) { delete ext(S).repeat[id]; const n = { ...a, id: nextId(S, 'A'), created: t, rollovers: 0, due: nextOn(e, add(a.due && a.due > t ? a.due : t, 1), settings(S)) }; S.actions.push(n); ext(S).repeat[n.id] = e; } a.status = 'done'; a.completed = C.today(); if (actual) a.actual_mins = Math.max(1, Math.round(Math.min(actual, Math.max(cost(a) * 2, cost(a) + 60)))); delete ext(S).snooze[id]; return a; };   // a timer left running all night isn't work
   function land(S, id, { line = '', result = 'landed' } = {}) {
-    const w = byId(S, id), t = C.today(), done = S.actions.filter(a => a.workstream === id && a.status === 'done'); for (const a of open(S, id)) a.status = 'dropped';
-    const r = { at: isoTime(C.now()), line, result, things: done.length, days: w.start ? Math.max(1, diff(w.start, t)) : null, mins: done.reduce((n, a) => n + (a.actual_mins || cost(a)), 0) };
+    const w = byId(S, id), t = C.today(), done = S.actions.filter(a => a.workstream === id && a.status === 'done'); const shut = { tasks: open(S, id).map(a => a.id), waits: w.waiting_on }; for (const a of open(S, id)) a.status = 'dropped';
+    const r = { shut, at: isoTime(C.now()), line, result, things: done.length, days: w.start ? Math.max(1, diff(w.start, t)) : null, mins: done.reduce((n, a) => n + (a.actual_mins || cost(a)), 0) };
     w.status = 'done'; w.waiting_on = []; w.next_action_id = null; for (const m of w.milestones) if ((m.status === 'due' || m.status === 'at_risk') && m.date <= t) m.status = 'done'; w.log.push({ date: t, text: (result === 'landed' ? 'Landed. ' : 'Diverted. ') + line }); ext(S).landings[id] = r; return r;
+  }
+  /* Changed your mind: back in the air with everything it had when it came down. */
+  function reopen(S, id) { const w = byId(S, id), l = ext(S).landings[id]; w.status = 'active'; for (const a of S.actions) if (l?.shut?.tasks.includes(a.id) && a.status === 'dropped') a.status = 'open'; if (l?.shut) w.waiting_on = [...l.shut.waits, ...w.waiting_on]; delete ext(S).landings[id]; }
+  /* Add what's new from another copy. What's already here stays as it is, and two different things with one number both live. */
+  function absorb(S, I) {
+    const x = ext(S), y = ext(I), n = { projects: 0, tasks: 0, followups: 0, meetings: 0 }, to = new Map(), low = s => String(s || '').trim().toLowerCase(), cust = (X, w) => low(ext(X).customers[w.id] || w.short);
+    for (const w of I.workstreams) {
+      const here = S.workstreams.find(q => q.id === w.id && (q.type === 'task' || cust(S, q) === cust(I, w))) || S.workstreams.find(q => q.type === w.type && q.type !== 'task' && low(q.name) === low(w.name) && cust(S, q) === cust(I, w));
+      if (here) { to.set(w.id, here.id); for (const [k, by] of [['milestones', 'name'], ['waiting_on', 'what'], ['raid', 'text'], ['decisions', 'text'], ['people', 'name'], ['log', 'text']]) for (const v of w[k]) if (!here[k].some(q => low(q[by]) === low(v[by]) && (k !== 'waiting_on' || low(q.who) === low(v.who)))) { here[k].push({ ...v, ...(v.id ? { id: nextId(S, String(v.id).split('-')[0]) } : {}) }); if (k === 'waiting_on') n.followups++; } for (const c of w.success_criteria) if (!here.success_criteria.includes(c)) here.success_criteria.push(c); continue; }
+      const id = byId(S, w.id) ? wsId(S, w.type, y.customers[w.id] || w.name) : w.id; to.set(w.id, id); S.workstreams.push({ ...w, id }); n.projects++; n.followups += w.waiting_on.length; for (const k of ['customers', 'landings', 'criteria']) if (y[k][w.id]) x[k][id] = y[k][w.id];
+    }
+    const sig = a => a.workstream + low(a.title), has = new Set(S.actions.map(sig)); for (const a of I.actions) { const q = { ...a, workstream: to.get(a.workstream) || 'TASKS' }; if (has.has(sig(q))) continue; has.add(sig(q)); if (S.actions.some(t => t.id === a.id)) q.id = nextId(S, 'A'); S.actions.push(q); if (a.status === 'open') n.tasks++; if (y.snooze[a.id]) x.snooze[q.id] = y.snooze[a.id]; }
+    const at = e => e.start + low(e.title), met = new Set(x.meetings.map(at)); for (const e of y.meetings) { if (met.has(at(e))) continue; met.add(at(e)); x.meetings.push({ ...e, id: x.meetings.some(q => q.id === e.id) ? nextId(S, 'E') : e.id, workstream: to.get(e.workstream) || null }); n.meetings++; } return n;
   }
   /* The words laid along the runway approach: everything you did, oldest first. */
   function trail(S, id, max = 18) {
@@ -235,5 +259,5 @@
     return out;
   }
 
-  GP.model = { TYPES, ext, settings, open, byId, live, cost, customer, blank, normalise, workstream, action, nextId, wsId, meetings, span, gaps, freeOn, freeUntil, silent, first, forecast, rank, next, plan, overdue, streak, grade, chase, waiting, seed, report, settle, finish, land, trail, problems };
+  GP.model = { TYPES, ext, settings, open, byId, live, cost, customer, blank, normalise, workstream, action, stamp, nextId, wsId, meetings, span, gaps, freeOn, freeUntil, silent, first, forecast, rank, next, plan, overdue, streak, grade, chase, waiting, seed, report, settle, nextOn, finish, land, reopen, absorb, trail, problems };
 })(globalThis.GP ??= {});

@@ -17,7 +17,7 @@
   const add = (s, n) => { const d = parse(s.slice(0, 10)); d.setDate(d.getDate() + n); return iso(d); };
   const dow = s => parse(s.slice(0, 10)).getDay();
   const hm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + (m || 0); };    // '09:30' -> 570
-  const clockOf = n => pad(Math.floor(n / 60)) + ':' + pad(Math.round(n % 60));
+  const clockOf = n => { n = Math.round(n); return pad(Math.floor(n / 60)) + ':' + pad(n % 60); };
   const minsOf = d => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 
   /* England and Wales bank holidays, worked out for any year, with weekend substitutes. */
@@ -40,7 +40,7 @@
   const workdaysTo = (a, b, set) => { if (b < a) return -workdaysTo(b, a, set); let n = 0, g = 0; while (a < b && g++ < 1500) { a = add(a, 1); if (workday(a, set)) n++; } return n; };
 
   /* Words for people. */
-  const day = s => `${D[dow(s)]} ${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]}`;
+  const day = s => `${D[dow(s)]} ${+s.slice(8, 10)} ${M[+s.slice(5, 7) - 1]}${Math.abs(diff(today(), s)) > 300 ? ' ' + s.slice(0, 4) : ''}`;      // far enough off to need its year
   const longDay = s => `${LONGD[dow(s)]} ${+s.slice(8, 10)} ${LONGM[+s.slice(5, 7) - 1]}`;
   const rel = (s, t = today()) => { const n = diff(t, s); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n < 0 ? `${-n} days ago` : n < 7 ? LONGD[dow(s)] : day(s); };
   const mins = n => { n = Math.round(n); if (n < 60) return `${n} min`; const h = n / 60 | 0, m = n % 60; return m ? `${h} h ${m}` : `${h} h`; };

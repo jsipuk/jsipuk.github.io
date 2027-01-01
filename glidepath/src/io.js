@@ -32,10 +32,11 @@
   const L = 'a-z0-9\u00C0-\u024F', MON = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?', WD = 'mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
   const EOD = 'eod|cob|end of (?:the )?day|close of play', TH = '(?:st|nd|rd|th)', DAYS = `(?:(${WD}),?\\s+(?:the\\s+)?)?`, NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], num = s => +s || Math.max(1, NUM.indexOf(lc(s)));
   const mon = s => 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(lc(s).slice(0, 3)) / 3 + 1, wd = s => 'sunmontuewedthufrisat'.indexOf(lc(s).slice(0, 3)) / 3, monday = t => plus(t, -((dow(t) + 6) % 7)), eom = (y, m) => iso(new Date(y, m, 0));
-  /* No year given: the next time that day comes round. */
-  const dm = (d, m, y, t) => { for (let k = 0; k < 5; k++) { const s = `${y ? (y.length === 2 ? '20' + y : y) : +t.slice(0, 4) + k}-${pad(+m)}-${pad(+d)}`; if (isDay(s) && (y || s >= t)) return s; } };
+  /* No year given: the next time that day comes round, unless it was only just here (typing 3 Jan on the 4th means yesterday). */
+  const dm = (d, m, y, t) => { for (let k = 0; k < 5; k++) { const s = `${y ? (y.length === 2 ? '20' + y : y) : +t.slice(0, 4) + k}-${pad(+m)}-${pad(+d)}`; if (isDay(s) && (y || s >= plus(t, -14))) return s; } };
   const DATES = [
     [`today|tonight|this (?:morning|afternoon|evening)|${EOD}`, (g, t) => t], ['tomorrow|tmrw|tmr', (g, t) => plus(t, 1)], ['next week', (g, t) => plus(monday(t), 7)],
+    [`a\\s+week\\s+(?:on|from|this)\\s+(${WD})|(${WD})\\s+week(?!\\s*\\d)`, ([a, b], t) => plus(t, (wd(a || b) - dow(t) + 7) % 7 + 7)],
     [`(next\\s+)?(${WD})(\\s+next week)?`, ([nx, w, nw], t) => nx || nw ? plus(monday(t), 7 + (wd(w) + 6) % 7) : plus(t, (wd(w) - dow(t) + 7) % 7)],
     ['(\\d{4})-(\\d{1,2})-(\\d{1,2})', ([y, m, d], t) => dm(d, m, y, t)],
     ['(\\d{1,2})([/.-])(\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?', ([d, sep, m, y], t) => (y || sep === '/') && d + m !== '247' ? dm(d, m, y, t) : null],
@@ -54,6 +55,17 @@
     }
     return best;
   }
+
+  /* "15-19 Feb", "24 Dec to 2 Jan", "1, 2 and 5 March": every day off in a list, and whatever couldn't be read. */
+  function daysOff(text, t = C.today()) {
+    const days = new Set(), lost = [], M1 = new RegExp(`\\b(?:${MON})\\b`, 'i'), get = (p, mon) => { const q = M1.test(p) || !/^\D*\d{1,2}(?:st|nd|rd|th)?\s*$/i.test(p) || !mon ? p : `${p} ${mon}`; return findDay(q, t, C.SETTINGS)?.d; };
+    for (const line of String(text || '').split(/\n|;/)) { const parts = line.split(/,|\band\b|&/i).map(squash).filter(Boolean); parts.forEach((p, i) => {
+      const mon = parts.slice(i).map(x => x.match(M1)?.[0]).find(Boolean), iso2 = /\d{4}-\d/.test(p), [a, b] = iso2 ? p.split(/\s+(?:to|until|till|[-–—])\s+/i) : p.split(/\s*(?:[-–—]|\bto\b|\buntil\b|\btill\b)\s*/i), x = get(a, (b && b.match(M1)?.[0]) || mon); let y = b && get(b, mon || a.match(M1)?.[0]); if (!x || b && !y) { lost.push(p); return; }
+      if (y && y < x) y = `${+y.slice(0, 4) + 1}${y.slice(4)}`; for (let d = x, g = 0; d <= (y || x) && g < 60; d = plus(d, 1), g++) days.add(d); }); }
+    return { days: [...days].sort(), lost };
+  }
+  /* ...and back again, with runs of days folded up. */
+  const daysText = list => { const out = []; for (const d of list) { const r = out.at(-1); if (r && plus(r[1], 1) === d) r[1] = d; else out.push([d, d]); } return out.map(([a, b]) => a === b ? C.day(a) : `${C.day(a)} to ${C.day(b)}`).join('\n'); };
 
   /* ---------- times and durations ---------- */
   const NOT = `(?<![${L}.,:/£$€+-])`, BY = '(?:(by|before|until|till|at|from|@|for|around|about)\\s*)?', HM = '(\\d{1,2})(?:[:.](\\d{2}))?\\s*([ap]m)', RANGE = new RegExp(`${NOT}(?:(from|between|at|@)\\s*)?${HM}?\\s*(-|–|to|and|until|till)\\s*${HM}?(?![${L}%]|[-/.:,]\\d)`, 'gi');
@@ -108,18 +120,22 @@
 
   /* ---------- one line, typed in a hurry ---------- */
   const MEET = /\b(?:call|meeting|meet|mtg|sync|review|demo|workshop|catch[\s-]?up|1:1|121|one[\s-]to[\s-]one|stand[\s-]?up|kick[\s-]?off|interview|webinar|briefing|session|training|lunch|coffee|dentist|doctor|appointment|presentation|playback|walkthrough|check-in|chat|talk|speak|present|qbr)\b|\bwith\s+\S/i, BOOK = /^(?:book|schedule|arrange|set up|organise)\s+(?:(?:an?|the)\s+)?/i;
+  const REPEAT = new RegExp(`(?<![${L}])(?:on\\s+)?(?:(?:every|each|weekly on)\\s+(?:(${WD})s?|(?:week|working )?day)|daily)(?![${L}-])`, 'i');
   const ends = s => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/\s+([,;:!?]|\.(?=\s|$))/g, '$1').replace(/\s+/g, ' ').replace(/^(?:[\s,;:–—-]|\.\s)+|[\s,;:.!?–—-]+$/g, '');
   const loose = /(?:\s|^)(?:by|due|before|until|at|from|for|to|and|the|an?|of|&)$|^(?:on|to|and)\s/i;                 // joining words left behind when a date comes out
-  const quick = (text, S, at = new Date()) => one(text, S, at);
+  const nextOn = M.nextOn, quick = (text, S, at = new Date()) => one(text, S, at);
   function one(text, S, at, notes) {
     const full = squash(text), t = iso(at), it = item(); let s = full.slice(0, 1000).replace(OWN, ''), cutAny = false, m;
     const cut = (i, n, put = ' ') => { s = squash(s.slice(0, i) + put + s.slice(i + n)).replace(OWN, ''); cutAny = true; }, tidy = x => { let y = ends(x), z; while (cutAny && (z = ends(y.replace(loose, ''))) !== y) y = z; return y; };
     for (m of s.matchAll(/(?<!\S)[#@]([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu)) { const id = byTag(S, m[1]); if (id) { it.workstream = id; cut(m.index, m[0].length); break; } }
     if ((m = s.match(/(?<!\S)(?:#(low|easy)|(low)[ -]energy|#(?:high|deep)|high[ -]energy|deep work)(?!\S)/i))) { it.energy = m[1] || m[2] ? 'low' : 'high'; cut(m.index, m[0].length); }
     if (!it.workstream && (m = s.match(/^([^:]{2,40}?)(?::|\s[-–])\s+(\S.*)$/u))) { const w = found(S, m[1]); if (w && words(m[1]).every(x => GENERIC.has(x) || [...names(S, w), ...words(w.name)].includes(x))) { it.workstream = w.id; s = m[2].replace(OWN, ''); } }      // "Marlowe: send the deck"
-    const day = findDay(s, t, S ? M.settings(S) : C.SETTINGS); if (day) cut(day.i, day.n, day.hard && /^\s+(?:\d{1,2}(?:[:.]\d{2}|\s*[ap]m\b)|noon|midday)/i.test(s.slice(day.i + day.n)) ? ' by ' : ' ');
+    if ((m = s.match(REPEAT))) { it.every = m[1] ? wd(m[1]) : 'd'; cut(m.index, m[0].length); }
+    if (NEW.test(s) || FOR.test(s)) { const b = s.match(/\b(?:start(?:s|ing)?|kick(?:s|ing)?[\s-]?off|begin(?:s|ning)?)\s+(?:on\s+|from\s+)?(?=\S)/i), from = b && b.index + b[0].length, d = b && findDay(s.slice(from).split(/[,;]|\b(?:ends?|ending|due|by|until|till|to|and)\b/i)[0], t, C.SETTINGS); if (d && d.i < 2) { it.begin = d.d; cut(b.index, b[0].length + d.i + d.n); } }
+    const day = it.every == null && findDay(s, t, S ? M.settings(S) : C.SETTINGS); if (day) cut(day.i, day.n, day.hard && /^\s+(?:\d{1,2}(?:[:.]\d{2}|\s*[ap]m\b)|noon|midday)/i.test(s.slice(day.i + day.n)) ? ' by ' : ' ');
     let tm; if ((m = s.match(/\bin (\d{1,3}|half an|an?) ?(?:m|mins?|minutes?|(h|hrs?|hours?))\b/i))) { const d = new Date(at.getTime() + (/^h/i.test(m[1]) ? .5 : num(m[1])) * (m[2] ? 36e5 : 6e4)); cut(m.index, m[0].length); s += ` at ${isoTime(d).slice(11)}`; }      // "call Jo in 20 mins"
     const len = findLength(s); if (len) { cut(len.i, len.n); it.mins = len.mins; } tm = findTime(s); const bare = tidy(tm ? s.slice(0, tm.i) + ' ' + s.slice(tm.i + tm.n) : s); it.due = day ? day.d : tm ? t : null; if (tm) it.time = C.clockOf(tm.at);
+    if (it.every != null) it.due = nextOn(it.every, tm && tm.at > C.minsOf(at) || !tm ? t : plus(t, 1), S ? M.settings(S) : C.SETTINGS);
     const done = o => {
       Object.assign(it, o); it.title = cap(it.title) || cap(ends(full)) || full || 'Untitled'; if (it.type !== 'project') it.workstream = it.workstream || match(S, s) || byPerson(S, it.who);
       if (it.title.length > 120) { const x = it.title.slice(0, 117), k = x.lastIndexOf(' '); it.title = (k > 60 ? x.slice(0, k) : x).replace(/[\uD800-\uDBFF]$/, '') + '…'; it.detail = full; } return it;      // nothing typed is ever lost
@@ -133,7 +149,7 @@
     for (const re of notes ? [TO_DO, COLON] : [TO_DO]) if ((m = bare.match(re)) && (m[2] === ':' || VERBS.has(lc(m[3]))) && (mine(S, m[1]) || person(m[1]))) return mine(S, m[1]) ? job(s.slice(s.indexOf(m[2].trim(), m[1].length) + m[2].trim().length)) : owe(m[1], noun(((m[3] || '') + m[4]).replace(/^to\s+/i, '')));
     /* A meeting, or a job with a time on it. "Book a call with Jo Tue 2pm" has already said when the call is. */
     const verb = lc(bare.match(/^\p{L}+/u)?.[0]), booked = BOOK.test(bare) && MEET.test(bare), doing = VERBS.has(verb) && !booked && !/^(?:call|talk|speak|join|present)$/.test(verb) && !/^review(?:$|\s+(?:call|meeting|session)\b|.*\bwith\s)/i.test(bare);
-    if (tm && (tm.mins || !tm.hard && !day?.hard && !doing && MEET.test(bare))) { it.mins = tm.mins || it.mins || 30; if (!day && tm.at + it.mins <= C.minsOf(at)) it.due = plus(t, 1); return done({ type: 'meeting', title: booked ? bare.replace(BOOK, '') : bare }); }      // "call at 9" typed at ten means tomorrow
+    if (tm && (tm.mins || !tm.hard && !day?.hard && !doing && MEET.test(bare))) { it.mins = tm.mins || it.mins || 30; if (!day && it.every == null && tm.at + it.mins <= C.minsOf(at)) it.due = plus(t, 1); return done({ type: 'meeting', title: booked ? bare.replace(BOOK, '') : bare }); }      // "call at 9" typed at ten means tomorrow
     return job(s);
   }
 
@@ -250,7 +266,7 @@
       for (const w of e.rule && !e.was ? repeats(e.s.w, e.rule, lo, hi) : [e.s.w]) {
         const x = { ...e.s, w }, at = moment(x), day = { day: true, w: Math.floor(w / DAY) * DAY }, start = isoTime(new Date(at)), d = start.slice(0, 10), title = (e.title || 'Untitled meeting').slice(0, 200);
         if (d < from || d > to || until && (until.z ? at > until.w : w > until.w + (until.day ? DAY - 1 : 0)) || [x, day].some(y => ex.has(key('', y)) || !e.was && gone.has(key(e.uid, y)))) continue;
-        out.set(start + title, { title, start, mins: mins > 0 ? mins : 30, notes: [!/teams meeting/i.test(e.where) && e.where, e.notes].filter(Boolean).join('\n').slice(0, 600), uid: e.uid || '' });
+        out.set(start + title, { title, start, mins: mins > 0 ? mins : 30, notes: [!/teams meeting/i.test(e.where) && e.where, e.notes].filter(Boolean).join('\n').slice(0, 600), uid: e.uid ? e.uid + (e.was ? '@' + moment(e.was) : e.rule ? '@' + at : '') : '' });
       }
     }
     return [...out.values()].sort((a, b) => a.start < b.start ? -1 : 1);
@@ -275,18 +291,19 @@
 
   /* ---------- putting it in ---------- */
   function add(S, items, { workstream = null } = {}) {
-    const t = C.today(), n = { actions: 0, followups: 0, meetings: 0, projects: 0, duplicates: 0 }, same = (...a) => a.map(x => words(x).join(' ') || lc(x)).join('|'), book = M.ext(S).meetings, ids = p => { let k = +M.nextId(S, p).split('-')[1]; return () => `${p}-${k++}`; };
+    const t = C.today(), n = { actions: 0, followups: 0, meetings: 0, projects: 0, duplicates: 0, moved: 0 }, same = (...a) => a.map(x => words(x).join(' ') || lc(x)).join('|'), book = M.ext(S).meetings, ids = p => M.ext(S).sample ? (k => () => `${p}-${k++}`)(+M.nextId(S, p).split('-')[1]) : () => M.nextId(S, p);
     for (const i of items) if (i.type === 'project') {
       const type = i.ptype || 'account', name = i.title || LABEL[type]; if (M.live(S).some(w => w.type === type && same(w.name, M.ext(S).customers[w.id]) === same(name, i.customer))) { n.duplicates++; continue; }
-      const w = M.seed(S, { type, name, customer: i.customer, deadline: i.due, start: i.due && i.due < t ? i.due : t }, t); if (i.detail) w.summary = i.detail.slice(0, 400); n.projects++;
+      const w = M.seed(S, { type, name, customer: i.customer, deadline: i.due, start: i.begin || (i.due && i.due < t ? i.due : t) }, t); if (i.detail) w.summary = i.detail.slice(0, 400); n.projects++;
     }
     if (!M.byId(S, 'TASKS')) S.workstreams.push(M.workstream({ id: 'TASKS', short: 'Loose tasks', name: 'Loose tasks', type: 'task' })); const A = ids('A'), W = ids('W'), E = ids('E'), seen = new Set([...book.map(e => e.start.slice(0, 16) + lc(e.title)), ...S.workstreams.flatMap(w => w.waiting_on.map(q => same(w.id, q.who, q.what))), ...S.actions.filter(a => a.status !== 'dropped').flatMap(a => [same(a.workstream, a.title) + a.status, same(a.workstream, a.title) + 'done'])]);
     for (const i of items) {
       const w = M.byId(S, i.workstream) || M.byId(S, workstream) || M.byId(S, 'TASKS'), who = i.who || 'Someone', what = i.what || 'a reply', start = i.start || `${i.due || t}T${i.time || '09:00'}`, done = i.status === 'done'; if (i.type === 'project') continue;
-      const k = i.type === 'meeting' ? start + lc(i.title) : i.type === 'followup' ? same(w.id, who, what) : same(w.id, i.title.slice(0, 120)) + (done ? 'done' : 'open'); if (seen.has(k)) { n.duplicates++; continue; } seen.add(k); n[i.type + 's']++;
+      const old = i.uid && book.find(e => e.uid === i.uid); if (old) { if (old.start === start && old.title === i.title && old.mins === (i.mins || 30)) n.duplicates++; else { Object.assign(old, { start, title: i.title, mins: i.mins || 30, done: start.slice(0, 10) < t }); n.moved++; } continue; }       // the calendar moved it, so move it here
+      const k = i.type === 'meeting' ? start + lc(i.title) : i.type === 'followup' ? same(w.id, who, what) : same(w.id, i.title.slice(0, 120)) + (done ? 'done' : 'open'); if (seen.has(k)) { n.duplicates++; if (i.uid) { const e = book.find(e => e.start + lc(e.title) === k); if (e) e.uid = i.uid; } continue; } seen.add(k); n[i.type + 's']++;
       if (i.type === 'followup') w.waiting_on.push({ id: W(), who, what, asked: t, due: i.due || null, channel: 'email', blocks: null, chase_ready: false, last_chased: null });
-      else if (i.type === 'meeting') book.push({ id: E(), title: i.title, start, mins: i.mins || 30, workstream: w.id === 'TASKS' ? null : w.id, notes: i.detail || i.notes || '', done: start.slice(0, 10) < t });
-      else { const at = done && ([i.completed, i.due].find(d => d && d <= t) || t); S.actions.push(M.action({ ...i, id: A(), workstream: w.id, effort_mins: i.effort_mins || i.mins, completed: at, created: at || t }, t)); }
+      else if (i.type === 'meeting') for (let d = start.slice(0, 10), g = i.every == null ? 1 : i.every === 'd' ? 20 : 12; g > 0; g--, d = g && nextOn(i.every, plus(d, 1), M.settings(S))) book.push({ id: E(), title: i.title, start: d + start.slice(10), mins: i.mins || 30, workstream: w.id === 'TASKS' ? null : w.id, notes: i.detail || i.notes || '', done: d < t, ...(i.uid ? { uid: i.uid } : {}) });
+      else { const at = done && ([i.completed, i.due].find(d => d && d <= t) || t); S.actions.push(M.action({ ...i, id: A(), workstream: w.id, effort_mins: i.effort_mins || i.mins, completed: at, created: at || t }, t)); if (i.every != null) M.ext(S).repeat[S.actions.at(-1).id] = i.every; }
     }
     return n;
   }
@@ -321,7 +338,7 @@
       let end = false; for (const m of o.milestones) if (m.status === 'deadline' && o.deadline) { if (end) m.status = 'due'; else m.date = o.deadline; end = true; } for (const q of o.waiting_on) { if (q.asked > t) q.asked = t; if (q.last_chased < q.asked) q.last_chased = null; }
       const a = N.actions.find(y => y.id === ac.get(w.next_action_id)); o.next_action_id = a && a.status === 'open' && a.workstream === o.id ? a.id : null; return o;
     });
-    const re = (o, ids) => Object.fromEntries(Object.entries(o).map(([k, v]) => [ids.get(k) || k, v])); for (const k of ['customers', 'landings', 'criteria']) x[k] = re(x[k], ws); x.snooze = re(x.snooze, ac); for (const e of x.meetings) e.workstream = ws.get(e.workstream) || null;
+    const re = (o, ids) => Object.fromEntries(Object.entries(o).map(([k, v]) => [ids.get(k) || k, v])); for (const k of ['customers', 'landings', 'criteria']) x[k] = re(x[k], ws); x.snooze = re(x.snooze, ac); x.repeat = re(x.repeat, ac); for (const e of x.meetings) e.workstream = ws.get(e.workstream) || null;
     Object.assign(meta, fit(meta, { schema_version: 's', generated: 's', owner: 's', written_by: 's', note: 's' })); if (meta.next_free_slot_mins != null) meta.next_free_slot_mins = FIT.i(meta.next_free_slot_mins); if (meta.working_pattern) meta.working_pattern = fit(meta.working_pattern, { protected_blocks: 's', deadline_day: 's', weekend_ok: 'b' });
     return JSON.stringify({ meta, workstreams: N.workstreams, actions: N.actions, momentum: fit(N.momentum, { streak_days: 'i', days_since_slip: 'i', last_slip: 'n', biggest_unblock: 'n' }) }, null, 2).replace(/(["\d]?)\s*\u2014\s*(?=(["\d]?))/g, (all, a, b) => a + (a === '"' || b === '"' || a && b ? '-' : ', '));
   }
@@ -338,5 +355,5 @@
       'Say by or due before a date, m or h for how long, and # with a customer’s name or a project id. Only list new things, with no bullets and no notes.'].join('\n');
   }
 
-  GP.io = { quick, lines, table, fromRows, ics, xlsx, read, readText, add, toCsv, toIcs, toJson, brief, tag, match };
+  GP.io = { daysOff, daysText, quick, lines, table, fromRows, ics, xlsx, read, readText, add, toCsv, toIcs, toJson, brief, tag, match };
 })(globalThis.GP ??= {});
