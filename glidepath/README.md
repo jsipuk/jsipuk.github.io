@@ -4,7 +4,9 @@ Every project is a plane on its way in. You're the tower, and you land one at a 
 
 A work planner in one HTML file: customers, RFPs, POVs, meetings and follow-ups. The yellow sign shows the one thing to do next; everything else stays out of the way until you look for it. Finish a project and you watch it land.
 
-No libraries, no accounts, and no AI calls while you use it. Everything in this folder is made-up data.
+Turn on Gmail, Calendar, Teams, Slack, Salesforce and the rest, and it spots replies, promises and next steps for you to say yes or no to. Email is only ever drafted.
+
+No libraries. No AI calls while you use it, except one button that says so. Everything in this folder is made-up data, and the connectors in the made-up week are pretend.
 
 ## Change it
 
@@ -14,10 +16,11 @@ TZ=Europe/London node test/model.test.js        # the planning, at awkward dates
 node test/store.test.js                         # two devices, one unreliable database
 TZ=Europe/London node test/io.test.js           # calendars, spreadsheets, pasted notes
 node test/page.test.js [name,name]              # the built page in a real browser (needs Playwright)
+node test/links.test.js [name,name]             # the connectors, pretend and awkward (needs Playwright)
 SCORE=mix.wav node test/film.js                 # films demo.mp4 from the page, about 15 minutes (needs ffmpeg)
 ```
 
-`src/` holds 15 small files and each starts with a comment saying what it does. Start with `model.js`: every decision the page makes is in there.
+`src/` holds 18 small files and each starts with a comment saying what it does. Start with `model.js`: every decision the page makes is in there.
 
 | To change | Edit |
 |---|---|
@@ -25,6 +28,9 @@ SCORE=mix.wav node test/film.js                 # films demo.mp4 from the page, 
 | The tasks a new RFP or POV arrives with | `model.js`: `seed` |
 | The made-up customers | `sample.js` |
 | What the importer understands | `io.js` |
+| A connector it doesn't recognise | `links.js`: `KIND` (their names), `SAME` (what their tools call things) |
+| What counts as a promise, a question or a next step | `reader.js` |
+| What the page asks permission for | `shell.js`: `NEEDS` |
 | Words and screens | `views.js` |
 | Colours and layout | `style.css` |
 | The landing | `landing.js` (camera), `scene.js` (the sky), `audio.js` (the score) |
