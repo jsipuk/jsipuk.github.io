@@ -4,6 +4,11 @@ const lines = [
   {name:'The Local', code:'SY–12', minutes:12, color:'#a6bd9b', desc:'Move one task forward.', task:'Pick one loose end. Work on it until the train pulls in.'},
   {name:'The Long Haul', code:'SY–25', minutes:25, color:'#98b7cc', desc:'Settle into deeper work.', task:'Choose one piece of deep work. Close distractions and stay with it.'}
 ];
+const checkpoints = [
+  ['Open the page, file or tool you need. Put one thing in front of you.', 'Make the smallest usable piece: a sentence, a sketch or a first edit.', 'Leave a one-line note where you’ll pick this up next.'],
+  ['Choose one loose end. Decide what finished would look like.', 'Work that loose end. Park new tasks on a scrap of paper.', 'Check what moved forward. Send it, save it or name the next action.'],
+  ['Define one result for this run. Put distractions out of reach.', 'Stay with the hard part. Leave side ideas for the next train.', 'Review the result and leave your next starting point in plain sight.']
+];
 const key = 'switchyard.dispatch.v1';
 const week = 7*86400000;
 function load(){ try{return JSON.parse(localStorage.getItem(key)) || {}}catch{return {}} }
@@ -41,7 +46,15 @@ function update(){
  $('launch').disabled=state==='running';$('signaltext').textContent={idle:'Signal clear',running:'Freight in transit',arrived:'Freight delivered'}[state];
  $('tracktext').textContent='TRACK 0'+(selected+1);window.Yard?.setRoute(selected);window.Yard?.setState(state);
  document.querySelectorAll('.route').forEach((b,i)=>{b.classList.toggle('selected',i===selected);b.setAttribute('aria-pressed',i===selected);b.disabled=state!=='idle'});}
- $('progress').style.width=(run?Math.max(0,Math.min(100,100*(now-run.start)/(run.end-run.start))):0)+'%';
+ const fraction=run?Math.max(0,Math.min(1,(now-run.start)/(run.end-run.start))):0;
+ $('progress').style.width=(100*fraction)+'%';
+ if(state==='running'){
+   const step=fraction<.15?0:fraction<.85?1:2;
+   const label=['GET READY','DO THE WORK','LEAVE A NEXT STEP'][step];
+   if($('phase').textContent!==label)$('phase').textContent=label;
+   $('instruction').textContent=checkpoints[selected][step];
+ }
+ document.title=state==='running'?remaining(run.end-now)+' · '+line.name+' · Switchyard':state==='arrived'?'Freight delivered · Switchyard':'Switchyard — Focus dispatch';
 }
 function depart(live){const now=Date.now(),ms=duration(selected);data.run={id:String(now),line:selected,start:now,end:live?now+ms-now%ms:now+ms};save();window.YardSound?.play('depart');update()}
 function reset(){delete data.run;save();update()}
