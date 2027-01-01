@@ -1915,15 +1915,15 @@ ${head}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="pre
 
   /* ---------- listening ---------- */
   /* The next thing slides up under your thumb, so a double tap mustn't press that as well. */
-  const ONCE = /^(done|undone|droptask|later|met|skip|replied|dropwait|dropmile|dropcrit|dropperson|closerisk|focusdone|land)$/; let once = -1e9;
+  const ONCE = /^(done|undone|droptask|later|met|skip|replied|dropwait|dropmile|dropcrit|dropperson|closerisk|focusdone|land)$/; let once = -1e9; const soon = () => performance.now() - once < 450;
   function run(act, id, v) {
-    const f = DO[act]; if (!f) return; const t = performance.now(); if (t - once < 450) return; if (ONCE.test(act)) once = t;
+    const f = DO[act]; if (!f) return; if (ONCE.test(act)) { if (soon()) return; once = performance.now(); }
     const a = document.activeElement, row = a?.closest?.('li'), list = row?.parentElement, i = row ? [...list.children].indexOf(row) : -1;
     try { const r = f(id, v); r?.catch?.(oops); } catch (e) { oops(e); } if (list?.isConnected && !a.isConnected) (list.children[Math.min(i, list.children.length - 1)]?.querySelector('button'))?.focus({ preventScroll: true }); home();
   }
   const oops = e => { console.error(e); U.toast('That didn’t work. Nothing was lost.'); };
   function listen() {
-    document.addEventListener('click', e => { const b = e.target.closest('[data-do],[data-tab]:not(html)'); if (!b) { if (e.target === $('#sheet')) U.dirty() ? U.toast('Save that first, or press the cross to leave it.') : U.close(); return; } e.preventDefault(); b.dataset.tab ? b.dataset.tab === 'add' ? run('add') : go(b.dataset.tab) : run(b.dataset.do, b.dataset.id, b.dataset.v); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-do],[data-tab]:not(html)'); if (!b) { if (e.target === $('#sheet')) U.dirty() ? U.toast('Save that first, or press the cross to leave it.') : U.close(); return; } e.preventDefault(); if (soon()) return; b.dataset.tab ? b.dataset.tab === 'add' ? run('add') : go(b.dataset.tab) : run(b.dataset.do, b.dataset.id, b.dataset.v); });
     document.addEventListener('submit', e => { const f = e.target.closest('[data-on]'); e.preventDefault(); if (!f) return; const d = Object.fromEntries(new FormData(f)); try { if (ON[f.dataset.on](d, f.dataset.id) === true) { f.reset(); f.querySelector('input')?.focus(); } } catch (err) { oops(err); } });
     document.addEventListener('input', e => { if (e.target.matches('[data-live]')) { live(); const k = $('#sheet .pane').dataset.k; V.draft[k] = e.target.value; if (!e.target.value.trim()) delete V.draft[k]; st.put('draft', V.draft); } if (e.target.id === 'ahead') { ahead(+e.target.value); clearTimeout(spring); spring = setTimeout(() => { const r = $('#ahead'); if (r) { r.value = 0; ahead(0); } }, 6000); } });
     document.addEventListener('change', e => { const t = e.target, f = t.closest('[data-change="settings"]'); if (t.id === 'file') { files(t.files); t.value = ''; return; } if (t.dataset.set === 'from') { V.from = C.isDay(t.value) ? t.value : null; render(); } if (t.dataset.set === 'names') { V.names = !t.checked; render(); } if (!f || !t.name) return; if (t.name === 'day' && !f.querySelector('[name=day]:checked')) { t.checked = true; U.toast('Keep at least one day.'); return; } const off = t.name === 'off' && GP.io.daysOff(t.value);
