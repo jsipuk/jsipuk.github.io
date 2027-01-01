@@ -151,7 +151,7 @@
     const q = rank(S, at, 0, { any: true, fc }).map(x => ({ ...x, left: cost(x.a), by: [x.a.due, byId(S, x.a.workstream).deadline].filter(Boolean).sort()[0] || '9999' })).sort((p, r) => (p.by <= t ? t : p.by) < (r.by <= t ? t : r.by) ? -1 : (p.by <= t ? t : p.by) > (r.by <= t ? t : r.by) ? 1   : r.s - cost(r.a) * .15 - p.s + cost(p.a) * .15);
     for (let i = 0; i < days; i++) {
       const g = gaps(S, d, d === t ? C.minsOf(at) : 0), free = g.reduce((n, x) => n + x[1] - x[0], 0); let budget = free * set.focus / 100; const blocks = [];
-      for (const [a, b] of g) { let c = a; for (const x of q) { if (x.left <= 0 || b - c < 5 || budget < 5) continue; const room = Math.min(b - c, x.left > 60 ? 60 : x.left); if (x.left > b - c && b - c < 25 || room > budget + 10) continue; blocks.push({ a: x.a, from: c, to: c + room, part: room < x.left || x.left < cost(x.a) }); x.left -= room; budget -= room; c += room; } }
+      const five = n => Math.ceil(n / 5) * 5; for (const [a, b] of g) { let c = five(a); for (const x of q) { if (x.left <= 0 || b - c < 5 || budget < 5) continue; const room = Math.min(Math.floor((b - c) / 5) * 5, x.left > 60 ? 60 : x.left); if (x.left > b - c && b - c < 25 || room > budget + 10) continue; blocks.push({ a: x.a, from: c, to: c + room, part: room < x.left || x.left < cost(x.a) }); x.left -= room; budget -= room; c = five(c + room); } }
       out.push({ d, free, meetings: meetings(S, d), blocks, due: live(S).filter(w => w.deadline === d), milestones: live(S).flatMap(w => w.milestones.filter(m => m.date === d && m.status !== 'done' && m.status !== 'deadline').map(m => ({ m, w }))) }); d = nextWork(d, set);
     }
     return out;

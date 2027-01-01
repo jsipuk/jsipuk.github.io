@@ -9,7 +9,11 @@
   const FIN = { rfp: [.72, .07, .05], pov: [.02, .30, .62], account: [.02, .42, .26], incident: [.9, .35, .02], task: [.35, .35, .38] };
 
   /* Rows of your finished work, and the second each one lights. The score plays a note on every one. */
-  function rows(n) { const step = n > 1 ? Math.min(118, 1240 / (n - 1)) : 100, z = 1480; return { step, z, at: Array.from({ length: n }, (_, k) => 15 + (Z0 - (z - k * step) - 150) / V0) }; }
+  /* Each finished job is lit on the beat (96 a minute, in halves, or quarters for a long list), so the words and the music land together. */
+  function rows(n) {
+    const beat = n > 13 ? .15625 : .3125, want = n > 1 ? Math.min(118, 1240 / (n - 1)) / V0 / beat : 1, near = Math.max(1, Math.round(want)), gap = (near * beat * V0 * (n - 1) > 1390 ? Math.max(1, Math.floor(want)) : near) * beat, first = 15.9375;
+    return { step: gap * V0, z: Z0 - 150 - (first - 15) * V0, at: Array.from({ length: n }, (_, k) => first + k * gap) };
+  }
 
   const west = (alt, moon = [22, 84, .47]) => ({ pal: palette(alt), sunDir: skyDir(Math.max(alt, -4), 263), moonDir: skyDir(moon[0], moon[1]), phase: moon[2] });
   const roll = t => HOLD - 72 * 7.5 * (1 - Math.exp(-(t - TOUCH) / 7.5));
