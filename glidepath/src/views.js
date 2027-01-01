@@ -9,7 +9,7 @@
   const projects = (v, none = 'Loose tasks') => opts([...M.live(S()).filter(w => w.type !== 'task').map(w => [w.id, `${M.ext(S()).customers[w.id] || w.short}: ${w.name}`]), ['TASKS', none]], v || 'TASKS');
   const field = (label, html, cls = '') => `<label class="f ${cls}"><span>${label}</span>${html}</label>`;
   const SHAPE = { green: '●', amber: '▲', red: '■' }, health = (h, why) => `<span class="h ${h}"><i aria-hidden="true">${SHAPE[h]}</i> ${esc(why)}</span>`;
-  const LK = GP.links, R = GP.reader, away = (url, label, cls = 'btn') => LK.safeUrl(url) ? `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>` : '', plainb = s => s.replaceAll('<button', '<button type="button"'), clock = s => s.slice(0, 10) === C.today() ? s.slice(11, 16) : cap(rel(s.slice(0, 10)));
+  const LK = GP.links, R = GP.reader, away = (url, label, cls = 'btn') => LK.safeUrl(url) ? LK.pretending() ? `<button type="button" class="${cls}" data-do="pretend">${label}</button>` : `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>` : '', plainb = s => s.replaceAll('<button', '<button type="button"'), clock = s => s.slice(0, 10) === C.today() ? s.slice(11, 16) : cap(rel(s.slice(0, 10)));
   const joins = e => e.link ? /zoom\.us/.test(e.link) ? 'Join on Zoom' : /meet\.google/.test(e.link) ? 'Join on Meet' : 'Join on Teams' : '';
   const gapOf = f => f.days == null ? '' : f.days < 0 ? `${-f.days} late` : f.days === 0 ? 'Today' : count(f.days, 'day');
 
