@@ -1,0 +1,7 @@
+﻿"Subject","Start Date","Start Time","End Date","End Time","All day event","Reminder on/off","Meeting Organizer","Required Attendees","Categories","Description","Location","Private","Sensitivity","Show time as"
+"Marlowe Bank pricing call","05/01/2027","11:00:00","05/01/2027","11:45:00","False","True","Tom","Aisha; Tom","","Terms first.
+Then who signs, and ""when"".","Teams","False","Normal","2"
+"Tidewell midpoint review","06/01/2027","14:00:00","06/01/2027","15:00:00","False","True","Priya","Priya","","","Room 2","False","Normal","2"
+"Annual leave","08/01/2027","00:00:00","09/01/2027","00:00:00","True","False","","","","","","False","Normal","3"
+"Canceled: Supplier lunch","07/01/2027","12:00:00","07/01/2027","13:00:00","False","False","","","","","","False","Normal","0"
+"One to one","07/01/2027","9:30:00 AM","07/01/2027","10:00:00 AM","False","False","","","","","","False","Normal","2"

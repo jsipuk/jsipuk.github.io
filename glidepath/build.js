@@ -1,0 +1,5 @@
+// node build.js: joins src/ into one page, index.html. Nothing is minified, so the next person can read it.
+const fs = require('fs'), path = require('path'), at = f => path.join(__dirname, f), read = f => fs.readFileSync(at('src/' + f), 'utf8').trim();
+const FILES = ['core', 'model', 'sample', 'io', 'scene', 'landing', 'audio', 'stage', 'store', 'ui', 'report', 'views', 'shell', 'app', 'boot'].filter(f => fs.existsSync(at(`src/${f}.js`)));
+const js = '\n' + FILES.map(f => read(f + '.js')).join('\n\n') + '\n', css = '\n' + read('style.css') + '\n'; if (/<\/script/i.test(js)) throw Error('A </script> inside the scripts would end them early'); globalThis.GP = {}; (0, eval)(read('shell.js'));
+const thumb = fs.existsSync(at('thumb.jpg')) ? '<link rel="artifact-thumbnail" href="thumb.jpg"><meta property="og:image" content="thumb.jpg">\n' : '', out = GP.shell(css, js, '', thumb); fs.writeFileSync(at('index.html'), out); console.log('index.html', Math.round(Buffer.byteLength(out) / 1024), 'KB from', FILES.length, 'files');

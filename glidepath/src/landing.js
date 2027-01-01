@@ -21,7 +21,7 @@
       const pos = [wob(t * .3, 1) * 1.5, y + wob(t * .4, 2) * 1.2 * sh, 0], cam = V.add(pos, [Math.sin(a) * r, h, Math.cos(a) * r]); if (sh) { const q = smooth(11, 12.5, t) * .7; cam[0] += wob(t * 5, 3) * q; cam[1] += wob(t * 6, 4) * q; }
       return { t, cam: { pos: cam, at: V.add(pos, [0, tall ? 4 : 1, mix(0, -16, k)]), fov: tall ? 50 : 40, roll: wob(t * .5, 5) * .012 * sh }, sky: s, cloud: { base: 560, top: 1320, cover: .63, dens: .012, max: 22000, slide: t * 70 }, steps: 44, planes: [{ ...hero, pos, pitch: mix(.015, -.06, into), roll: wob(t * .35, 7) * .03 * sh, fog, fogCol: V.mix(s.pal.hor, s.pal.zen, .3).map(x => x * mix(1, .55, into)) }], tint: [...V.mix([.30, .25, .27], [.05, .06, .11], smooth(12.5, 14.8, t)), smooth(11.6, 13, t) * .96], ground: {}, lamps: { town: 0, runway: 0, approach: 0, taxi: 0 }, calm, bloom: .34, vignette: .32 };
     }
-    const s = west(mix(-5.4, -7.5, smooth(15, 54, t))), cloud = { base: 250, top: 900, cover: .6, dens: .010, max: 9000 }, others = c.others || [];
+    const s = c.sky || west(mix(-5.4, -7.5, smooth(15, 54, t))), cloud = { base: 250, top: 900, cover: .6, dens: .010, max: 9000 }, others = c.others || [];
     const lit = new Float32Array(20); R.at.forEach((a, i) => { lit[i] = t < a ? .11 * smooth(15, 16.5, t) : (.8 + (calm ? .2 : 1.3) * Math.exp(-(t - a) * 2.6)) * smooth(0, .12, t - a); });
     const ground = { rows: lit, count: R.at.length, width: tall ? 76 : 104, z: R.z + R.step * .5, step: R.step, two: tall, wet: .9 }, dots = [];
     R.at.forEach((a, i) => { const z = R.z - i * R.step, e = Math.min(1.6, lit[i]); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) dots.push({ p: [s * (ground.width / 2 + 3 + k * 2.4), 1, z], c: [1.6 * e, 1.4 * e, 1.05 * e], s: 3.4 }); });
