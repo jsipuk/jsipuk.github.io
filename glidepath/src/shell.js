@@ -1,4 +1,4 @@
-/* shell.js: the page around the scripts. build.js uses it to make index.html, and "Move to another Claude" uses it to
+/* shell.js: the page around the scripts. build.js uses it to make index.html, and "Move it to another Claude" uses it to
    make a copy with your data inside, so the two can't drift apart. */
 (GP => {
   GP.NOTE = `
