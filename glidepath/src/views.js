@@ -67,7 +67,7 @@
 
   /* ---------- Week ---------- */
   function diaryLine(at) {
-    if (!LK.can('calendar', 'create_event')) return ''; const d = LK.diary(at), n = d.add.length + d.cut.length; if (V.busy?.diary) return `<p class="quiet">${esc(V.busy.diary)}</p>`;
+    if (!LK.can('calendar', 'create_event')) return ''; const d = LK.diary(at), n = !d.have.length ? d.add.length : d.same ? 0 : d.add.length + d.cut.length; if (V.busy?.diary) return `<p class="quiet">${esc(V.busy.diary)}</p>`;
     return `<div class="tools">${!d.have.length && !d.add.length ? '' : n ? b('diary', d.have.length ? 'Update my calendar' : 'Put it in my calendar') : '<p class="quiet">Your calendar matches this plan.</p>'}${d.have.length ? `${n ? `<p class="quiet">The plan’s moved on since it went in.</p>` : ''}${b('undiary', 'Take it out', { cls: 'link' })}` : ''}</div>`;
   }
   const diary = () => {
