@@ -14,6 +14,7 @@ TZ=Europe/London node test/model.test.js        # the planning, at awkward dates
 node test/store.test.js                         # two devices, one unreliable database
 TZ=Europe/London node test/io.test.js           # calendars, spreadsheets, pasted notes
 node test/page.test.js [name,name]              # the built page in a real browser (needs Playwright)
+SCORE=mix.wav node test/film.js                 # films demo.mp4 from the page, about 15 minutes (needs ffmpeg)
 ```
 
 `src/` holds 15 small files and each starts with a comment saying what it does. Start with `model.js`: every decision the page makes is in there.
