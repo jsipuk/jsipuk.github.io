@@ -232,8 +232,10 @@
   function frame(g,{phase, route, t, progress, calm}) {
     const time=calm?0:t;
     const lift=phase==='running' ? (calm?1:Math.min(1,t/5)) : 0;
+    const flightArc=calm?0:Math.sin(time*.19);
     const drift=phase==='running' ? Math.sin(Math.PI*progress) : 0;
-    const x=368+lift*18+drift*32, y=118-lift*20+Math.sin(time*.75)*1.6;
+    const x=368+lift*(18+flightArc*76)+drift*22+Math.sin(time*.43)*5;
+    const y=118-lift*(23+9*Math.sin(time*.26))+Math.sin(time*.75)*2.8;
     // The windpump sits on the right rim in front of the distant cliffs.
     g.save();g.translate(632,135);g.rotate(time*.34);
     for(let i=0;i<12;i++){

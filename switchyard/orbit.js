@@ -167,19 +167,40 @@
     draw([[-15,-2],[-9,-5],[-3,-6],[-5,-3]],color);
     ctx.fillStyle='#a8dfdc';ctx.fillRect(x+13,y-1,3,1);
   }
+  // Inclined approach circuits keep traffic in the centre of the camera.
+  // Use the tangent for the sprite and its exhaust, including through turns.
+  function flyCircuit(ctx,time,route,wide,escort) {
+    const a = time*(escort ? .45 : wide ? .35 : .28) + (escort?1.3:-.86);
+    const radius = escort?77:wide?135:97;
+    const rise = escort?19:wide?35:23;
+    const cx = escort?365:350+route*5;
+    const cy = escort?95:199+route*4;
+    const bank = escort?-.23:.14;
+    const x = radius*Math.sin(a), y = rise*Math.cos(a)+bank*x;
+    const dx = radius*Math.cos(a), dy = -rise*Math.sin(a)+bank*dx;
+    ctx.save();
+    ctx.translate(round(cx+x),round(cy+y));
+    ctx.rotate(Math.atan2(dy,dx)+.12);
+    const scale=escort ? .56 : .97+.08*Math.cos(a);
+    ctx.scale(scale,scale);
+    const color=escort?'#86d3e2':['#dc8551','#b897d3','#72c7b7'][route];
+    const flame=(escort?4:8)+2*Math.sin(time*5);
+    courier(ctx,0,0,color,flame);
+    ctx.restore();
+  }
   (window.WorldScenes ||= {}).orbit={
     background(ctx){sky(ctx);station(ctx);},
-    frame(ctx,{phase,route,t,progress,calm}){
-      const s=calm?0:t;
-      const flight=phase==='running';
-      const elapsed=flight?(calm?1:Math.min(1,s/6)):0;
-      const landed=phase==='arrived';
-      const x=round(259+route*7+elapsed*(68+36*Math.sin(s*.11+progress*3)));
-      const y=round(190+route*4+elapsed*(34+10*Math.sin(s*.13))+(!calm&&!landed?Math.sin(s*1.2):0));
-      courier(ctx,x,y,['#dc8551','#b897d3','#72c7b7'][route],flight?7+round(2*Math.sin(s*9)):1);
+    frame(ctx,{phase,route,t,calm}){
+      const flight=phase==='running', landed=phase==='arrived';
+      flyCircuit(ctx,calm?0:t,route,false,true);
+      if(landed || (calm&&!flight)){
+        courier(ctx,259+route*7,190+route*4,['#dc8551','#b897d3','#72c7b7'][route],0);
+      }else{
+        flyCircuit(ctx,calm?0:t,route,flight,false);
+      }
       for(let i=0;i<4;i++){
         const [u,v]=project([0,84+i*10,4]);
-        ctx.fillStyle=(landed||calm||Math.floor(s*2)%4===i)?'#9ce6c3':'#5e8d8d';
+        ctx.fillStyle=(landed||calm||Math.floor(t*2)%4===i)?'#9ce6c3':'#5e8d8d';
         ctx.fillRect(u-1,v,3,1);
       }
     }

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const W = 720, H = 288, OX = 376, OY = 150;
-  let canvas, ctx, g, back, front, state = 'idle', calm = false, route = 0;
+  let canvas, ctx, g, back, front, consist, state = 'idle', calm = false, route = 0;
   let changed = 0, frame = 0, sleep = 0, observer, visible = true;
   const p = (x,z,h=0) => [Math.round(OX+x-z),Math.round(OY+(x+z)*0.49-h)];
   const world = (sx,sy) => [sy-OY+(sx-OX)/2, sy-OY-(sx-OX)/2];
@@ -362,20 +362,21 @@
       line([x,37,31],[x+161,37,31],'#475753');
       for(let i=20;i<161;i+=28)line([x+i,37,31],[x+i,37,38-5*Math.sin(i*Math.PI/161)],'#56635f');
     }
+    // Render the rolling stock once, then shunt the complete consist along its rail.
+    consist=makeSurface();g=consist.getContext('2d');
+    for(let i=3;i>0;i--)wagon(-46-i*47,0,i===1?['#697a72','#4e665e','#42524f']:['#8b7261','#6f584d','#584a42']);
+    engine(-46,0);
   }
   function render(now){
     g=ctx;g.clearRect(0,0,W,H);g.drawImage(back,0,0);
     const t=Math.max(0,(now-changed)/1000),running=state==='running';
-    const offset=running?calm?0:Math.min(510,Math.max(0,t-.45)**1.65*8):0;
-    const x=-46+offset,z=[0,37,-42][route];
-    if(offset<380){
-      for(let i=3;i>0;i--)wagon(x-i*47,z,i===1?['#697a72','#4e665e','#42524f']:['#8b7261','#6f584d','#584a42']);
-      if(running&&!calm){
-        const a=p(x+74,z,15);
-        poly([a,p(x+136,z-6,0),p(x+129,z+14,0)],'rgba(245,208,133,.11)');
-      }
-      engine(x,z);
+    const offset=calm||state==='arrived'?0:running?136*Math.sin(t*.16):31*Math.sin(t*.24);
+    const z=[0,37,-42][route];
+    if(running && !calm && Math.cos(t*.16)>0){
+      const x=-46+offset;
+      poly([p(x+74,z,15),p(x+136,z-6,0),p(x+129,z+14,0)],'rgba(245,208,133,.11)');
     }
+    g.drawImage(consist,Math.round(offset-z),Math.round((offset+z)*.49));
     g.drawImage(front,0,0);
     const shade=g.createRadialGradient(385,147,57,380,138,370);
     shade.addColorStop(0,'transparent');shade.addColorStop(1,'rgba(3,13,23,.30)');
@@ -410,7 +411,7 @@
     if(!visible || document.hidden) return;
     render(now);
     if(calm || state==='arrived')return;
-    const fps=state==='running'&&now-changed<14500?18:5;
+    const fps=state==='running'?16:10;
     sleep=setTimeout(()=>{frame=requestAnimationFrame(loop);},1000/fps);
   }
   function refresh(){

@@ -163,11 +163,19 @@ $('join').onclick=()=>{
 $('settings').onclick=()=>document.querySelector('dialog').showModal();
 $('sound').checked=false;
 $('sound').onchange=e=>{e.target.checked=window.YardSound?.enable(e.target.checked)??false;play('switch')};
+const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 function applyCalm(){
-  $('calm').checked=data.calm??matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.body.classList.toggle('calm',$('calm').checked);
+  $('calm').checked=data.calm??motionPreference.matches;
+  const on=!$('calm').checked;
+  document.body.classList.toggle('calm',!on);
+  $('motionToggle').textContent=on?'Ⅱ  Motion on':'▷  Motion off';
+  $('motionToggle').title=on?'Pause scene motion':'Animate the scene';
+  $('motionToggle').setAttribute('aria-pressed',String(on));
 }
-$('calm').onchange=()=>{data.calm=$('calm').checked;persist();applyCalm();update()};
+function setCalm(value){data.calm=value;persist();applyCalm();update()}
+$('calm').onchange=()=>setCalm($('calm').checked);
+$('motionToggle').onclick=()=>setCalm(!$('calm').checked);
+motionPreference.addEventListener('change',()=>{applyCalm();update()});
 $('saveTicket').onclick=()=>{if(data.run?.done)saveWaybill(data.run)};
 renderWorld();applyCalm();update();setInterval(update,500);
 window.addEventListener('storage',e=>{

@@ -24,6 +24,14 @@ const worlds = {
     signals:['Mooring secure','Airship outbound','Mail delivered'], receipt:'Postmark', stamp:'Received',
     scene:'A brass steam airship and a frontier skyport overlooking a canyon', accent:'#f4bd6e', paper:'#eed5a5', ink:'#4c2d22'
   },
+  storm: {
+    name:'Stormglass Cove', title:'Tidal relay', agency:'Stormglass Tidekeepers', online:'Relay listening',
+    intro:'Keep a little storm salamander company while you finish one task.', monitor:'Tidepool watch', control:'Relay desk',
+    collection:'Charge cycles', unit:'Cycle', location:'Pool', code:'SC', routes:['First Spark','Tide Charge','Storm Current'],
+    action:'Charge the relay', active:'Gathering charge', again:'Start another cycle', complete:'Storm pearl formed',
+    signals:['Water still','Charge building','Pearl recovered'], receipt:'Charge print', stamp:'Charged',
+    scene:'An electric salamander with copper gills patrols tide pools beneath a suspended charge wire', accent:'#e8b8fa', paper:'#ece3f2', ink:'#373048'
+  },
   field: {
     name:'Fernwild Expedition', title:'Field station', agency:'Fernwild Survey Club', online:'Field camp open',
     intro:'Set out with a small companion and one thing to work on.', monitor:'Habitat watch', control:'Survey notebook',

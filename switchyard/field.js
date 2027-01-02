@@ -168,7 +168,7 @@
     const [rim,light,core] = palettes[route] || palettes[0];
     g.save();g.translate(Math.round(x), Math.round(y));
     oval(g,-2,1,24,3,'#526e51');
-    const stride=active?Math.round(Math.sin(clock*2.4)):0;
+    const stride=calm||complete?0:Math.round(2*Math.sin(clock*(active?4.8:3.2)));
     for (const [fx,step] of [[-17,stride],[-8,-stride],[5,stride],[13,-stride]]) {
       box(g,fx+step,-5,3,6,'#354449');box(g,fx+step,-1,5,2,'#48544f');
       box(g,fx+step+1,-4,1,3,'#a1967a');
@@ -227,9 +227,12 @@
       layer ||= buffer();
       const g=layer.getContext('2d');
       g.clearRect(0,0,W,H);
-      const walking=state.phase==='running'&&!state.calm;
-      const x=174+(state.route-1)*4+(walking?Math.sin(state.t*.22)*5:0);
-      wickling(g,x,104,state);
+      const walking=state.phase!=='arrived'&&!state.calm;
+      const angle=state.t*(state.phase==='running' ? .28 : .17);
+      const x=174+(state.route-1)*4+(walking?Math.sin(angle)*22:0);
+      g.save();g.translate(Math.round(x),104);
+      if(walking && Math.cos(angle)<0)g.scale(-1,1);
+      wickling(g,0,0,state);g.restore();
       // Reflected light on the narrow waterway; calm mode locks the ripples.
       for(let k=0;k<12;k++){
         const shift=state.calm?0:Math.sin(state.t*.45+k)*2;

@@ -49,3 +49,9 @@ body[data-world=field] .panel,body[data-world=field] .route{border-radius:14px}
  body[data-state=arrived] .scene :is(#yard,#worldScene){height:200px}
  body[data-state=arrived] #ticket{position:relative;inset:auto;margin:10px auto 12px;width:calc(100% - 28px);transform:none}
 }
+#motionToggle{padding:6px 9px;border:1px solid var(--hair);border-radius:4px;font:600 11px var(--mono);color:var(--ink);background:var(--bg)}
+#motionToggle[aria-pressed=false]{color:var(--orange);border-color:var(--orange)}
+body[data-world=storm]{--bg:#201d30;--panel:#302a40;--hair:#5d4e65;--muted:#d0c1d4;--ink:#fff3ed;--orange:#e8b8fa}
+body[data-world=storm] h1{font-family:Georgia,serif;letter-spacing:-.065em}
+body[data-world=storm] .panel{border-radius:14px 3px 14px 3px}
+#ticket[data-world=storm]{background:#ece3f2;border-right:5px double #977da9;border-radius:2px 12px}

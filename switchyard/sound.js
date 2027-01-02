@@ -69,6 +69,14 @@
     if (at - (lastPlayed.get(cue) ?? -Infinity) < (cue === 'switch' ? 0.09 : 1.1)) return;
     lastPlayed.set(cue, at);
     // Each world uses its own mechanical or environmental Foley.
+    if (world==='storm') {
+      const count=cue==='switch'?1:cue==='depart'?3:5;
+      for(let i=0;i<count;i++){
+        burst(at+i*.1,.065,'bandpass',2400+i*190,650+i*130,.33,.008);
+      }
+      if(cue!=='switch') burst(at,.8,'lowpass',180,390,.44,.18);
+      return;
+    }
     if (world==='orbit') {
       if (cue==='depart') {
         burst(at,1.7,'lowpass',190,840,0.72,0.55);
