@@ -102,11 +102,11 @@ function update() {
     if(state==='arrived')renderReceipt(run);
     $('phase').textContent=state==='arrived'?'SESSION COMPLETE':'SELECTED '+w.unit.toUpperCase();
     $('chosen').textContent=state==='arrived'?earned.complete+'.':w.routes[selected];
-    $('service').textContent=routeCode(w,selected);
+    $('service').textContent=routeCode(state==='arrived'?earned:w,selected);
     $('instruction').textContent=state==='arrived'?'Take a breath. Your '+earned.receipt.toLowerCase()+' is saved in the logbook.':taskHints[selected];
     $('launch').innerHTML=(state==='idle'?w.action:state==='running'?w.active:w.again)+' <span>'+(state==='running'?'●':'→')+'</span>';
     $('launch').disabled=state==='running';
-    $('signaltext').textContent=w.signals[['idle','running','arrived'].indexOf(state)];
+    $('signaltext').textContent=state==='arrived' && w!==earned?'Viewing '+w.name:w.signals[['idle','running','arrived'].indexOf(state)];
     $('tracktext').textContent=w.location.toUpperCase()+' 0'+(selected+1);
     document.querySelectorAll('.route').forEach((b,i)=>{
       b.classList.toggle('selected',i===selected);b.setAttribute('aria-pressed',i===selected);b.disabled=state!=='idle';
@@ -119,7 +119,8 @@ function update() {
     $('instruction').textContent=checkpoints[selected][step];
   }
   $('progress').style.width=100*fraction+'%';
-  scenery.display(worldId,{phase:state,route:selected,progress:fraction},$('calm').checked);
+  const scenePhase=state==='arrived' && getWorld(run.world)!==w?'idle':state;
+  scenery.display(worldId,{phase:scenePhase,route:selected,progress:fraction},$('calm').checked);
   document.title=state==='running'?seconds+' · '+w.routes[selected]+' · Switchyard':'Switchyard — Focus timer';
 }
 function depart(live) {
