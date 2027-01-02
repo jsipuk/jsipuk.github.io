@@ -34,6 +34,27 @@ function phase(){return data.run?(data.run.done?'arrived':'running'):'idle'}
 function play(cue){window.YardSound?.play(cue,worldId)}
 function duration(){return minutes[selected]*60000}
 
+function routeIllustration(id,i) {
+  const frame=body=>'<svg aria-hidden="true" viewBox="0 0 96 32" fill="none" stroke="currentColor" stroke-width="1.7">'+body+'</svg>';
+  if(id==='orbit') {
+    const tilt=[-12,-25,-37][i];
+    return frame('<g transform="rotate('+tilt+' 48 16)"><ellipse cx="48" cy="16" rx="32" ry="9"/><circle cx="48" cy="16" r="4"/><circle cx="80" cy="16" r="3" fill="currentColor"/></g>');
+  }
+  if(id==='frontier') {
+    const y=[5,1,8][i];
+    return frame('<g transform="translate(0 '+y+')"><path d="M4 11h23m-17 5h12m15-7 19-8 21 1 12 8-12 7-23 1zM51 18l5 5h12l6-5"/><path d="M43 10h39"/></g>');
+  }
+  if(id==='field') {
+    return frame([0,1,2].slice(0,i+1).map((n)=>'<g transform="translate('+(75-n*24)+' '+(n%2?17:8)+') rotate(20)"><ellipse rx="4" ry="6"/><path d="M-4-6l-2-3m5 2v-4m4 5 2-3"/></g>').join(''));
+  }
+  if(id==='storm') {
+    const wave=['M2 18h26l8-9 9 17 10-17 7 9h32','M2 18h14l8-9 8 16 9-21 9 24 8-18 8 8h28','M2 18h11l8-8 7 14 9-21 9 24 9-18 9 15 8-15 6 9h16'][i];
+    return frame('<path d="'+wave+'"/>');
+  }
+  const paths=['M3 22h32l12-12h44','M3 9h21l14 14h23L75 9h17','M3 22h14L31 8h22l12 14h27'];
+  return frame('<path d="'+paths[i]+'"/><circle cx="3" cy="'+[22,9,22][i]+'" r="2"/><circle cx="91" cy="'+[10,9,22][i]+'" r="2"/>');
+}
+
 function renderWorld() {
   const w=getWorld(worldId);
   document.body.dataset.world=worldId;
@@ -47,9 +68,8 @@ function renderWorld() {
   $('collection').textContent=w.collection;
   $('worldScene').setAttribute('aria-label',w.scene);
   const accents=[w.accent,'#abccab','#a9c5dc'];
-  const paths=['M3 22h32l12-12h44','M3 9h21l14 14h23L75 9h17','M3 22h14L31 8h22l12 14h27'];
   $('routes').innerHTML=w.routes.map((name,i)=>
-    '<button class="route" style="--line:'+accents[i]+'"><span class="routecode"><b></b>'+w.unit.toUpperCase()+' 0'+(i+1)+'</span><span class="routeTitle">'+name+'<em>'+minutes[i]+' MIN</em></span><span class="desc">'+routeDescriptions[i]+'</span><svg aria-hidden="true" viewBox="0 0 96 32" fill="none"><path d="'+paths[i]+'" stroke="currentColor" stroke-width="2.5"/><g fill="currentColor"><circle cx="3" cy="'+[22,9,22][i]+'" r="3"/><circle cx="91" cy="'+[10,9,22][i]+'" r="3"/></g></svg></button>'
+    '<button class="route" style="--line:'+accents[i]+'"><span class="routecode"><b></b>'+w.unit.toUpperCase()+' 0'+(i+1)+'</span><span class="routeTitle">'+name+'<em>'+minutes[i]+' MIN</em></span><span class="desc">'+routeDescriptions[i]+'</span>'+routeIllustration(worldId,i)+'</button>'
   ).join('');
   $('routes').querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
     selected=i;play('switch');update();
@@ -151,6 +171,9 @@ document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('world').onchange=e=>{
   update(); // Credit an already-finished session to the world it ended in.
   worldId=e.target.value;
+  const url=new URL(location.href);
+  url.searchParams.set('world',worldId);
+  history.replaceState(null,'',url);
   try{localStorage.setItem(worldKey,worldId)}catch{}
   renderWorld();update();play('switch');
 };
@@ -168,7 +191,7 @@ function applyCalm(){
   $('calm').checked=data.calm??motionPreference.matches;
   const on=!$('calm').checked;
   document.body.classList.toggle('calm',!on);
-  $('motionToggle').textContent=on?'Ⅱ  Motion on':'▷  Motion off';
+  $('motionToggle').textContent=on?'Motion on':'Motion off';
   $('motionToggle').title=on?'Pause scene motion':'Animate the scene';
   $('motionToggle').setAttribute('aria-pressed',String(on));
 }
@@ -177,8 +200,19 @@ $('calm').onchange=()=>setCalm($('calm').checked);
 $('motionToggle').onclick=()=>setCalm(!$('calm').checked);
 motionPreference.addEventListener('change',()=>{applyCalm();update()});
 $('saveTicket').onclick=()=>{if(data.run?.done)saveWaybill(data.run)};
-renderWorld();applyCalm();update();setInterval(update,500);
+renderWorld();applyCalm();update();
+const linkedWorld=new URLSearchParams(location.search).get('world');
+if(Object.hasOwn(worlds,linkedWorld) && linkedWorld!==worldId) {
+  $('world').value=linkedWorld;
+  $('world').dispatchEvent(new Event('change'));
+}
+setInterval(update,500);
 window.addEventListener('storage',e=>{
-  if(e.key===worldKey){worldId=readWorld();renderWorld();update()}
+  if(e.key===worldKey){
+    worldId=readWorld();
+    const url=new URL(location.href);
+    if(url.searchParams.has('world')){url.searchParams.set('world',worldId);history.replaceState(null,'',url)}
+    renderWorld();update();
+  }
   if(e.key===sessionKey){data=readSession();applyCalm();update();if(view==='logbook')historyView()}
 });
