@@ -62,12 +62,39 @@
     source.stop(at + length + 0.01);
   }
 
-  function play(cue) {
+  function play(cue, world='rail') {
     if (!enabled || !context || context.state === 'closed') return;
     if (!['switch', 'depart', 'arrive'].includes(cue)) return;
     const at = context.currentTime + 0.015;
     if (at - (lastPlayed.get(cue) ?? -Infinity) < (cue === 'switch' ? 0.09 : 1.1)) return;
     lastPlayed.set(cue, at);
+    // Each world uses its own mechanical or environmental Foley.
+    if (world==='orbit') {
+      if (cue==='depart') {
+        burst(at,1.7,'lowpass',190,840,0.72,0.55);
+        burst(at+0.54,1.5,'bandpass',1250,400,0.3,0.18);
+      } else if(cue==='arrive') {
+        burst(at,0.6,'lowpass',580,95,0.67,0.045);
+        burst(at+0.54,0.18,'bandpass',910,240,0.6,0.008);
+      } else burst(at,0.08,'bandpass',1800,2600,0.63,0.002);
+      return;
+    }
+    if (world==='frontier') {
+      const count=cue==='depart'?6:cue==='arrive'?3:1;
+      for(let i=0;i<count;i++) {
+        burst(at+i*0.19,0.19,'bandpass',950,400,0.52,0.02);
+        burst(at+i*0.19+0.03,0.08,'lowpass',460,150,0.67,0.005);
+      }
+      return;
+    }
+    if (world==='field') {
+      const count=cue==='switch'?1:cue==='depart'?4:3;
+      for(let i=0;i<count;i++){
+        burst(at+i*0.22,0.2,'highpass',1900,3300,0.13,0.055);
+        burst(at+i*0.22+0.09,0.12,'bandpass',cue==='arrive'?3900:1100,1800,0.22,0.023);
+      }
+      return;
+    }
     if (cue === 'switch') {
       burst(at, 0.045, 'bandpass', 2800, 1100, 0.7, 0.002);
       burst(at + 0.035, 0.084, 'lowpass', 880, 220, 0.85, 0.004);

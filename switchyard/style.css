@@ -14,3 +14,32 @@ footer a{color:#bdc2b7;text-decoration:none;padding:5px 0}footer a:hover{text-de
  .controlbody p{font-size:12px;min-height:34px}.meter{margin:7px 0}.primary{padding:7px 10px}.secondary{min-height:27px}
  .scene{min-height:150px}.telemetry{padding:6px 12px}.lines{margin-top:14px}
 }
+.worldPicker{display:flex;align-items:center;gap:8px;margin-left:auto}
+.worldPicker span{font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.worldPicker select{font:600 13px/1.4 system-ui;color:var(--ink);background:var(--panel);padding:8px;border:1px solid var(--hair);border-radius:5px;max-width:100%;cursor:pointer}
+.worldPicker select:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+#settings{margin-left:-36px}.scene canvas[hidden]{display:none!important}
+#worldScene{position:absolute;width:100%;height:100%;object-fit:cover;object-position:center;image-rendering:pixelated}
+#worldTitle{font-weight:inherit}
+body[data-world=orbit]{--bg:#0b1220;--panel:#101f31;--hair:#314966;--ink:#f1f8ff;--muted:#a5bed4;--orange:#91dffd}
+body[data-world=frontier]{--bg:#241912;--panel:#322219;--hair:#644733;--ink:#fff0cd;--muted:#d6c0a1;--orange:#f4bd6e}
+body[data-world=field]{--bg:#12251e;--panel:#1c3227;--hair:#3e5948;--ink:#f2f6e1;--muted:#bfd1bc;--orange:#b7e79c}
+body:not([data-world=rail]) header{background:var(--panel)}
+body:not([data-world=rail]) .primary,body:not([data-world=rail]) .meter b{background:var(--orange)}
+body:not([data-world=rail]) .primary:hover:not(:disabled){filter:brightness(1.1)}
+body:not([data-world=rail]) .route.selected{border-color:var(--orange);background:var(--panel);box-shadow:inset 0 -3px var(--orange)}
+body:not([data-world=rail]) .telemetry,body:not([data-world=rail]) .intro p,body:not([data-world=rail]) .desc,body:not([data-world=rail]) .controlbody p{color:var(--muted)}
+body[data-world=orbit] .panel,body[data-world=orbit] .route{border-radius:2px}
+body[data-world=orbit] h1{font-family:var(--mono);font-weight:500}
+body[data-world=frontier] :is(h1,h3,.routeTitle){font-family:Georgia,serif}
+body[data-world=frontier] .panelhead{border-bottom:3px double var(--hair)}
+body[data-world=field] :is(h1,h3,.routeTitle){font-family:Georgia,serif;font-style:italic}
+body[data-world=field] .panel,body[data-world=field] .route{border-radius:14px}
+#ticket[data-world=orbit]{background:#d8edf2;border-right:4px solid #67a3b8;transform:rotate(-1deg)}
+#ticket[data-world=frontier]{background:#eed5a5;border:3px double #906743}
+#ticket[data-world=field]{background:#dce8c7;border-right:4px solid #769568;border-radius:3px 16px 3px 3px}
+@media(max-width:650px){
+ .bar{height:auto;flex-wrap:wrap;gap:0 16px;padding-top:10px}.bar nav{margin-left:auto;min-height:37px}
+ #settings{margin-left:0}.worldPicker{order:4;flex-basis:100%;justify-content:space-between;margin:6px 0 8px}
+ .worldPicker select{min-width:170px;padding:6px 9px}.intro{padding-top:17px}
+}
